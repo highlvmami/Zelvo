@@ -40,7 +40,7 @@ Arama her zaman doğrudan Google'ın kendi sayfasında yapılır.
 
 Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [veri ve profiller](docs/screenshots/data-profiles.png) · [fare hareketleri](docs/screenshots/gestures.png) · [QR ile telefona gönderme](docs/screenshots/qr.png) · [odak modu](docs/screenshots/focus.png) · [çevrimdışı mini oyun](docs/screenshots/offline-game.png)
 
-### Özellikler (şu an çalışanlar — v0.7)
+### Özellikler (şu an çalışanlar — v1.0)
 
 **Gezinme**
 - Sekmeler: sürükleyerek sıralama, sabitleme, sesi kapatma, çoğaltma, kapatılanı geri açma (Ctrl+Shift+T), orta tıkla kapatma
@@ -68,6 +68,11 @@ Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [ver
 **Ek araçlar**
 - Zamanlayıcı, alarm, pomodoro · RSS okuyucu · çevrimdışı okuma için sayfa kaydetme
 - Yapışkan notlar · JSON görüntüleyici, renk seçici, cetvel
+
+**Cihazlar ve güvenlik**
+- Telefondan bağlantı/dosya gönderme · iki bilgisayar arasında şifreli eşitleme
+- Şifreli şifre yöneticisi · PDF/görsel/sayfa üzerine çizim · video indirme (yalnızca doğrudan dosyalar)
+- Bellek ve hız sınırı · taşınabilir sürüm
 
 **Veri ve detaylar**
 - Chrome, Edge, Brave, Vivaldi ve Chromium'dan yer imi ve geçmiş aktarma; HTML yer imi dosyası içe/dışa aktarma (şifreler aktarılmaz)
@@ -177,7 +182,7 @@ Ayrıntılı tasarım ve sınırlamalar: [PLAN.md](PLAN.md).
 | 4 | Yan panel, ekran görüntüsü ve işaretleme, okuma modu, odak modu, QR ile gönderme · küçük pencerede video, sekme sesi, video hızı · kaynak göstergesi, çevrimdışı oyun, istatistikler | ✅ Tamam (v0.4) |
 | 5 | Chrome'dan aktarma, yedekleme, gelişmiş indirme yöneticisi, fare hareketleri ve özel kısayollar · profiller, kurulum sihirbazı, açılış animasyonu, varsayılan tarayıcı, site bazında yakınlaştırma, çökme kurtarma | ✅ Tamam (v0.5) |
 | 6 | Otomasyon kaydedici, sayfa takipçisi, eklenti sistemi, site düzenleyici, araştırma panosu | ✅ Tamam (v0.6) |
-| 7 | Telefondan gönderme, şifreli eşitleme · PDF görüntüleyici ve not, şifre yöneticisi, RSS, çevrimdışı okuma, medya indirme, geliştirici araçları, zamanlayıcı, notlar, kaynak sınırı, taşınabilir sürüm | 🗓️ Planlanan |
+| 7 | Telefondan gönderme, şifreli eşitleme · PDF görüntüleyici ve not, şifre yöneticisi, RSS, çevrimdışı okuma, medya indirme, geliştirici araçları, zamanlayıcı, notlar, kaynak sınırı, taşınabilir sürüm | ✅ Tamam (v1.0) |
 
 ### Katkı
 
@@ -198,7 +203,7 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 
 See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png), [setup wizard](docs/screenshots/welcome.png), [data and profiles](docs/screenshots/data-profiles.png), [gestures](docs/screenshots/gestures.png)).
 
-### Features (working today — v0.7)
+### Features (working today — v1.0)
 
 **Browsing**
 - Tabs: drag to reorder, pin, mute, duplicate, reopen closed tab (Ctrl+Shift+T), middle-click to close
@@ -226,6 +231,11 @@ See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/scr
 **Extra tools**
 - Timers, alarms, pomodoro · RSS reader · save pages for offline reading
 - Sticky notes · JSON viewer, colour picker, ruler
+
+**Devices & security**
+- Send links/files from your phone · encrypted sync between two computers
+- Encrypted password manager · draw on PDFs, images and pages · download videos (plain files only)
+- Memory and speed limits · portable build
 
 **Data & details**
 - Import bookmarks and history from Chrome, Edge, Brave, Vivaldi and Chromium; import/export HTML bookmark files (passwords are not imported)
@@ -300,7 +310,7 @@ See the diagram above and [PLAN.md](PLAN.md) (design, limitations and the full p
 
 ### Roadmap
 
-Phases 1–6 are done. Phase 7 is **planned** (see the table above): phone-to-PC sending, encrypted sync, PDF annotation, password manager, RSS, offline pages, developer tools, timers, notes, resource limits and a portable build.
+All seven phases are done.
 
 ### Contributing
 

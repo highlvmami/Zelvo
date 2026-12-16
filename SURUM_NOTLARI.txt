@@ -1,6 +1,22 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v1.0.0 — Aşama 7 tamam: Cihazlar ve ek özellikler (17.12.2026)
+-----------------------------------------------
+Yeni
+- Telefondan bilgisayara bağlantı ve dosya gönderme (aynı Wi-Fi, QR kod ile).
+- İki bilgisayar arasında yer imi ve not eşitleme (uçtan uca şifreli) ya da şifreli dosya ile aktarım.
+- Şifreli şifre yöneticisi ve "Şifreyi doldur".
+- Dosya açma, PDF görüntüleme ve ekrandaki görünümün üzerine çizip PNG kaydetme.
+- Video/ses indirme (sağ tık; yalnızca doğrudan dosyalar), bellek ve internet hız sınırı.
+- Taşınabilir sürüm (Zelvo-Portable): kurulum gerektirmez, verileri yanındaki ZelvoVeri klasöründe tutar.
+Sınırlamalar
+- Telefondan gönderme bağlantısı şifresizdir (HTTP); güvendiğin ağda kullan.
+- Silinen yer imi ve notlar eşitlemeyle karşı taraftan silinmez.
+- Akış (streaming) ve DRM'li videolar indirilemez. PDF'in kendisine yazılmaz, görüntü olarak kaydedilir.
+- Bellek sınırı yaklaşıktır. Taşınabilir sürüm kendini güncellemez.
+- Elle denenmedi: gerçek telefon, iki ayrı bilgisayar, görünür pencerede ekran yakalayıp çizime aktarma.
+
 v0.7.0 — Aşama 7 (ilk bölüm): Ek araçlar (17.12.2026)
 -----------------------------------------------
 Yeni (Menü > Araçlar)

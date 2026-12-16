@@ -82,7 +82,7 @@ Veriler kullanıcının `%APPDATA%\Zelvo` klasöründe JSON dosyalarında tutulu
 ### Aşama 6 — Büyük özellikler (v0.6.0) ✅
 - J1 Otomasyon kaydedici (şifre alanları kaydedilmez) · J2 Sayfa takipçisi · J3 Kendi eklenti sistemimiz (izinli, yalıtılmış) · J4 Site düzenleyici (öğe gizleme) · J5 Araştırma panosu
 
-### Aşama 7 — Cihazlar ve ek özellikler (v0.7.0 → v1.0.0)
+### Aşama 7 — Cihazlar ve ek özellikler (v0.7.0 → v1.0.0) ✅
 - K1 Aynı ağda telefondan bilgisayara sekme/dosya gönderme · K2 İki bilgisayar arasında şifreli eşitleme
 - M1 Dosya/PDF/görsel görüntüleyici, PDF üzerine çizim ve not · M2 Yerel şifreli şifre yöneticisi (ana parola, scrypt/Argon2 türetme, AES-256-GCM) · M3 RSS okuyucu · M4 Çevrimdışı okuma için kaydetme · M5 İzinli video/görsel indirme · M6 Geliştirici araçları (JSON görüntüleyici, renk seçici, cetvel) · M7 Zamanlayıcı, alarm, pomodoro · M8 Kalıcı ve yapışkan notlar · M9 RAM ve internet sınırı · M10 Taşınabilir sürüm
 
