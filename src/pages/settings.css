@@ -68,3 +68,13 @@ input[type=color] { width: 44px; height: 30px; border: 1px solid var(--border); 
 .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 4px 0 10px; }
 .row .msg { color: var(--accent); font-size: 12.5px; margin-left: 8px; }
+
+.keys { display: flex; flex-direction: column; margin: 4px 0 10px; }
+.krow { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+.krow:last-child { border-bottom: 0; }
+.krow .gest { font-size: 17px; letter-spacing: 2px; font-weight: 600; color: var(--accent); }
+.keys .krow:has(.gest) { grid-template-columns: 120px 260px; }
+.kchips { display: flex; gap: 6px; justify-content: flex-end; }
+kbd { font: 12px Consolas, monospace; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); box-shadow: 0 1px 0 var(--border); }
+kbd.rec { color: var(--accent); border-color: var(--accent); }
+.kact { display: flex; gap: 2px; min-width: 100px; justify-content: flex-end; }

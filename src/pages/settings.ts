@@ -58,6 +58,37 @@ function dataWidgets(): string {
   return prof + imp + html + bk;
 }
 
+// ---- shortcuts & gestures (H4) ----
+interface KeymapData { shortcuts: Record<string, string[]>; defaults: Record<string, string[]>; gestures: Record<string, string>; defaultGestures: Record<string, string>; labels: Record<string, [string, string]> }
+let km: KeymapData | null = null;
+let recording = '';
+
+async function loadKeymap(): Promise<void> {
+  km = await api.invoke<KeymapData>('keymap.get');
+}
+
+const ARROWS: Record<string, string> = { U: '↑', D: '↓', L: '←', R: '→' };
+
+function inputWidgets(): string {
+  if (!km) return '';
+  const tr = lang === 'tr';
+  const label = (a: string) => km!.labels[a]?.[tr ? 0 : 1] ?? a;
+  const opts = (sel: string) => `<option value="">${tr ? '— yok —' : '— none —'}</option>` + Object.keys(km!.labels).map(a => `<option value="${esc(a)}" ${a === sel ? 'selected' : ''}>${esc(label(a))}</option>`).join('');
+  const codes = [...new Set([...Object.keys(km.defaultGestures), ...Object.keys(km.gestures)])];
+  const gest = `<div class="row col"><div class="lbl"><div>${tr ? 'Hareketler' : 'Gestures'}</div><div class="d">${tr ? 'Sağ tuşu basılı tutup oklar yönünde çiz.' : 'Hold the right button and draw in the arrow directions.'}</div></div>
+    <div class="keys">${codes.map(c => `<div class="krow"><span class="gest">${c.split('').map(x => ARROWS[x]).join(' ')}</span><select data-gest="${esc(c)}">${opts(km!.gestures[c] ?? '')}</select></div>`).join('')}</div></div>`;
+  const rows = Object.keys(km.labels).map(a => {
+    const keys = km!.shortcuts[a] ?? [];
+    const changed = JSON.stringify(keys) !== JSON.stringify(km!.defaults[a] ?? []);
+    const rec = recording === a;
+    return `<div class="krow"><span>${esc(label(a))}</span><span class="kchips">${rec ? `<kbd class="rec">${tr ? 'Tuşlara bas… (Esc: iptal, Delete: kaldır)' : 'Press keys… (Esc: cancel, Delete: remove)'}</kbd>` : keys.length ? keys.map(k => `<kbd>${esc(k)}</kbd>`).join('') : `<span class="d">${tr ? 'atanmamış' : 'not set'}</span>`}</span>
+      <span class="kact"><button class="btn ghost" data-act="key-rec" data-a="${esc(a)}">${tr ? 'Değiştir' : 'Change'}</button>${changed ? `<button class="btn ghost" data-act="key-reset" data-a="${esc(a)}" title="${tr ? 'Varsayılana dön' : 'Reset'}">${icon('refresh', 14)}</button>` : ''}</span></div>`;
+  }).join('');
+  const keys = `<div class="row col"><div class="lbl"><div>${tr ? 'Klavye kısayolları' : 'Keyboard shortcuts'}</div><div class="d">${tr ? 'Bir kısayol başka bir komutta kullanılıyorsa oradan kaldırılır. Ctrl+1…9 sekme seçimi sabittir.' : 'A shortcut already used by another command is moved here. Ctrl+1…9 tab selection is fixed.'}</div></div><div class="keys">${rows}</div>
+    <div><button class="btn" data-act="key-resetall">${tr ? 'Tüm kısayolları ve hareketleri sıfırla' : 'Reset all shortcuts and gestures'}</button></div></div>`;
+  return gest + keys;
+}
+
 const PERM_NAMES: Record<string, [string, string]> = {
   media: ['Kamera / mikrofon', 'Camera / microphone'], geolocation: ['Konum', 'Location'], notifications: ['Bildirimler', 'Notifications'],
   'clipboard-read': ['Pano', 'Clipboard'], midi: ['MIDI', 'MIDI'], midiSysex: ['MIDI', 'MIDI'], 'display-capture': ['Ekran paylaşımı', 'Screen sharing'], 'idle-detection': ['Boşta algılama', 'Idle detection'],
@@ -162,7 +193,7 @@ function render(): void {
     const rows = matches.filter(m => m.category === c.id).map(d => rowHtml(d, q)).join('');
     const extra = !q && c.id === 'background' ? backgroundWidgets() : '';
     const about = !q && c.id === 'updates' ? aboutSection() : '';
-    const priv = !q && c.id === 'privacy' ? privacyWidgets() : !q && c.id === 'data' ? dataWidgets() : '';
+    const priv = !q && c.id === 'privacy' ? privacyWidgets() : !q && c.id === 'data' ? dataWidgets() : !q && c.id === 'input' ? inputWidgets() : '';
     const themeIO = !q && c.id === 'appearance' ? `<div class="row"><div class="lbl"><div>${esc(L('exportTheme'))} / ${esc(L('importTheme'))}</div><div class="d">${lang === 'tr' ? 'Görünüm ve arka plan ayarları (kendi görselin dahil) tek dosyada.' : 'Appearance and background settings (including your own image) in one file.'}</div></div><div class="ctl"><button class="btn" data-act="theme-export">${esc(L('exportTheme'))}</button><button class="btn" data-act="theme-import">${esc(L('importTheme'))}</button></div></div>` : '';
     const reset = !q ? `<div style="margin-top:12px;text-align:right"><button class="btn ghost" data-act="reset-cat" data-cat="${c.id}">${esc(L('resetDefaults'))}</button></div>` : '';
     return `<section class="section"><h2>${icon(c.icon, 20)} ${esc(c[lang])}</h2><div class="card">${about}${rows}${extra}${themeIO}${priv}</div>${reset}</section>`;
@@ -265,7 +296,19 @@ main.addEventListener('click', async e => {
     await api.invoke('permissions.remove', b.dataset.o, b.dataset.p);
   } else if (act === 'perm-clear') api.invoke('permissions.clear');
   else if (act === 'lock-now') api.invoke('lock.now');
-  else if (act === 'prof-open') api.invoke('profiles.open', t.closest<HTMLElement>('[data-id]')!.dataset.id);
+  else if (act === 'key-rec') {
+    recording = t.closest<HTMLElement>('[data-a]')!.dataset.a!;
+    await api.invoke('keymap.record', true);
+    render();
+  } else if (act === 'key-reset') {
+    await api.invoke('keymap.reset', t.closest<HTMLElement>('[data-a]')!.dataset.a);
+    await loadKeymap();
+    render();
+  } else if (act === 'key-resetall') {
+    await api.invoke('keymap.resetAll');
+    await loadKeymap();
+    render();
+  } else if (act === 'prof-open') api.invoke('profiles.open', t.closest<HTMLElement>('[data-id]')!.dataset.id);
   else if (act === 'prof-rm') {
     if (await api.invoke<boolean>('profiles.remove', t.closest<HTMLElement>('[data-id]')!.dataset.id)) await loadData();
     render();
@@ -351,6 +394,7 @@ onEvent(async (name, payload) => {
   ]);
   await loadPrivacy();
   await loadData();
+  await loadKeymap();
   document.title = L('settings');
   render();
 })();
@@ -360,4 +404,39 @@ main.addEventListener('change', async e => {
   if (!inp) return;
   await api.invoke('profiles.rename', inp.dataset.pid, inp.value);
   await loadData();
+});
+
+main.addEventListener('change', async e => {
+  const sel = (e.target as HTMLElement).closest<HTMLSelectElement>('select[data-gest]');
+  if (!sel) return;
+  await api.invoke('keymap.setGesture', sel.dataset.gest, sel.value);
+  await loadKeymap();
+});
+
+const KEY_NAMES: Record<string, string> = { '+': 'Plus', '-': 'Minus', ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', ' ': 'Space' };
+window.addEventListener('keydown', async e => {
+  if (!recording) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+  const action = recording;
+  recording = '';
+  await api.invoke('keymap.record', false);
+  if (e.key !== 'Escape') {
+    let key = KEY_NAMES[e.key] ?? e.key;
+    if (key.length === 1) key = key.toUpperCase();
+    const acc = [e.ctrlKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '', e.shiftKey ? 'Shift' : '', key].filter(Boolean).join('+');
+    const plain = !e.ctrlKey && !e.altKey && !/^F\d{1,2}$/.test(key);
+    if (e.key === 'Delete' || e.key === 'Backspace') await api.invoke('keymap.set', action, []);
+    else if (!plain) await api.invoke('keymap.set', action, [acc]);
+  }
+  await loadKeymap();
+  render();
+}, true);
+window.addEventListener('blur', () => {
+  if (recording) {
+    recording = '';
+    api.invoke('keymap.record', false);
+    render();
+  }
 });

@@ -68,6 +68,11 @@ export class ShortcutMap {
   private map = new Map<string, string>();
 
   constructor(table: Record<string, string[]> = DEFAULT_SHORTCUTS) {
+    this.load(table);
+  }
+
+  load(table: Record<string, string[]>): void {
+    this.map.clear();
     for (const [action, accs] of Object.entries(table)) for (const a of accs) this.map.set(normalizeAccelerator(a), action);
   }
 

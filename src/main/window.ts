@@ -9,6 +9,8 @@ import { app, BrowserWindow, Menu, nativeTheme, screen, type WebContents } from 
 import { JsonStore } from './store';
 import { TabManager, NEWTAB_URL, PRELOAD_INTERNAL } from './tabs';
 import { ShortcutMap } from './shortcuts';
+import { keymap } from './keymap';
+import { installGestures } from './gestures';
 import { settings } from './settings-service';
 import { bookmarks } from './bookmarks';
 import { downloads } from './downloads';
@@ -30,7 +32,10 @@ export interface BrowserWindowContext {
   runAction: (action: string) => void;
 }
 
-const shortcuts = new ShortcutMap();
+const shortcuts = new ShortcutMap(keymap.shortcuts());
+keymap.on('change', () => shortcuts.load(keymap.shortcuts()));
+/** Pages that are recording a new shortcut get raw keys. */
+export const recordingKeys = new Set<number>();
 
 function titleBarColors(): { color: string; symbolColor: string; height: number } {
   const dark = nativeTheme.shouldUseDarkColors;
@@ -195,7 +200,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
 
   const onInput = (contents: WebContents) => {
     contents.on('before-input-event', (e, input) => {
-      if (input.type !== 'keyDown') return;
+      if (input.type !== 'keyDown' || recordingKeys.has(contents.id)) return;
       const action = shortcuts.match(input);
       if (!action) return;
       e.preventDefault();
@@ -207,7 +212,12 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   tabs.onPageReady = wc => {
     resetForcedDark(wc);
     applyForcedDark(wc);
+    installGestures(wc, code => {
+      const action = keymap.gestures()[code];
+      if (action) runAction(action);
+    });
   };
+  shortcuts.load(keymap.shortcuts());
 
   win.on('app-command', (_e, cmd) => {
     if (cmd === 'browser-backward') tabs.back();

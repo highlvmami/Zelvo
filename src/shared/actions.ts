@@ -1,0 +1,70 @@
+// Names of the actions a shortcut or a mouse gesture can run, for the editor in settings.
+export const ACTION_LABELS: Record<string, [string, string]> = {
+  'tab.new': ['Yeni sekme', 'New tab'],
+  'tab.newPrivate': ['Yeni gizli sekme', 'New private tab'],
+  'tab.close': ['Sekmeyi kapat', 'Close tab'],
+  'tab.reopen': ['Kapatılan sekmeyi geri aç', 'Reopen closed tab'],
+  'tab.next': ['Sonraki sekme', 'Next tab'],
+  'tab.prev': ['Önceki sekme', 'Previous tab'],
+  'tab.duplicate': ['Sekmeyi çoğalt', 'Duplicate tab'],
+  'nav.back': ['Geri', 'Back'],
+  'nav.forward': ['İleri', 'Forward'],
+  'nav.reload': ['Yenile', 'Reload'],
+  'nav.hardReload': ['Önbelleği atlayarak yenile', 'Hard reload'],
+  'nav.home': ['Ana sayfa', 'Home'],
+  'ui.focusAddress': ['Adres çubuğuna git', 'Focus address bar'],
+  'ui.find': ['Sayfada bul', 'Find in page'],
+  'ui.command': ['Komut çubuğu', 'Command bar'],
+  'zoom.in': ['Yakınlaştır', 'Zoom in'],
+  'zoom.out': ['Uzaklaştır', 'Zoom out'],
+  'zoom.reset': ['Yakınlaştırmayı sıfırla', 'Reset zoom'],
+  'page.print': ['Yazdır', 'Print'],
+  'page.save': ['Sayfayı kaydet', 'Save page'],
+  'page.screenshotFull': ['Tüm sayfanın ekran görüntüsü', 'Full page screenshot'],
+  'page.reader': ['Okuma modu', 'Reader mode'],
+  'media.pip': ['Küçük pencerede video', 'Picture in picture'],
+  'panel.toggle': ['Yan panel', 'Side panel'],
+  'focus.toggle': ['Odak modu', 'Focus mode'],
+  'split.toggle': ['Bölünmüş ekran', 'Split view'],
+  'bookmark.toggle': ['Yer imi ekle/kaldır', 'Bookmark page'],
+  'ui.toggleBookmarksBar': ['Yer imleri çubuğu', 'Bookmarks bar'],
+  'open.history': ['Geçmiş', 'History'],
+  'open.downloads': ['İndirmeler', 'Downloads'],
+  'open.bookmarks': ['Yer imleri', 'Bookmarks'],
+  'open.settings': ['Ayarlar', 'Settings'],
+  'open.tasks': ['Görev yöneticisi', 'Task manager'],
+  'app.lock': ['Tarayıcıyı kilitle', 'Lock browser'],
+  'app.devtools': ['Geliştirici araçları', 'Developer tools'],
+  'app.fullscreen': ['Tam ekran', 'Full screen'],
+  'app.quit': ['Çıkış', 'Quit'],
+};
+
+/** Mouse gestures: hold the right button, draw, release. U/D/L/R strokes. */
+export const DEFAULT_GESTURES: Record<string, string> = {
+  L: 'nav.back',
+  R: 'nav.forward',
+  U: 'tab.new',
+  D: 'nav.home',
+  DR: 'tab.close',
+  UD: 'nav.reload',
+  LU: 'tab.reopen',
+  RU: 'tab.next',
+  LD: 'tab.prev',
+};
+
+/** Turns a list of points into stroke directions, ignoring small jitter. */
+export function strokes(points: { x: number; y: number }[], min = 30): string {
+  let out = '';
+  let ax = points[0]?.x ?? 0;
+  let ay = points[0]?.y ?? 0;
+  for (const p of points) {
+    const dx = p.x - ax;
+    const dy = p.y - ay;
+    if (Math.abs(dx) < min && Math.abs(dy) < min) continue;
+    const d = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : dy > 0 ? 'D' : 'U';
+    if (out[out.length - 1] !== d) out += d;
+    ax = p.x;
+    ay = p.y;
+  }
+  return out.slice(0, 6);
+}

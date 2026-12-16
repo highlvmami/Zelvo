@@ -20,7 +20,7 @@ export interface SettingDef {
   en: { label: string; desc?: string };
 }
 
-export type CategoryId = 'search' | 'general' | 'appearance' | 'background' | 'tabs' | 'privacy' | 'downloads' | 'tools' | 'data' | 'updates' | 'advanced';
+export type CategoryId = 'search' | 'general' | 'appearance' | 'background' | 'tabs' | 'privacy' | 'downloads' | 'tools' | 'input' | 'data' | 'updates' | 'advanced';
 
 export const CATEGORIES: { id: CategoryId; icon: string; tr: string; en: string }[] = [
   { id: 'general', icon: 'home', tr: 'Genel', en: 'General' },
@@ -31,6 +31,7 @@ export const CATEGORIES: { id: CategoryId; icon: string; tr: string; en: string 
   { id: 'privacy', icon: 'shield', tr: 'Gizlilik ve güvenlik', en: 'Privacy & security' },
   { id: 'downloads', icon: 'download', tr: 'İndirmeler', en: 'Downloads' },
   { id: 'tools', icon: 'edit', tr: 'Araçlar', en: 'Tools' },
+  { id: 'input', icon: 'command', tr: 'Kısayollar ve hareketler', en: 'Shortcuts & gestures' },
   { id: 'data', icon: 'folder', tr: 'Veri ve profiller', en: 'Data & profiles' },
   { id: 'updates', icon: 'refresh', tr: 'Güncellemeler', en: 'Updates' },
   { id: 'advanced', icon: 'cpu', tr: 'Gelişmiş', en: 'Advanced' },
@@ -46,6 +47,11 @@ const FIT_OPTIONS = [
 
 export const SETTINGS: SettingDef[] = [
   // General
+  { key: 'gestures.enabled', category: 'input', type: 'boolean', default: true,
+    tr: { label: 'Fare hareketleri', desc: 'Sağ tuşu basılı tutup çizerek komut çalıştır (örneğin sola çiz: geri). Yeni açılan sayfalarda geçerli olur.' },
+    en: { label: 'Mouse gestures', desc: 'Hold the right button and draw to run a command (for example draw left: back). Applies to newly loaded pages.' } },
+  { key: 'gestures.trail', category: 'input', type: 'boolean', default: true, dependsOn: 'gestures.enabled',
+    tr: { label: 'Hareket izini göster' }, en: { label: 'Show the gesture trail' } },
   { key: 'general.language', category: 'general', type: 'select', default: 'tr',
     options: [{ value: 'tr', tr: 'Türkçe', en: 'Turkish' }, { value: 'en', tr: 'İngilizce', en: 'English' }],
     tr: { label: 'Arayüz dili' }, en: { label: 'Interface language' } },

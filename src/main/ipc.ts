@@ -1,6 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, clipboard, dialog, ipcMain, Menu, type IpcMainInvokeEvent } from 'electron';
+import { keymap } from './keymap';
+import { DEFAULT_SHORTCUTS } from './shortcuts';
+import { ACTION_LABELS, DEFAULT_GESTURES } from '../shared/actions';
+import { recordingKeys } from './window';
 import { findProfiles, importProfile } from './importer';
 import { parseBookmarkHtml, toBookmarkHtml } from '../shared/bookmarkhtml';
 import { BACKUP_FILES, exportBackup, importBackup } from './backup';
@@ -391,6 +395,11 @@ export function registerIpc(ctx: BrowserWindowContext): void {
       const w = (what ?? {}) as { bookmarks?: boolean; history?: boolean };
       return importProfile(p, { bookmarks: !!w.bookmarks, history: !!w.history });
     },
+    'keymap.get': () => ({ shortcuts: keymap.shortcuts(), defaults: DEFAULT_SHORTCUTS, gestures: keymap.gestures(), defaultGestures: DEFAULT_GESTURES, labels: ACTION_LABELS }),
+    'keymap.set': (action: unknown, keys: unknown) => keymap.setShortcut(str(action, 60), Array.isArray(keys) ? keys.map(k => str(k, 40)) : []),
+    'keymap.reset': (action: unknown) => keymap.resetShortcut(str(action, 60)),
+    'keymap.setGesture': (code: unknown, action: unknown) => keymap.setGesture(str(code, 6), str(action, 60)),
+    'keymap.resetAll': () => keymap.resetAll(),
     'backup.files': () => BACKUP_FILES,
     'backup.export': (files: unknown) => exportBackup(win, Array.isArray(files) ? files.map(f => str(f, 60)) : [], lifecycle.flushAll),
     'backup.import': () => importBackup(win, lifecycle.flushAll),
@@ -454,6 +463,11 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     // Only top-level internal pages hosted in one of our tabs may use this API.
     if (!frameUrl.startsWith('zelvo://') || e.senderFrame !== e.sender.mainFrame || !(tabs.allContents().includes(e.sender) || panel.contents().includes(e.sender))) {
       throw new Error('forbidden');
+    }
+    if (method === 'keymap.record') {
+      if (args[0]) recordingKeys.add(e.sender.id);
+      else recordingKeys.delete(e.sender.id);
+      return;
     }
     const fn = internalApi[method];
     if (!fn) throw new Error('unknown method ' + method);
