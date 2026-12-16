@@ -79,7 +79,7 @@ Veriler kullanıcının `%APPDATA%\Zelvo` klasöründe JSON dosyalarında tutulu
 - H1 Chrome'dan yer imi ve geçmiş aktarma · H2 Ayarları yedekleme/geri yükleme · H3 Duraklatılıp sürdürülebilen indirme yöneticisi (yeniden başlatma sonrası sürdürme dahil) · H4 Fare hareketleri ve özel kısayollar
 - L1 Kullanıcı profilleri · L2 İlk açılış sihirbazı · L3 TR/EN arayüz (tamamlama) · L4 Açılış animasyonu ve sesler · L5 Varsayılan tarayıcı · L6 Site bazında yakınlaştırma ve yazı tipi · L7 Çökme sonrası kurtarma ve hata günlüğü
 
-### Aşama 6 — Büyük özellikler (v0.6.0)
+### Aşama 6 — Büyük özellikler (v0.6.0) ✅
 - J1 Otomasyon kaydedici (şifre alanları kaydedilmez) · J2 Sayfa takipçisi · J3 Kendi eklenti sistemimiz (izinli, yalıtılmış) · J4 Site düzenleyici (öğe gizleme) · J5 Araştırma panosu
 
 ### Aşama 7 — Cihazlar ve ek özellikler (v0.7.0 → v1.0.0)

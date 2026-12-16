@@ -1,6 +1,22 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v0.6.0 — Aşama 6: Büyük özellikler (17.12.2026)
+-----------------------------------------------
+Yeni
+- Sayfa takipçisi (Menü > Araçlar ya da sağ tık): sayfa değişince bildirim ve eski/yeni satırlar.
+- Araştırma panosu: kartları sürükle, renklendir, seçili metni ekle, Markdown olarak kaydet.
+- Otomasyon kaydedici: "Kaydı başlat", işlemini yap, "Bitir"; sonra Otomasyonlar sayfasından çalıştır.
+- Zelvo eklentileri (Ayarlar > Araçlar > Klasörden kur). Örnek: examples/uzantilar/sayfa-sayaci.
+- Sayfadan öğe gizleme (sağ tık > "Bu sitede öğe gizle…").
+Düzeltmeler
+- "Güncellemeyi kur" artık kurulum sihirbazı açmıyor; sessizce kurup Zelvo'yu yeniden başlatıyor.
+Sınırlamalar
+- Sayfa takipçisi yalnızca Zelvo açıkken çalışır ve sayfanın oturum açılmamış halini görür.
+- Otomasyon yalnızca kaydedildiği sitede çalışır; site değişirse bir adımda durabilir.
+  Otomasyonda tıklama ve Enter kaydı elle denenmedi.
+- Chrome eklentileri desteklenmez.
+
 v0.5.0 — Aşama 5: Veri ve detaylar (17.12.2026)
 -----------------------------------------------
 Yeni
