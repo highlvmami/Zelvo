@@ -1,4 +1,6 @@
 import { app, clipboard, ipcMain, Menu, type IpcMainInvokeEvent } from 'electron';
+import { notes } from './notes';
+import { panelApps } from './panel';
 import { copyImage, getHandoff, saveImage } from './pagetools';
 import { fulltext } from './fulltext';
 import { permissions } from './permissions';
@@ -32,7 +34,7 @@ function num(v: unknown): number {
 }
 
 export function registerIpc(ctx: BrowserWindowContext): void {
-  const { win, tabs, runAction } = ctx;
+  const { win, tabs, runAction, panel } = ctx;
   const ui = win.webContents;
   const send = (channel: string, ...args: unknown[]) => {
     if (!ui.isDestroyed()) ui.send(channel, ...args);
@@ -228,6 +230,11 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     },
     'settings.set': (key: unknown, value: unknown) => settings.set(str(key, 100), value),
     'lock.unlock': (pw: unknown) => lock.unlock(str(pw, 1000)),
+    'panel.apps': () => panelApps(),
+    'panel.show': (id: unknown, r: Rect) => panel.show(str(id, 2000), { x: num(r?.x), y: num(r?.y), width: num(r?.width), height: num(r?.height) }),
+    'panel.hide': () => panel.hide(),
+    'panel.reload': () => panel.reload(),
+    'panel.width': (w: unknown) => settings.set('panel.width', Math.round(num(w))),
     'media.set': (speed: unknown, volume: unknown) => {
       const t = tabs.active();
       if (t) tabs.setMedia(t.id, { speed: typeof speed === 'number' ? speed : undefined, volume: typeof volume === 'number' ? volume : undefined });
@@ -315,6 +322,14 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'permissions.list': () => permissions.list(),
     'permissions.remove': (origin: unknown, perm: unknown) => permissions.remove(str(origin, 500), typeof perm === 'string' ? perm : undefined),
     'permissions.clear': () => permissions.clear(),
+    'notes.list': () => notes.list(),
+    'notes.create': (body: unknown) => notes.create(str(body ?? '', 200_000)),
+    'notes.save': (id: unknown, body: unknown) => notes.save(str(id, 100), str(body, 200_000)),
+    'notes.remove': (id: unknown) => notes.remove(str(id, 100)),
+    'notes.pageLink': () => {
+      const t = tabs.active()?.state;
+      return t && /^https?:/.test(t.url) ? { title: t.title, url: t.url } : null;
+    },
     'shot.get': (id: unknown) => getHandoff(str(id, 100)),
     'shot.save': (data: unknown, name: unknown) => saveImage(win, str(data, 200_000_000), str(name, 200)),
     'shot.copy': (data: unknown) => copyImage(str(data, 200_000_000)),
@@ -370,7 +385,7 @@ export function registerIpc(ctx: BrowserWindowContext): void {
   ipcMain.handle('internal', (e: IpcMainInvokeEvent, method: string, ...args: unknown[]) => {
     const frameUrl = e.senderFrame?.url ?? '';
     // Only top-level internal pages hosted in one of our tabs may use this API.
-    if (!frameUrl.startsWith('zelvo://') || e.senderFrame !== e.sender.mainFrame || !tabs.allContents().includes(e.sender)) {
+    if (!frameUrl.startsWith('zelvo://') || e.senderFrame !== e.sender.mainFrame || !(tabs.allContents().includes(e.sender) || panel.contents().includes(e.sender))) {
       throw new Error('forbidden');
     }
     const fn = internalApi[method];
@@ -381,7 +396,7 @@ export function registerIpc(ctx: BrowserWindowContext): void {
   // Push events to the UI and to open internal pages.
   const broadcast = (name: string, payload?: unknown) => {
     if (!ui.isDestroyed()) ui.send('ui:event', name, payload);
-    for (const wc of tabs.allContents()) {
+    for (const wc of [...tabs.allContents(), ...panel.contents()]) {
       if (!wc.isDestroyed() && wc.getURL().startsWith('zelvo://')) wc.send('internal:event', name, payload);
     }
   };
@@ -392,4 +407,5 @@ export function registerIpc(ctx: BrowserWindowContext): void {
   sessions.on('change', () => broadcast('sessions'));
   tiles.on('change', () => broadcast('tiles'));
   permissions.onChange = () => broadcast('permissions');
+  notes.on('change', (id: string) => broadcast('notes', id));
 }

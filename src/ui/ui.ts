@@ -73,6 +73,7 @@ function applySettings(s: SettingsValues): void {
   applyI18n();
   renderTabs();
   sendBounds();
+  window.dispatchEvent(new CustomEvent('zelvo-settings', { detail: s }));
 }
 
 // ---------------------------------------------------------------- tab layout (A1) & toolbar order (B6)
@@ -678,4 +679,89 @@ api.on('ui:qr', async (d: { url: string; svg: string; title: string }) => {
 qrEl.addEventListener('mousedown', closeQr);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') closeQr();
+});
+
+// ---------------------------------------------------------------- side panel (E1)
+interface PanelApp { id: string; title: string; url: string; icon: string }
+const sidepanel = $('sidepanel');
+const panelHost = $('panel-host');
+let panelApps: PanelApp[] = [];
+let panelApp = localStorage.getItem('zelvo.panelApp') || 'notes';
+let panelOpen = false;
+
+async function renderPanelHead(): Promise<void> {
+  panelApps = (await api.invoke<PanelApp[]>('panel.apps')) ?? [];
+  if (!panelApps.some(a => a.id === panelApp)) panelApp = panelApps[0]?.id ?? '';
+  sidepanel.querySelector('.apps')!.innerHTML = panelApps.map(a => {
+    let fav = icon(a.icon, 17);
+    if (a.id.startsWith('c:')) {
+      try { fav = `<img src="https://${esc(new URL(a.url).hostname)}/favicon.ico" alt="" />`; } catch { /* ignore */ }
+    }
+    return `<button class="papp${a.id === panelApp ? ' on' : ''}" data-app="${esc(a.id)}" title="${esc(a.title)}">${fav}</button>`;
+  }).join('');
+  sidepanel.querySelectorAll<HTMLImageElement>('.apps img').forEach(img => img.addEventListener('error', () => img.replaceWith(document.createRange().createContextualFragment(icon('globe', 17)))));
+}
+
+function sendPanelBounds(): void {
+  if (!panelOpen) return;
+  const r = panelHost.getBoundingClientRect();
+  api.invoke('panel.show', panelApp, { x: r.x, y: r.y, width: r.width, height: r.height });
+}
+
+async function setPanel(open: boolean): Promise<void> {
+  panelOpen = open && settings['panel.enabled'] !== false;
+  sidepanel.hidden = !panelOpen;
+  $('btn-panel').classList.toggle('on', panelOpen);
+  if (panelOpen) {
+    sidepanel.style.width = (Number(settings['panel.width']) || 400) + 'px';
+    await renderPanelHead();
+    requestAnimationFrame(() => { sendBounds(); sendPanelBounds(); });
+  } else {
+    api.invoke('panel.hide');
+    requestAnimationFrame(sendBounds);
+  }
+}
+
+$('btn-panel').innerHTML = icon('panel', 18);
+$('btn-panel').title = lang === 'tr' ? 'Yan panel (Ctrl+Shift+E)' : 'Side panel (Ctrl+Shift+E)';
+$('panel-reload').innerHTML = icon('reload', 15);
+$('panel-close').innerHTML = icon('close', 15);
+$('btn-panel').addEventListener('click', () => setPanel(!panelOpen));
+$('panel-close').addEventListener('click', () => setPanel(false));
+$('panel-reload').addEventListener('click', () => api.invoke('panel.reload'));
+api.on('ui:panel-toggle', () => setPanel(!panelOpen));
+sidepanel.querySelector('.apps')!.addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-app]');
+  if (!b) return;
+  panelApp = b.dataset.app!;
+  localStorage.setItem('zelvo.panelApp', panelApp);
+  sidepanel.querySelectorAll('.papp').forEach(x => x.classList.toggle('on', x === b));
+  sendPanelBounds();
+});
+new ResizeObserver(() => sendPanelBounds()).observe(panelHost);
+
+// Drag the left edge to resize the panel.
+sidepanel.querySelector('.grip')!.addEventListener('pointerdown', ev => {
+  const e0 = ev as PointerEvent;
+  const startX = e0.clientX;
+  const startW = sidepanel.getBoundingClientRect().width;
+  freeze();
+  const move = (e: PointerEvent) => {
+    sidepanel.style.width = Math.min(760, Math.max(280, startW + (startX - e.clientX))) + 'px';
+  };
+  const up = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', up);
+    unfreeze();
+    api.invoke('panel.width', sidepanel.getBoundingClientRect().width);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', up);
+});
+window.addEventListener('zelvo-settings', () => {
+  $('btn-panel').hidden = settings['panel.enabled'] === false;
+  $('btn-panel').title = lang === 'tr' ? 'Yan panel (Ctrl+Shift+E)' : 'Side panel (Ctrl+Shift+E)';
+  if (!panelOpen) return;
+  if (settings['panel.enabled'] === false) setPanel(false);
+  else renderPanelHead().then(sendPanelBounds);
 });

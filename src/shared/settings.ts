@@ -126,7 +126,7 @@ export const SETTINGS: SettingDef[] = [
   { key: 'appearance.forceDarkExclude', category: 'appearance', type: 'text', default: '', dependsOn: 'appearance.forceDark',
     tr: { label: 'Zorla karanlık mod uygulanmayacak siteler', desc: 'Virgülle ayırın, ör. youtube.com, github.com' },
     en: { label: 'Sites excluded from forced dark mode', desc: 'Comma separated, e.g. youtube.com, github.com' } },
-  { key: 'appearance.toolbarOrder', category: 'appearance', type: 'text', default: 'back,forward,reload,home,omnibox,update,downloads,menu',
+  { key: 'appearance.toolbarOrder', category: 'appearance', type: 'text', default: 'back,forward,reload,home,omnibox,update,panel,downloads,menu',
     tr: { label: 'Araç çubuğu düzeni', desc: 'Araç çubuğunda sağ tık → "Araç çubuğunu düzenle" ile sürükleyerek değiştirin.' },
     en: { label: 'Toolbar layout', desc: 'Right-click the toolbar → "Customize toolbar" and drag items.' } },
   { key: 'appearance.animations', category: 'appearance', type: 'boolean', default: true,

@@ -274,3 +274,16 @@ body.locked #chrome, body.locked #body { visibility: hidden; }
 #qr .qt { margin-top: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #qr .qu { font-size: 12px; color: var(--accent); word-break: break-all; max-height: 3.6em; overflow: hidden; }
 #qr .qh { margin-top: 10px; font-size: 12px; color: var(--muted); }
+
+/* ---- side panel ---- */
+#sidepanel { position: relative; flex: none; display: flex; flex-direction: column; border-left: 1px solid var(--border); background: rgb(var(--bg) / var(--ui-alpha)); min-width: 280px; }
+#sidepanel[hidden] { display: none; }
+#sidepanel .grip { position: absolute; left: -3px; top: 0; bottom: 0; width: 6px; cursor: ew-resize; z-index: 2; }
+#sidepanel .phead { display: flex; align-items: center; gap: 2px; padding: 4px 6px; border-bottom: 1px solid var(--border); }
+#sidepanel .apps { display: flex; gap: 2px; flex: 1; overflow-x: auto; }
+.papp { width: 32px; height: 30px; border-radius: 8px; border: 0; background: none; color: var(--muted); display: grid; place-items: center; flex: none; }
+.papp:hover { background: var(--hover); }
+.papp.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+.papp img { width: 16px; height: 16px; }
+#panel-host { flex: 1; min-height: 0; }
+#btn-panel.on .ic { fill: none; }

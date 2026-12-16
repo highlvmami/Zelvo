@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { adblock } from './adblock';
 import { lock } from './lock';
+import { PanelManager } from './panel';
 import { captureFull, captureVisible, extractArticle, putHandoff, qrSvg } from './pagetools';
 import { app, BrowserWindow, Menu, nativeTheme, screen, type WebContents } from 'electron';
 import { JsonStore } from './store';
@@ -21,6 +22,7 @@ interface WindowState {
 }
 
 export interface BrowserWindowContext {
+  panel: PanelManager;
   win: BrowserWindow;
   tabs: TabManager;
   runAction: (action: string) => void;
@@ -83,6 +85,15 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   const tabs = new TabManager(win, PRELOAD_INTERNAL(app.getAppPath()), () => send('ui:tabs', tabs.snapshot()));
 
   adblock.onBlocked = id => tabs.countBlocked(id);
+  const panel = new PanelManager(win, PRELOAD_INTERNAL(app.getAppPath()), {
+    relayout: () => tabs.layout(),
+    openTab: url => tabs.create(url, { afterId: tabs.active()?.id }),
+    wire: wc => tabs.onContentsCreated?.(wc),
+  });
+  tabs.panelProvider = () => (settings.get<boolean>('panel.enabled') ? panel.visible() : null);
+  settings.on('change', (key: string) => {
+    if (key.startsWith('panel.')) panel.prune();
+  });
   const tr = () => settings.get('general.language') !== 'en';
   const toast = (msg: string) => send('ui:toast', msg);
   const shot = async (full: boolean) => {
@@ -123,6 +134,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'page.reader': reader(); break;
       case 'page.qr': qr(); break;
       case 'media.pip': tabs.pip(); break;
+      case 'panel.toggle': if (settings.get<boolean>('panel.enabled')) send('ui:panel-toggle'); break;
       case 'adblock.toggleSite': { const u = tabs.active()?.state.url ?? ''; if (/^https?:/.test(u)) { adblock.toggleSite(new URL(u).hostname); tabs.reload(); } break; }
       case 'tab.close': if (tabs.active()) tabs.close(tabs.active()!.id); break;
       case 'tab.reopen': tabs.reopenClosed(); break;
@@ -222,5 +234,5 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   ui.on('will-navigate', e => e.preventDefault());
   ui.setWindowOpenHandler(() => ({ action: 'deny' }));
 
-  return { win, tabs, runAction };
+  return { win, tabs, runAction, panel };
 }

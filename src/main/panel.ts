@@ -1,0 +1,112 @@
+import { WebContentsView, type BrowserWindow, type WebContents } from 'electron';
+import { settings } from './settings-service';
+import type { Rect } from '../shared/types';
+
+export interface PanelApp {
+  id: string;
+  title: string;
+  url: string;
+  icon: string;
+}
+
+/** Built-in and user-added side panel apps (E1). */
+export function panelApps(): PanelApp[] {
+  const tr = settings.get('general.language') !== 'en';
+  const apps: PanelApp[] = [{ id: 'notes', title: tr ? 'Notlar' : 'Notes', url: 'zelvo://notes/', icon: 'note' }];
+  if (settings.get<boolean>('panel.whatsapp')) apps.push({ id: 'whatsapp', title: 'WhatsApp', url: 'https://web.whatsapp.com/', icon: 'whatsapp' });
+  if (settings.get<boolean>('panel.spotify')) apps.push({ id: 'spotify', title: 'Spotify', url: 'https://open.spotify.com/', icon: 'music' });
+  for (const raw of String(settings.get('panel.custom') ?? '').split(/[,\s]+/)) {
+    if (!raw) continue;
+    try {
+      const u = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw);
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') continue;
+      apps.push({ id: 'c:' + u.href, title: u.hostname.replace(/^www\./, ''), url: u.href, icon: 'globe' });
+    } catch {
+      /* ignore bad entries */
+    }
+  }
+  return apps;
+}
+
+/**
+ * Keeps one view per panel app alive (so WhatsApp stays signed in while the panel is closed)
+ * and hands the visible one to the tab manager's layout.
+ */
+export class PanelManager {
+  private views = new Map<string, WebContentsView>();
+  current = '';
+  bounds: Rect | null = null;
+
+  constructor(
+    private win: BrowserWindow,
+    private preload: string,
+    private hooks: { relayout: () => void; openTab: (url: string) => void; wire: (wc: WebContents) => void },
+  ) {}
+
+  private make(app: PanelApp): WebContentsView {
+    const view = new WebContentsView({
+      webPreferences: { preload: this.preload, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, safeDialogs: true },
+    });
+    const wc = view.webContents;
+    this.hooks.wire(wc);
+    wc.setWindowOpenHandler(d => {
+      if (/^https?:/.test(d.url)) this.hooks.openTab(d.url);
+      return { action: 'deny' };
+    });
+    wc.on('will-navigate', (e, url) => {
+      if (url.startsWith('zelvo://') && !wc.getURL().startsWith('zelvo://')) e.preventDefault();
+    });
+    wc.loadURL(app.url).catch(() => {});
+    this.views.set(app.id, view);
+    return view;
+  }
+
+  /** The view to lay out, if the panel is open. */
+  visible(): { view: WebContentsView; bounds: Rect } | null {
+    if (!this.current || !this.bounds || this.bounds.width < 50) return null;
+    const app = panelApps().find(a => a.id === this.current);
+    if (!app) return null;
+    const view = this.views.get(app.id) ?? this.make(app);
+    return { view, bounds: this.bounds };
+  }
+
+  show(id: string, bounds: Rect | null): void {
+    this.current = id;
+    this.bounds = bounds;
+    this.hooks.relayout();
+  }
+
+  hide(): void {
+    this.current = '';
+    this.hooks.relayout();
+  }
+
+  reload(id = this.current): void {
+    this.views.get(id)?.webContents.reload();
+  }
+
+  /** Drops views of apps that were removed in settings. */
+  prune(): void {
+    const ids = new Set(panelApps().map(a => a.id));
+    for (const [id, view] of this.views) {
+      if (ids.has(id)) continue;
+      if (!view.webContents.isDestroyed()) view.webContents.close();
+      this.views.delete(id);
+      if (this.current === id) this.current = '';
+    }
+    this.hooks.relayout();
+  }
+
+  contents(): WebContents[] {
+    return [...this.views.values()].map(v => v.webContents).filter(wc => !wc.isDestroyed());
+  }
+
+  destroy(): void {
+    for (const v of this.views.values()) if (!v.webContents.isDestroyed()) v.webContents.close();
+    this.views.clear();
+  }
+
+  get window(): BrowserWindow {
+    return this.win;
+  }
+}

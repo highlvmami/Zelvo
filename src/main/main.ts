@@ -12,6 +12,7 @@ import { fulltext } from './fulltext';
 import { permissions } from './permissions';
 import { adblock } from './adblock';
 import { lock } from './lock';
+import { notes } from './notes';
 import { PRIVATE_PARTITION } from './tabs';
 import { createBrowserWindow, type BrowserWindowContext } from './window';
 import { registerIpc } from './ipc';
@@ -82,6 +83,7 @@ app.whenReady().then(() => {
   permissions.init();
   adblock.init();
   lock.init();
+  notes.init();
   sessionStore = new JsonStore(path.join(app.getPath('userData'), 'session.json'), () => ({ urls: [], savedAt: 0 }), 1000);
 
   setupSession(session.defaultSession);
@@ -130,6 +132,7 @@ app.on('before-quit', () => {
   tiles.flush();
   fulltext.flush();
   permissions.flush();
+  notes.flush();
   sessionStore?.flush();
 });
 

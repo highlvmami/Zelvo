@@ -42,6 +42,8 @@ export class TabManager {
   onContentsCreated?: (wc: WebContents) => void;
   onPageReady?: (wc: WebContents) => void;
   onAction?: (action: string) => void;
+  /** Side panel view to lay out next to the pages (E1). */
+  panelProvider?: () => { view: WebContentsView; bounds: Rect } | null;
 
   constructor(private win: BrowserWindow, private preloadPath: string, private onChange: () => void) {
     setInterval(() => this.sleepIdle(), 60_000).unref();
@@ -624,6 +626,8 @@ export class TabManager {
   layout(): void {
     const visible = this.frozen || this.locked ? [] : this.visibleTabs();
     const want = new Set(visible.map(x => x.view));
+    const panel = this.frozen || this.locked || this.htmlFullscreen ? null : this.panelProvider?.() ?? null;
+    if (panel) want.add(panel.view);
     for (const v of [...this.attached]) if (!want.has(v)) this.detach(v);
     for (const v of want) {
       if (!this.attached.has(v)) {
@@ -631,6 +635,7 @@ export class TabManager {
         this.attached.add(v);
       }
     }
+    if (panel) panel.view.setBounds(panel.bounds);
     if (!visible.length) return;
     if (this.htmlFullscreen) {
       const [w, h] = this.win.getContentSize();
@@ -652,10 +657,13 @@ export class TabManager {
   async freeze(): Promise<{ x: number; y: number; width: number; height: number; data: string }[]> {
     if (!this.active() || this.frozen || this.locked) return [];
     const shots: { x: number; y: number; width: number; height: number; data: string }[] = [];
-    for (const tab of this.visibleTabs()) {
+    const views = this.visibleTabs().map(t => t.view);
+    const panel = this.panelProvider?.();
+    if (panel && this.attached.has(panel.view)) views.push(panel.view);
+    for (const view of views) {
       try {
-        const img = await tab.view.webContents.capturePage();
-        const b = tab.view.getBounds();
+        const img = await view.webContents.capturePage();
+        const b = view.getBounds();
         if (!img.isEmpty()) shots.push({ x: b.x - this.bounds.x, y: b.y - this.bounds.y, width: b.width, height: b.height, data: img.toDataURL() });
       } catch {
         /* ignore */
