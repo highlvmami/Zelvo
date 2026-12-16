@@ -1,4 +1,4 @@
-import { app, ipcMain, Menu, type IpcMainInvokeEvent } from 'electron';
+import { app, clipboard, ipcMain, Menu, type IpcMainInvokeEvent } from 'electron';
 import type { BrowserWindowContext } from './window';
 import { settings } from './settings-service';
 import { history } from './history';
@@ -9,6 +9,8 @@ import { addCustom, listBuiltin, listCustom, removeCustom } from './backgrounds'
 import { SETTINGS, CATEGORIES } from '../shared/settings';
 import type { Rect, Suggestion } from '../shared/types';
 import { resolveInput, googleSearchUrl } from '../shared/url';
+import { filtersFromSettings } from '../shared/search';
+import { quickAnswer } from '../shared/calc';
 import { NEWTAB_URL, GROUP_COLORS } from './tabs';
 import { sessions } from './sessions';
 import { tiles } from './tiles';
@@ -110,7 +112,26 @@ export function registerIpc(ctx: BrowserWindowContext): void {
       ]).popup({ window: win });
     },
     'nav.go': (input: unknown) => tabs.navigate(str(input)),
-    'nav.goNewTab': (input: unknown) => tabs.create(resolveInput(str(input)).url, { afterId: tabs.active()?.id }),
+    'nav.goNewTab': (input: unknown) => tabs.create(resolveInput(str(input), filtersFromSettings(settings.all())).url, { afterId: tabs.active()?.id }),
+    'clipboard.write': (text: unknown) => clipboard.writeText(str(text, 10000)),
+    'search.menu': (x: unknown, y: unknown) => {
+      const tr = settings.get('general.language') === 'tr';
+      const radio = (key: string, values: [string, string, string][]) => values.map(([v, a, b]) => ({ label: tr ? a : b, type: 'radio' as const, checked: settings.get(key) === v, click: () => settings.set(key, v) }));
+      Menu.buildFromTemplate([
+        { label: tr ? 'Arama modu' : 'Search mode', enabled: false },
+        ...radio('search.mode', [['none', 'Normal', 'Normal'], ['lesson', 'Ders', 'Study'], ['code', 'Kod', 'Code'], ['shopping', 'Alışveriş', 'Shopping']]),
+        { type: 'separator' },
+        { label: tr ? 'Tarih' : 'Date', submenu: radio('search.time', [['any', 'Herhangi bir zaman', 'Any time'], ['h', 'Son 1 saat', 'Past hour'], ['d', 'Son 24 saat', 'Past 24 hours'], ['w', 'Son 1 hafta', 'Past week'], ['m', 'Son 1 ay', 'Past month'], ['y', 'Son 1 yıl', 'Past year']]) },
+        { label: tr ? 'Dosya türü' : 'File type', submenu: radio('search.filetype', [['any', 'Tümü', 'All'], ['pdf', 'PDF', 'PDF'], ['docx', 'Word', 'Word'], ['pptx', 'PowerPoint', 'PowerPoint'], ['xlsx', 'Excel', 'Excel'], ['txt', 'Metin', 'Text']]) },
+        { type: 'separator' },
+        { label: tr ? 'Bu siteyi kara listeye ekle' : 'Blacklist this site', enabled: /^https?:/.test(tabs.active()?.state.url ?? ''), click: () => {
+          const host = new URL(tabs.active()!.state.url).hostname.replace(/^www\./, '');
+          const cur = settings.get<string>('search.blacklist');
+          if (!cur.split(/[,\s]+/).includes(host)) settings.set('search.blacklist', cur ? cur + ', ' + host : host);
+        } },
+        { label: tr ? 'Arama ayarları…' : 'Search settings…', click: () => tabs.openInActiveOrNew('zelvo://settings/#search') },
+      ]).popup({ window: win, x: Math.round(num(x)), y: Math.round(num(y)) });
+    },
     'nav.back': () => tabs.back(),
     'nav.forward': () => tabs.forward(),
     'nav.reload': () => tabs.reload(),
@@ -123,9 +144,14 @@ export function registerIpc(ctx: BrowserWindowContext): void {
       const query = str(q, 500).trim();
       if (!query) return [];
       const out: Suggestion[] = [];
-      const resolved = resolveInput(query);
+      const filters = filtersFromSettings(settings.all());
+      if (settings.get<boolean>('search.calculator')) {
+        const ans = quickAnswer(query);
+        if (ans) out.push({ type: 'calc', url: '', title: ans });
+      }
+      const resolved = resolveInput(query, filters);
       if (resolved.kind === 'url') out.push({ type: 'url', url: resolved.url, title: resolved.url });
-      out.push({ type: 'search', url: googleSearchUrl(query), title: query });
+      out.push({ type: 'search', url: googleSearchUrl(query, filters), title: query });
       const seen = new Set(out.map(s => s.url));
       const lq = query.toLowerCase();
       for (const b of bookmarks.list(query).slice(0, 3)) {
@@ -252,7 +278,7 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'theme.export': () => exportTheme(win),
     'theme.import': () => importTheme(win),
     'nav.open': (url: unknown, newTab: unknown) => {
-      const u = resolveInput(str(url)).url;
+      const u = resolveInput(str(url), filtersFromSettings(settings.all())).url;
       if (newTab) tabs.create(u, { afterId: tabs.active()?.id });
       else tabs.navigate(u);
     },

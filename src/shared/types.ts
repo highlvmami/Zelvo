@@ -68,7 +68,7 @@ export interface DownloadInfo {
 }
 
 export interface Suggestion {
-  type: 'history' | 'bookmark' | 'search' | 'url';
+  type: 'history' | 'bookmark' | 'search' | 'url' | 'calc' | 'tab' | 'page';
   url: string;
   title: string;
 }

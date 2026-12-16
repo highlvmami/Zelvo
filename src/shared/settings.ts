@@ -20,10 +20,11 @@ export interface SettingDef {
   en: { label: string; desc?: string };
 }
 
-export type CategoryId = 'general' | 'appearance' | 'background' | 'tabs' | 'privacy' | 'downloads' | 'updates' | 'advanced';
+export type CategoryId = 'search' | 'general' | 'appearance' | 'background' | 'tabs' | 'privacy' | 'downloads' | 'updates' | 'advanced';
 
 export const CATEGORIES: { id: CategoryId; icon: string; tr: string; en: string }[] = [
   { id: 'general', icon: 'home', tr: 'Genel', en: 'General' },
+  { id: 'search', icon: 'search', tr: 'Arama', en: 'Search' },
   { id: 'appearance', icon: 'palette', tr: 'Görünüm', en: 'Appearance' },
   { id: 'background', icon: 'image', tr: 'Arka plan', en: 'Background' },
   { id: 'tabs', icon: 'tabs', tr: 'Sekmeler', en: 'Tabs' },
@@ -60,6 +61,42 @@ export const SETTINGS: SettingDef[] = [
     tr: { label: 'Ana sayfa düğmesini göster' }, en: { label: 'Show home button' } },
   { key: 'general.confirmCloseWindow', category: 'general', type: 'boolean', default: false,
     tr: { label: 'Birden çok sekme varken kapatmadan önce sor' }, en: { label: 'Ask before closing multiple tabs' } },
+
+  // Search
+  { key: 'search.mode', category: 'search', type: 'select', default: 'none',
+    options: [
+      { value: 'none', tr: 'Normal', en: 'Normal' },
+      { value: 'lesson', tr: 'Ders', en: 'Study' },
+      { value: 'code', tr: 'Kod', en: 'Code' },
+      { value: 'shopping', tr: 'Alışveriş', en: 'Shopping' },
+    ],
+    tr: { label: 'Arama filtresi modu', desc: 'Google aramasına operatör ekler. Adres çubuğundaki filtre düğmesinden de değişir.' },
+    en: { label: 'Search filter mode', desc: 'Adds Google operators to your search. Also changeable from the filter button in the address bar.' } },
+  { key: 'search.time', category: 'search', type: 'select', default: 'any',
+    options: [
+      { value: 'any', tr: 'Herhangi bir zaman', en: 'Any time' }, { value: 'h', tr: 'Son 1 saat', en: 'Past hour' },
+      { value: 'd', tr: 'Son 24 saat', en: 'Past 24 hours' }, { value: 'w', tr: 'Son 1 hafta', en: 'Past week' },
+      { value: 'm', tr: 'Son 1 ay', en: 'Past month' }, { value: 'y', tr: 'Son 1 yıl', en: 'Past year' },
+    ],
+    tr: { label: 'Tarih filtresi' }, en: { label: 'Date filter' } },
+  { key: 'search.filetype', category: 'search', type: 'select', default: 'any',
+    options: [
+      { value: 'any', tr: 'Tüm dosyalar', en: 'All files' }, { value: 'pdf', tr: 'PDF', en: 'PDF' }, { value: 'docx', tr: 'Word', en: 'Word' },
+      { value: 'pptx', tr: 'PowerPoint', en: 'PowerPoint' }, { value: 'xlsx', tr: 'Excel', en: 'Excel' }, { value: 'txt', tr: 'Metin', en: 'Text' },
+    ],
+    tr: { label: 'Dosya türü filtresi' }, en: { label: 'File type filter' } },
+  { key: 'search.lessonSites', category: 'search', type: 'text', default: 'wikipedia.org, khanacademy.org, eba.gov.tr, edu.tr, edu, coursera.org',
+    tr: { label: 'Ders modu siteleri', desc: 'Virgülle ayırın.' }, en: { label: 'Study mode sites', desc: 'Comma separated.' } },
+  { key: 'search.codeSites', category: 'search', type: 'text', default: 'stackoverflow.com, github.com, developer.mozilla.org, docs.python.org, learn.microsoft.com, dev.to',
+    tr: { label: 'Kod modu siteleri', desc: 'Virgülle ayırın.' }, en: { label: 'Code mode sites', desc: 'Comma separated.' } },
+  { key: 'search.blacklistEnabled', category: 'search', type: 'boolean', default: true,
+    tr: { label: 'Site kara listesini uygula' }, en: { label: 'Apply site blacklist' } },
+  { key: 'search.blacklist', category: 'search', type: 'text', default: '', dependsOn: 'search.blacklistEnabled',
+    tr: { label: 'Kara listedeki siteler', desc: 'Bu siteler Google sonuçlarından çıkarılır (-site:). Virgülle ayırın.' },
+    en: { label: 'Blacklisted sites', desc: 'These sites are removed from Google results (-site:). Comma separated.' } },
+  { key: 'search.calculator', category: 'search', type: 'boolean', default: true,
+    tr: { label: 'Adres çubuğunda hesap makinesi ve birim çevirme', desc: 'Örnek: 12*(3+4), 10 km to mi, 100 f to c' },
+    en: { label: 'Calculator and unit converter in the address bar', desc: 'Example: 12*(3+4), 10 km to mi, 100 f to c' } },
 
   // Appearance
   { key: 'appearance.theme', category: 'appearance', type: 'select', default: 'system',

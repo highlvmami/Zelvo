@@ -5,10 +5,13 @@ export interface ResolvedInput {
   url: string;
 }
 
+import { buildGoogleUrl, type SearchFilters } from './search.ts';
+
 export const GOOGLE_SEARCH = 'https://www.google.com/search?q=';
 const ALLOWED_SCHEMES = new Set(['http:', 'https:', 'file:', 'zelvo:']);
 
-export function googleSearchUrl(query: string): string {
+export function googleSearchUrl(query: string, filters?: Partial<SearchFilters>): string {
+  if (filters) return buildGoogleUrl(query, filters);
   return GOOGLE_SEARCH + encodeURIComponent(query.trim());
 }
 
@@ -20,7 +23,7 @@ function isLikelyHost(text: string): boolean {
   return /^(?:[\p{L}]{2,63}|xn--[a-z0-9-]+)$/iu.test(tld);
 }
 
-export function resolveInput(raw: string): ResolvedInput {
+export function resolveInput(raw: string, filters?: Partial<SearchFilters>): ResolvedInput {
   const text = raw.trim();
   if (!text) return { kind: 'url', url: 'zelvo://newtab/' };
 
@@ -37,10 +40,10 @@ export function resolveInput(raw: string): ResolvedInput {
     } catch {
       /* fall through to search */
     }
-    return { kind: 'search', url: googleSearchUrl(text) };
+    return { kind: 'search', url: googleSearchUrl(text, filters) };
   }
 
-  if (/\s/.test(text)) return { kind: 'search', url: googleSearchUrl(text) };
+  if (/\s/.test(text)) return { kind: 'search', url: googleSearchUrl(text, filters) };
 
   if (/^localhost(?::\d{1,5})?(?:[/?#].*)?$/i.test(text) || /^\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?(?:[/?#].*)?$/.test(text)) {
     return { kind: 'url', url: 'http://' + text };
@@ -53,7 +56,7 @@ export function resolveInput(raw: string): ResolvedInput {
       /* ignore */
     }
   }
-  return { kind: 'search', url: googleSearchUrl(text) };
+  return { kind: 'search', url: googleSearchUrl(text, filters) };
 }
 
 /** Display form of a URL for the address bar (hides internal noise). */

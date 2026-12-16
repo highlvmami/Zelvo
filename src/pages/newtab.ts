@@ -2,6 +2,7 @@ import { api, boot, onSettings, onEvent, settings, L, esc, $, hostOf } from './c
 import { applyBackground, type BgPool } from '../shared/background';
 import { icon } from '../shared/icons';
 import { resolveInput } from '../shared/url';
+import { filtersFromSettings } from '../shared/search';
 
 interface Tile { id: string; title: string; url: string }
 
@@ -103,7 +104,7 @@ onEvent(name => name === 'tiles' && loadTiles());
 $('#search').addEventListener('submit', e => {
   e.preventDefault();
   const q = $<HTMLInputElement>('#q').value.trim();
-  if (q) location.href = resolveInput(q).url;
+  if (q) location.href = resolveInput(q, filtersFromSettings(settings)).url;
 });
 (async () => {
   await boot();

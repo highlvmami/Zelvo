@@ -34,6 +34,7 @@ function paintStatic(): void {
   $('btn-forward').innerHTML = icon('forward', 18);
   $('btn-home').innerHTML = icon('home', 18);
   $('btn-star').innerHTML = icon('star');
+  $('btn-filter').innerHTML = icon('filter');
   $('btn-downloads').insertAdjacentHTML('afterbegin', icon('download', 18));
   $('btn-menu').innerHTML = icon('menu', 18);
   $('find-prev').innerHTML = icon('up');
@@ -61,6 +62,13 @@ function applySettings(s: SettingsValues): void {
   applyTabLayout(s);
   applyToolbarOrder(String(s['appearance.toolbarOrder'] || ''));
   applyBackground($('bg'), s);
+  const mode = String(s['search.mode'] || 'none');
+  const fl = $('btn-filter');
+  const active = mode !== 'none' || (s['search.time'] && s['search.time'] !== 'any') || (s['search.filetype'] && s['search.filetype'] !== 'any');
+  fl.classList.toggle('on', !!active);
+  const names: Record<string, [string, string]> = { none: ['Normal', 'Normal'], lesson: ['Ders', 'Study'], code: ['Kod', 'Code'], shopping: ['Alışveriş', 'Shopping'] };
+  $('filter-label').textContent = mode !== 'none' ? names[mode]?.[lang === 'tr' ? 0 : 1] ?? '' : '';
+  fl.title = lang === 'tr' ? 'Arama filtreleri' : 'Search filters';
   applyI18n();
   renderTabs();
   sendBounds();
@@ -391,6 +399,10 @@ $('btn-back').addEventListener('click', () => api.invoke('nav.back'));
 $('btn-forward').addEventListener('click', () => api.invoke('nav.forward'));
 $('btn-reload').addEventListener('click', () => api.invoke(activeTab()?.loading ? 'nav.stop' : 'nav.reload'));
 $('btn-home').addEventListener('click', () => api.invoke('action', 'nav.home'));
+$('btn-filter').addEventListener('click', () => {
+  const r = $('btn-filter').getBoundingClientRect();
+  api.invoke('search.menu', r.left, r.bottom + 4);
+});
 $('btn-star').addEventListener('click', () => api.invoke('action', 'bookmark.toggle').then(renderToolbar));
 $('btn-downloads').addEventListener('click', () => api.invoke('action', 'open.downloads'));
 $('btn-menu').addEventListener('click', () => {
@@ -441,7 +453,7 @@ function renderSuggestions(): void {
   sugEl.style.left = r.left + 'px';
   sugEl.style.top = r.bottom + 6 + 'px';
   sugEl.style.width = r.width + 'px';
-  const iconFor: Record<Suggestion['type'], string> = { search: 'search', url: 'globe', history: 'clock', bookmark: 'star' };
+  const iconFor: Record<Suggestion['type'], string> = { search: 'search', url: 'globe', history: 'clock', bookmark: 'star', calc: 'calc', tab: 'tabs', page: 'file' };
   sugEl.innerHTML = sugs.map((s, i) => {
     const title = s.type === 'search' ? `${esc(s.title)} <span style="color:var(--muted)">— ${esc(L('searchGoogle'))}</span>` : esc(s.title);
     const url = s.type === 'search' ? '' : esc(s.url);
@@ -480,10 +492,10 @@ address.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown') sel = sel + 1 >= sugs.length ? -1 : sel + 1;
     else sel = sel - 1 < -1 ? sugs.length - 1 : sel - 1;
     renderSuggestions();
-    if (sel >= 0) address.value = sugs[sel].type === 'search' ? sugs[sel].title : sugs[sel].url;
+    if (sel >= 0 && sugs[sel].type !== 'calc') address.value = sugs[sel].type === 'search' ? sugs[sel].title : sugs[sel].url;
   } else if (e.key === 'Enter') {
     e.preventDefault();
-    const chosen = sel >= 0 ? sugs[sel] : null;
+    const chosen = sel >= 0 && sugs[sel].type !== 'calc' ? sugs[sel] : null;
     const value = chosen ? chosen.url : address.value;
     hideSuggestions();
     editing = false;
@@ -502,6 +514,10 @@ sugEl.addEventListener('mousedown', e => {
   if (!row) return;
   e.preventDefault();
   const s = sugs[Number(row.dataset.i)];
+  if (s.type === 'calc') {
+    api.invoke('clipboard.write', s.title.split(' = ').pop());
+    return;
+  }
   hideSuggestions();
   editing = false;
   address.blur();

@@ -7,6 +7,7 @@ import { t } from '../shared/i18n';
 import type { Lang } from '../shared/settings';
 import type { Rect, TabGroup, TabState, TabsSnapshot } from '../shared/types';
 import { isInternal, resolveInput } from '../shared/url';
+import { filtersFromSettings } from '../shared/search';
 
 export const NEWTAB_URL = 'zelvo://newtab/';
 const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
@@ -488,7 +489,7 @@ export class TabManager {
     const tab = this.get(id);
     if (!tab) return;
     if (tab.state.sleeping) this.wake(tab);
-    const { url } = resolveInput(input);
+    const { url } = resolveInput(input, filtersFromSettings(settings.all()));
     tab.view.webContents.loadURL(url).catch(() => {});
     tab.view.webContents.focus();
   }
@@ -747,7 +748,7 @@ export class TabManager {
       const r = resolveInput(q);
       items.push(
         { label: tr ? 'Kopyala' : 'Copy', role: 'copy' },
-        { label: (tr ? 'Google\'da ara: "' : 'Search Google for "') + (q.length > 30 ? q.slice(0, 30) + '…' : q) + '"', click: () => this.create(r.kind === 'url' ? r.url : 'https://www.google.com/search?q=' + encodeURIComponent(q), { afterId: tab.id }) },
+        { label: (tr ? 'Google\'da ara: "' : 'Search Google for "') + (q.length > 30 ? q.slice(0, 30) + '…' : q) + '"', click: () => this.create(r.kind === 'url' ? r.url : resolveInput(q, filtersFromSettings(settings.all())).url, { afterId: tab.id }) },
         { type: 'separator' },
       );
     }
