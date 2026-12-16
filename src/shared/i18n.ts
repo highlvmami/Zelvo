@@ -75,6 +75,11 @@ const STRINGS = {
   hidden: { tr: 'Gizli öğeler (geri eklemek için sürükleyin)', en: 'Hidden items (drag back to add)' },
   exportTheme: { tr: 'Temayı dışa aktar', en: 'Export theme' },
   importTheme: { tr: 'Tema içe aktar', en: 'Import theme' },
+  screenshot: { tr: 'Ekran görüntüsü', en: 'Screenshot' },
+  reader: { tr: 'Okuma modu', en: 'Reader' },
+  notes: { tr: 'Notlar', en: 'Notes' },
+  taskManager: { tr: 'Görev yöneticisi', en: 'Task manager' },
+  statistics: { tr: 'İstatistikler', en: 'Statistics' },
   groupName: { tr: 'Grup adı', en: 'Group name' },
 } as const;
 

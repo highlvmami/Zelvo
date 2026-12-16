@@ -20,7 +20,7 @@ export interface SettingDef {
   en: { label: string; desc?: string };
 }
 
-export type CategoryId = 'search' | 'general' | 'appearance' | 'background' | 'tabs' | 'privacy' | 'downloads' | 'updates' | 'advanced';
+export type CategoryId = 'search' | 'general' | 'appearance' | 'background' | 'tabs' | 'privacy' | 'downloads' | 'tools' | 'updates' | 'advanced';
 
 export const CATEGORIES: { id: CategoryId; icon: string; tr: string; en: string }[] = [
   { id: 'general', icon: 'home', tr: 'Genel', en: 'General' },
@@ -30,6 +30,7 @@ export const CATEGORIES: { id: CategoryId; icon: string; tr: string; en: string 
   { id: 'tabs', icon: 'tabs', tr: 'Sekmeler', en: 'Tabs' },
   { id: 'privacy', icon: 'shield', tr: 'Gizlilik ve güvenlik', en: 'Privacy & security' },
   { id: 'downloads', icon: 'download', tr: 'İndirmeler', en: 'Downloads' },
+  { id: 'tools', icon: 'edit', tr: 'Araçlar', en: 'Tools' },
   { id: 'updates', icon: 'refresh', tr: 'Güncellemeler', en: 'Updates' },
   { id: 'advanced', icon: 'cpu', tr: 'Gelişmiş', en: 'Advanced' },
 ];
@@ -262,6 +263,47 @@ export const SETTINGS: SettingDef[] = [
   { key: 'general.commandBar', category: 'general', type: 'boolean', default: true,
     tr: { label: 'Komut çubuğu (Ctrl+K)', desc: 'Sekmeler, yer imleri, geçmiş, ayarlar ve komutlar arasında hızlı arama.' },
     en: { label: 'Command bar (Ctrl+K)', desc: 'Quickly search tabs, bookmarks, history, settings and commands.' } },
+
+  // Tools (phase 4)
+  { key: 'panel.enabled', category: 'tools', type: 'boolean', default: true,
+    tr: { label: 'Yan panel', desc: 'Sağ kenarda notlar, WhatsApp, Spotify ve kendi eklediğin siteler. Ctrl+Shift+E ile aç/kapat.' },
+    en: { label: 'Side panel', desc: 'Notes, WhatsApp, Spotify and your own sites on the right edge. Toggle with Ctrl+Shift+E.' } },
+  { key: 'panel.width', category: 'tools', type: 'range', default: 400, min: 280, max: 760, step: 10, unit: 'px', dependsOn: 'panel.enabled',
+    tr: { label: 'Panel genişliği' }, en: { label: 'Panel width' } },
+  { key: 'panel.whatsapp', category: 'tools', type: 'boolean', default: true, dependsOn: 'panel.enabled',
+    tr: { label: 'WhatsApp Web' }, en: { label: 'WhatsApp Web' } },
+  { key: 'panel.spotify', category: 'tools', type: 'boolean', default: true, dependsOn: 'panel.enabled',
+    tr: { label: 'Spotify', desc: 'Spotify korumalı içerik (Widevine) ister; bu yapı Widevine içermediği için çalma çalışmayabilir.' },
+    en: { label: 'Spotify', desc: 'Spotify needs protected content (Widevine), which this build does not include, so playback may not work.' } },
+  { key: 'panel.custom', category: 'tools', type: 'text', default: '', dependsOn: 'panel.enabled',
+    tr: { label: 'Panele eklenecek siteler', desc: 'Adresleri virgülle ayırın (ör. https://web.telegram.org, https://calendar.google.com).' },
+    en: { label: 'Extra panel sites', desc: 'Comma separated addresses (e.g. https://web.telegram.org, https://calendar.google.com).' } },
+  { key: 'reader.theme', category: 'tools', type: 'select', default: 'auto',
+    options: [{ value: 'auto', tr: 'Temaya uy', en: 'Follow theme' }, { value: 'light', tr: 'Açık', en: 'Light' }, { value: 'sepia', tr: 'Sepya', en: 'Sepia' }, { value: 'dark', tr: 'Koyu', en: 'Dark' }],
+    tr: { label: 'Okuma modu renkleri', desc: 'Okuma modu: Alt+R veya sağ tık → Okuma modu.' }, en: { label: 'Reader mode colors', desc: 'Reader mode: Alt+R or right-click → Reader mode.' } },
+  { key: 'reader.font', category: 'tools', type: 'select', default: 'serif',
+    options: [{ value: 'serif', tr: 'Tırnaklı', en: 'Serif' }, { value: 'sans', tr: 'Tırnaksız', en: 'Sans-serif' }, { value: 'mono', tr: 'Eş aralıklı', en: 'Monospace' }],
+    tr: { label: 'Okuma modu yazı tipi' }, en: { label: 'Reader font' } },
+  { key: 'reader.size', category: 'tools', type: 'range', default: 19, min: 14, max: 30, step: 1, unit: 'px',
+    tr: { label: 'Okuma modu yazı boyutu' }, en: { label: 'Reader font size' } },
+  { key: 'reader.width', category: 'tools', type: 'range', default: 720, min: 480, max: 1100, step: 20, unit: 'px',
+    tr: { label: 'Okuma modu satır genişliği' }, en: { label: 'Reader line width' } },
+  { key: 'focus.minutes', category: 'tools', type: 'number', default: 25, min: 0, max: 600, unit: 'dk',
+    tr: { label: 'Odak modu süresi (0 = süresiz)', desc: 'Odak modu: F10 veya menü. Sekme çubuğu gizlenir, isteğe bağlı olarak dikkat dağıtan siteler engellenir.' },
+    en: { label: 'Focus mode duration (0 = no limit)', desc: 'Focus mode: F10 or the menu. Hides the tab strip and can block distracting sites.' } },
+  { key: 'focus.block', category: 'tools', type: 'boolean', default: true,
+    tr: { label: 'Odak modunda dikkat dağıtan siteleri engelle' }, en: { label: 'Block distracting sites in focus mode' } },
+  { key: 'focus.sites', category: 'tools', type: 'text', default: 'youtube.com, instagram.com, x.com, twitter.com, facebook.com, tiktok.com, reddit.com, twitch.tv', dependsOn: 'focus.block',
+    tr: { label: 'Engellenecek siteler' }, en: { label: 'Sites to block' } },
+  { key: 'stats.enabled', category: 'tools', type: 'boolean', default: true,
+    tr: { label: 'Gezinme istatistiklerini tut', desc: 'Hangi sitede ne kadar vakit geçirdiğin yalnızca bu bilgisayarda sayılır. Menü → İstatistikler.' },
+    en: { label: 'Keep browsing statistics', desc: 'Time spent per site is counted on this computer only. Menu → Statistics.' } },
+  { key: 'offline.game', category: 'tools', type: 'boolean', default: true,
+    tr: { label: 'İnternet yokken mini oyun', desc: 'Bağlantı kesildiğinde hata sayfasında küçük bir oyun gösterilir.' },
+    en: { label: 'Mini game when offline', desc: 'Shows a small game on the error page when the connection is down.' } },
+  { key: 'tabs.showMemory', category: 'tabs', type: 'boolean', default: true,
+    tr: { label: 'Sekme ipucunda bellek kullanımını göster', desc: 'Ayrıntılar için menü → Görev yöneticisi.' },
+    en: { label: 'Show memory use in tab tooltips', desc: 'See menu → Task manager for details.' } },
 
   // Downloads
   { key: 'downloads.askWhere', category: 'downloads', type: 'boolean', default: false,

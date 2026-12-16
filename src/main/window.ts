@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { adblock } from './adblock';
 import { lock } from './lock';
+import { captureFull, captureVisible, extractArticle, putHandoff, qrSvg } from './pagetools';
 import { app, BrowserWindow, Menu, nativeTheme, screen, type WebContents } from 'electron';
 import { JsonStore } from './store';
 import { TabManager, NEWTAB_URL, PRELOAD_INTERNAL } from './tabs';
@@ -82,6 +83,30 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   const tabs = new TabManager(win, PRELOAD_INTERNAL(app.getAppPath()), () => send('ui:tabs', tabs.snapshot()));
 
   adblock.onBlocked = id => tabs.countBlocked(id);
+  const tr = () => settings.get('general.language') !== 'en';
+  const toast = (msg: string) => send('ui:toast', msg);
+  const shot = async (full: boolean) => {
+    const t = tabs.active();
+    const wc = tabs.activeContents();
+    if (!t || !wc || t.state.sleeping) return;
+    const s = full ? await captureFull(wc) : await captureVisible(wc);
+    tabs.create('zelvo://shot/?id=' + putHandoff(s), { afterId: t.id });
+  };
+  const reader = async () => {
+    const t = tabs.active();
+    const wc = tabs.activeContents();
+    if (!t || !wc) return;
+    if (t.state.url.startsWith('zelvo://reader')) return wc.navigationHistory.goBack();
+    const a = await extractArticle(wc);
+    if (!a) return toast(tr() ? 'Bu sayfada okunacak bir makale bulunamadı.' : 'No article found on this page.');
+    tabs.navigate('zelvo://reader/?' + new URLSearchParams({ id: putHandoff(a), url: a.url }));
+  };
+  const qr = async () => {
+    const url = tabs.active()?.state.url ?? '';
+    if (!/^https?:/.test(url)) return toast(tr() ? 'Yalnızca web sayfaları telefona gönderilebilir.' : 'Only web pages can be sent to a phone.');
+    send('ui:qr', { url, svg: await qrSvg(url), title: tabs.active()?.state.title ?? '' });
+  };
+  tabs.onAction = a => runAction(a);
   lock.attach({ setLocked: on => tabs.setLocked(on), send: on => send('ui:lock', on) });
   win.webContents.on('did-finish-load', () => send('ui:lock', lock.locked));
 
@@ -93,6 +118,11 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'tab.newPrivate': if (settings.get<boolean>('tabs.private')) { tabs.create(NEWTAB_URL, { private: true }); send('ui:focus-address'); } break;
       case 'ui.command': if (settings.get<boolean>('general.commandBar')) { ui.focus(); send('ui:command'); } break;
       case 'app.lock': lock.lockNow(); break;
+      case 'page.screenshot': shot(false); break;
+      case 'page.screenshotFull': shot(true); break;
+      case 'page.reader': reader(); break;
+      case 'page.qr': qr(); break;
+      case 'media.pip': tabs.pip(); break;
       case 'adblock.toggleSite': { const u = tabs.active()?.state.url ?? ''; if (/^https?:/.test(u)) { adblock.toggleSite(new URL(u).hostname); tabs.reload(); } break; }
       case 'tab.close': if (tabs.active()) tabs.close(tabs.active()!.id); break;
       case 'tab.reopen': tabs.reopenClosed(); break;

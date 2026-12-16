@@ -651,3 +651,31 @@ window.addEventListener('keydown', e => {
 const overlays = setupOverlays(api, () => lang, () => { freeze(); }, unfreeze);
 api.on('ui:command', () => overlays.openCommand());
 api.on('ui:lock', (on: boolean) => overlays.setLocked(on));
+
+// ---------------------------------------------------------------- toast & QR (E6)
+let toastTimer = 0;
+api.on('ui:toast', (msg: string) => {
+  const el = $('toast');
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => (el.hidden = true), 3200);
+});
+const qrEl = $('qr');
+const closeQr = () => {
+  if (qrEl.hidden) return;
+  qrEl.hidden = true;
+  unfreeze();
+};
+api.on('ui:qr', async (d: { url: string; svg: string; title: string }) => {
+  await freeze();
+  qrEl.querySelector('.code')!.innerHTML = d.svg;
+  qrEl.querySelector('.qt')!.textContent = d.title;
+  qrEl.querySelector('.qu')!.textContent = d.url;
+  qrEl.querySelector('.qh')!.textContent = lang === 'tr' ? 'Telefonunun kamerasıyla okut. Kapatmak için tıkla veya Esc.' : 'Scan with your phone camera. Click or press Esc to close.';
+  qrEl.hidden = false;
+});
+qrEl.addEventListener('mousedown', closeQr);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeQr();
+});

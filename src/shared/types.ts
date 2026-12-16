@@ -15,6 +15,8 @@ export interface TabState {
   groupId: string;
   private: boolean;
   blocked: number;
+  speed: number;
+  volume: number;
 }
 
 export interface TabGroup {

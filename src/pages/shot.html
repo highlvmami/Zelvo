@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <link rel="stylesheet" href="shot.css" />
+</head>
+<body>
+  <div id="bar">
+    <div class="group" id="tools"></div>
+    <div class="group" id="colors"></div>
+    <div class="group"><input id="size" type="range" min="2" max="40" value="5" /></div>
+    <div class="group" id="hist"></div>
+    <div class="spacer"></div>
+    <span id="msg"></span>
+    <button class="btn" id="copy"></button>
+    <button class="btn primary" id="save"></button>
+  </div>
+  <div id="stage"><canvas id="cv"></canvas><textarea id="txt" hidden spellcheck="false"></textarea></div>
+  <script src="shot.js"></script>
+</body>
+</html>

@@ -33,6 +33,11 @@ export const DEFAULT_SHORTCUTS: Record<string, string[]> = {
   'tab.newPrivate': ['Ctrl+Shift+N'],
   'ui.command': ['Ctrl+K'],
   'app.lock': ['Ctrl+Shift+L'],
+  'page.screenshotFull': ['Ctrl+Shift+X'],
+  'page.reader': ['Alt+R'],
+  'media.pip': ['Alt+P'],
+  'panel.toggle': ['Ctrl+Shift+E'],
+  'focus.toggle': ['F10'],
 };
 
 const KEY_ALIASES: Record<string, string> = {

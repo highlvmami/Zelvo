@@ -262,3 +262,15 @@ body.private-tab #site-icon { color: #8b5cf6; }
 #lockscreen.shake .lockbox { animation: shake .35s; }
 @keyframes shake { 25% { transform: translateX(-8px); } 50% { transform: translateX(8px); } 75% { transform: translateX(-4px); } }
 body.locked #chrome, body.locked #body { visibility: hidden; }
+
+/* ---- toast & QR ---- */
+#toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 40; background: rgb(var(--panel)); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 10px 16px; box-shadow: 0 12px 34px rgba(0,0,0,.25); font-size: 13px; }
+#toast[hidden] { display: none; }
+#qr { position: fixed; inset: 0; z-index: 35; display: grid; place-items: center; background: rgba(0,0,0,.35); }
+#qr[hidden] { display: none; }
+#qr .qrbox { background: rgb(var(--panel)); border-radius: 20px; padding: 26px; width: 300px; text-align: center; box-shadow: 0 30px 80px rgba(0,0,0,.3); }
+#qr .code { background: #fff; border-radius: 12px; padding: 10px; }
+#qr .code svg { display: block; width: 100%; height: auto; }
+#qr .qt { margin-top: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#qr .qu { font-size: 12px; color: var(--accent); word-break: break-all; max-height: 3.6em; overflow: hidden; }
+#qr .qh { margin-top: 10px; font-size: 12px; color: var(--muted); }

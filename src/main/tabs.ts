@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { BrowserWindow, Menu, WebContentsView, clipboard, shell, type WebContents, type ContextMenuParams, type NavigationEntry } from 'electron';
 import { history } from './history';
 import { fulltext } from './fulltext';
+import { applyMedia, togglePip } from './pagetools';
 import { session } from 'electron';
 import { settings } from './settings-service';
 import { t } from '../shared/i18n';
@@ -40,6 +41,7 @@ export class TabManager {
   private closedStack: string[] = [];
   onContentsCreated?: (wc: WebContents) => void;
   onPageReady?: (wc: WebContents) => void;
+  onAction?: (action: string) => void;
 
   constructor(private win: BrowserWindow, private preloadPath: string, private onChange: () => void) {
     setInterval(() => this.sleepIdle(), 60_000).unref();
@@ -81,7 +83,7 @@ export class TabManager {
       state: {
         id, title: t(this.lang, 'newTab'), url, favicon: '', loading: false, canGoBack: false,
         canGoForward: false, audible: false, muted: false, pinned: false, crashed: false, zoom: 1,
-        sleeping: false, groupId: priv ? '' : opts.groupId ?? opener?.state.groupId ?? '', private: priv, blocked: 0,
+        sleeping: false, groupId: priv ? '' : opts.groupId ?? opener?.state.groupId ?? '', private: priv, blocked: 0, speed: 1, volume: 1,
       },
     };
 
@@ -127,7 +129,10 @@ export class TabManager {
       sync();
       if (!s.private) setTimeout(() => !wc.isDestroyed() && fulltext.capture(wc), 1500);
     });
-    wc.on('dom-ready', () => this.onPageReady?.(wc));
+    wc.on('dom-ready', () => {
+      this.onPageReady?.(wc);
+      if (s.speed !== 1 || s.volume !== 1) applyMedia(wc, s.speed, s.volume);
+    });
     wc.on('page-title-updated', (_e, title) => {
       s.title = title;
       if (!isInternal(s.url) && !s.private) history.updateTitle(wc.getURL(), title);
@@ -201,6 +206,7 @@ export class TabManager {
     const host = new URL(url).hostname;
     const map: Record<string, Parameters<typeof t>[1]> = {
       newtab: 'newTab', settings: 'settings', history: 'history', bookmarks: 'bookmarks', downloads: 'downloads', sessions: 'sessions',
+      shot: 'screenshot', reader: 'reader', notes: 'notes', tasks: 'taskManager', stats: 'statistics',
     };
     return map[host] ? t(this.lang, map[host]) : 'Zelvo';
   }
@@ -735,6 +741,38 @@ export class TabManager {
     return this.tabs.map(x => this.alive(x)).filter((x): x is WebContents => !!x);
   }
 
+  // ---- media (F1–F3) --------------------------------------------------------
+  setMedia(id: number, p: { speed?: number; volume?: number }): void {
+    const tab = this.get(id);
+    const wc = this.alive(tab);
+    if (!tab || !wc) return;
+    if (p.speed !== undefined) tab.state.speed = Math.min(4, Math.max(0.1, p.speed));
+    if (p.volume !== undefined) tab.state.volume = Math.min(3, Math.max(0, p.volume));
+    applyMedia(wc, tab.state.speed, tab.state.volume);
+    this.emit();
+  }
+
+  pip(id = this.activeId): void {
+    const wc = this.alive(this.get(id));
+    if (wc) togglePip(wc);
+  }
+
+  mediaMenu(id: number): Electron.MenuItemConstructorOptions[] {
+    const tab = this.get(id);
+    if (!tab) return [];
+    const tr = this.lang === 'tr';
+    const s = tab.state;
+    const speeds = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+    const vols = [0, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3];
+    return [
+      { label: tr ? 'Küçük pencerede oynat' : 'Picture in picture', accelerator: 'Alt+P', click: () => this.pip(id) },
+      { label: (tr ? 'Oynatma hızı' : 'Playback speed') + (s.speed !== 1 ? ` (${s.speed}×)` : ''), submenu: speeds.map(v => ({ label: v + '×', type: 'radio' as const, checked: s.speed === v, click: () => this.setMedia(id, { speed: v }) })) },
+      { label: (tr ? 'Sekme sesi' : 'Tab volume') + (s.volume !== 1 ? ` (${Math.round(s.volume * 100)}%)` : ''), submenu: vols.map(v => ({
+        label: Math.round(v * 100) + '%' + (v > 1 ? (tr ? '  yükseltme' : '  boost') : ''), type: 'radio' as const, checked: s.volume === v, click: () => this.setMedia(id, { volume: v }),
+      })) },
+    ];
+  }
+
   private blockTimer: NodeJS.Timeout | null = null;
   countBlocked(webContentsId: number): void {
     const tab = this.tabs.find(x => !x.state.sleeping && !x.view.webContents.isDestroyed() && x.view.webContents.id === webContentsId);
@@ -810,6 +848,20 @@ export class TabManager {
         { label: tr ? 'Farklı kaydet…' : 'Save as…', click: () => wc.downloadURL(wc.getURL()) },
         { label: tr ? 'Yazdır…' : 'Print…', click: () => wc.print() },
         { label: tr ? 'Sayfa kaynağını görüntüle' : 'View page source', click: () => this.create('view-source:' + wc.getURL(), { afterId: tab.id }) },
+        { type: 'separator' },
+      );
+    }
+    if (p.mediaType === 'video' || p.mediaType === 'audio') {
+      items.push(...this.mediaMenu(tab.id), { type: 'separator' });
+    }
+    if (!p.isEditable && /^https?:/.test(wc.getURL())) {
+      items.push(
+        { label: tr ? 'Ekran görüntüsü' : 'Screenshot', submenu: [
+          { label: tr ? 'Görünen alan' : 'Visible area', click: () => this.onAction?.('page.screenshot') },
+          { label: tr ? 'Tüm sayfa' : 'Full page', accelerator: 'Ctrl+Shift+X', click: () => this.onAction?.('page.screenshotFull') },
+        ] },
+        { label: tr ? 'Okuma modu' : 'Reader mode', accelerator: 'Alt+R', click: () => this.onAction?.('page.reader') },
+        { label: tr ? 'Telefona gönder (QR kod)' : 'Send to phone (QR code)', click: () => this.onAction?.('page.qr') },
         { type: 'separator' },
       );
     }

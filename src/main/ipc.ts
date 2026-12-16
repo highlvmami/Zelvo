@@ -1,4 +1,5 @@
 import { app, clipboard, ipcMain, Menu, type IpcMainInvokeEvent } from 'electron';
+import { copyImage, getHandoff, saveImage } from './pagetools';
 import { fulltext } from './fulltext';
 import { permissions } from './permissions';
 import { adblock } from './adblock';
@@ -190,6 +191,19 @@ export function registerIpc(ctx: BrowserWindowContext): void {
         { label: tr ? 'İndirmeler' : 'Downloads', accelerator: 'Ctrl+J', click: () => runAction('open.downloads') },
         { label: tr ? 'Yer imleri' : 'Bookmarks', accelerator: 'Ctrl+Shift+O', click: () => runAction('open.bookmarks') },
         { label: tr ? 'Oturumlar' : 'Sessions', click: () => tabs.openInternal('sessions') },
+        { label: tr ? 'Araçlar' : 'Tools', submenu: [
+          { label: tr ? 'Ekran görüntüsü: görünen alan' : 'Screenshot: visible area', click: () => runAction('page.screenshot') },
+          { label: tr ? 'Ekran görüntüsü: tüm sayfa' : 'Screenshot: full page', accelerator: 'Ctrl+Shift+X', click: () => runAction('page.screenshotFull') },
+          { label: tr ? 'Okuma modu' : 'Reader mode', accelerator: 'Alt+R', click: () => runAction('page.reader') },
+          { label: tr ? 'Telefona gönder (QR kod)' : 'Send to phone (QR code)', click: () => runAction('page.qr') },
+          { type: 'separator' },
+          { label: tr ? 'Medya' : 'Media', enabled: !!tabs.active(), submenu: tabs.active() ? tabs.mediaMenu(tabs.active()!.id) : [] },
+          { type: 'separator' },
+          { label: tr ? 'Yan panel' : 'Side panel', accelerator: 'Ctrl+Shift+E', visible: settings.get<boolean>('panel.enabled'), click: () => runAction('panel.toggle') },
+          { label: tr ? 'Odak modu' : 'Focus mode', accelerator: 'F10', click: () => runAction('focus.toggle') },
+          { label: tr ? 'Görev yöneticisi' : 'Task manager', accelerator: 'Shift+Escape', click: () => runAction('open.tasks') },
+          { label: tr ? 'İstatistikler' : 'Statistics', click: () => runAction('open.stats') },
+        ] },
         { type: 'separator' },
         { label: tr ? 'Bölünmüş ekran' : 'Split view', accelerator: 'Ctrl+Shift+S', click: () => runAction('split.toggle') },
         { label: tr ? 'Dikey sekmeler' : 'Vertical tabs', type: 'checkbox', checked: settings.get('tabs.layout') === 'vertical', click: () => settings.set('tabs.layout', settings.get('tabs.layout') === 'vertical' ? 'horizontal' : 'vertical') },
@@ -214,6 +228,10 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     },
     'settings.set': (key: unknown, value: unknown) => settings.set(str(key, 100), value),
     'lock.unlock': (pw: unknown) => lock.unlock(str(pw, 1000)),
+    'media.set': (speed: unknown, volume: unknown) => {
+      const t = tabs.active();
+      if (t) tabs.setMedia(t.id, { speed: typeof speed === 'number' ? speed : undefined, volume: typeof volume === 'number' ? volume : undefined });
+    },
     'command.search': (q: unknown) => {
       const query = str(q, 300).trim();
       const lq = query.toLocaleLowerCase('tr');
@@ -297,6 +315,10 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'permissions.list': () => permissions.list(),
     'permissions.remove': (origin: unknown, perm: unknown) => permissions.remove(str(origin, 500), typeof perm === 'string' ? perm : undefined),
     'permissions.clear': () => permissions.clear(),
+    'shot.get': (id: unknown) => getHandoff(str(id, 100)),
+    'shot.save': (data: unknown, name: unknown) => saveImage(win, str(data, 200_000_000), str(name, 200)),
+    'shot.copy': (data: unknown) => copyImage(str(data, 200_000_000)),
+    'reader.get': (id: unknown) => getHandoff(str(id, 100)),
     'adblock.stats': () => adblock.stats(),
     'adblock.refresh': () => adblock.refresh(true),
     'bookmarks.list': (q: unknown) => bookmarks.list(str(q, 500)),
