@@ -31,6 +31,8 @@ import { watcher } from './watcher';
 import { boards } from './board';
 import { recorder } from './recorder';
 import { extensions } from './extensions';
+import { offline } from './offline';
+import { rss } from './rss';
 import { timers } from './timers';
 
 type SessionItem = { url: string; title?: string; pinned?: boolean; group?: string };
@@ -52,7 +54,7 @@ if (!settings.get<boolean>('advanced.hardwareAcceleration')) app.disableHardware
 if (!settings.get<boolean>('advanced.smoothScrolling')) app.commandLine.appendSwitch('disable-smooth-scrolling');
 
 function urlsFromArgv(argv: string[]): string[] {
-  return argv.slice(1).filter(a => /^(https?|file):/i.test(a) || /^zelvo:\/\/(newtab|settings|history|bookmarks|downloads|notes|tasks|stats|sessions|watch|board|macros|timers)\//.test(a) || (/\.(html?|pdf|svg|png|jpe?g|gif|webp)$/i.test(a) && fs.existsSync(a)))
+  return argv.slice(1).filter(a => /^(https?|file):/i.test(a) || /^zelvo:\/\/(newtab|settings|history|bookmarks|downloads|notes|tasks|stats|sessions|watch|board|macros|offline|rss|timers)\//.test(a) || (/\.(html?|pdf|svg|png|jpe?g|gif|webp)$/i.test(a) && fs.existsSync(a)))
     .map(a => (/^(https?|file|zelvo):/i.test(a) ? a : 'file:///' + path.resolve(a).replace(/\\/g, '/')));
 }
 
@@ -113,6 +115,8 @@ app.whenReady().then(() => {
   boards.init();
   recorder.init();
   extensions.init();
+  offline.init();
+  rss.init();
   timers.init();
   sessionStore = new JsonStore(path.join(app.getPath('userData'), 'session.json'), () => ({ urls: [], savedAt: 0 }), 1000);
 
@@ -174,6 +178,8 @@ function flushAll(): void {
   boards.flush();
   recorder.flush();
   extensions.flush();
+  offline.flush();
+  rss.flush();
   timers.flush();
   sessionStore?.flush();
 }

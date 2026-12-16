@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    form { display: flex; gap: 8px; margin-bottom: 10px; }
+    form input { flex: 1; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+    .chips span { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 12px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; }
+    .chips button { background: none; border: 0; color: inherit; cursor: pointer; opacity: .6; }
+    .i { padding: 12px 18px; margin-bottom: 8px; }
+    .i a { font-weight: 600; color: inherit; }
+    .i .k { color: var(--muted); font-size: 12px; margin: 3px 0; }
+    .i p { margin: 4px 0 0; font-size: 13.5px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="page-head"><h1 id="h"></h1><button class="btn" id="refresh"></button></div>
+    <form id="add"><input id="url" type="url" required placeholder="https://…/rss" /><button class="btn primary" id="go"></button></form>
+    <p class="k" id="msg"></p>
+    <div class="chips" id="sources"></div>
+    <div id="items"></div>
+  </div>
+  <script src="rss.js"></script>
+</body>
+</html>

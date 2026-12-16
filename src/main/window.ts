@@ -15,6 +15,7 @@ import { elementHider } from './elementhider';
 import { watcher } from './watcher';
 import { recorder } from './recorder';
 import { timers } from './timers';
+import { offline } from './offline';
 import { settings } from './settings-service';
 import { bookmarks } from './bookmarks';
 import { downloads } from './downloads';
@@ -173,6 +174,14 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'open.watch': tabs.openInternal('watch'); break;
       case 'open.board': tabs.openInternal('board'); break;
       case 'open.timers': tabs.openInternal('timers'); break;
+      case 'open.rss': tabs.openInternal('rss'); break;
+      case 'open.offline': tabs.openInternal('offline'); break;
+      case 'page.saveOffline': {
+        const wc = tabs.activeContents();
+        if (!wc || tabs.active()!.state.private) return toast(tr() ? 'Bu sayfa kaydedilemiyor.' : 'This page cannot be saved.');
+        offline.save(wc).then(ok => toast(ok ? (tr() ? 'Sayfa çevrimdışı okumaya kaydedildi.' : 'Saved for offline reading.') : (tr() ? 'Bu sayfa kaydedilemiyor.' : 'This page cannot be saved.')));
+        break;
+      }
       case 'open.macros': tabs.openInternal('macros'); break;
       case 'macro.record': {
         if (recorder.recording) {

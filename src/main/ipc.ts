@@ -10,6 +10,8 @@ import { watcher } from './watcher';
 import { boards } from './board';
 import { recorder } from './recorder';
 import { extensions } from './extensions';
+import { offline } from './offline';
+import { rss } from './rss';
 import { timers } from './timers';
 import { boardToMarkdown } from '../shared/boardexport';
 import { DEFAULT_SHORTCUTS } from './shortcuts';
@@ -232,6 +234,9 @@ export function registerIpc(ctx: BrowserWindowContext): void {
           { label: tr ? 'Araştırma panosu' : 'Research board', click: () => runAction('open.board') },
           { label: recorder.recording ? (tr ? 'Kaydı bitir' : 'Stop recording') : (tr ? 'Kaydı başlat' : 'Start recording'), click: () => runAction('macro.record') },
           { label: tr ? 'Otomasyonlar' : 'Automations', click: () => runAction('open.macros') },
+          { label: tr ? 'Çevrimdışı okumaya kaydet' : 'Save for offline reading', click: () => runAction('page.saveOffline') },
+          { label: tr ? 'Çevrimdışı sayfalar' : 'Offline pages', click: () => runAction('open.offline') },
+          { label: tr ? 'RSS okuyucu' : 'RSS reader', click: () => runAction('open.rss') },
           { label: tr ? 'Zamanlayıcı ve alarm' : 'Timers and alarms', click: () => runAction('open.timers') },
           { type: 'separator' },
           { label: tr ? 'Medya' : 'Media', enabled: !!tabs.active(), submenu: tabs.active() ? tabs.mediaMenu(tabs.active()!.id) : [] },
@@ -420,6 +425,16 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'logs.open': () => shell.openPath(logDir()),
     'default.status': () => isDefaultBrowser(),
     'default.make': () => makeDefault(),
+    'rss.sources': () => rss.sources(),
+    'rss.add': (url: unknown) => rss.add(str(url)),
+    'rss.remove': (url: unknown) => rss.remove(str(url)),
+    'rss.items': () => rss.items(),
+    'offline.list': () => offline.list(),
+    'offline.remove': (id: unknown) => offline.remove(str(id, 40)),
+    'offline.open': (id: unknown) => {
+      const u = offline.fileUrl(str(id, 40));
+      if (u) tabs.create(u, { active: true });
+    },
     'timer.list': () => timers.list(),
     'timer.add': (kind: unknown, label: unknown, value: unknown) => timers.add(str(kind, 20), str(label, 80), str(value, 10)),
     'timer.toggle': (id: unknown) => timers.toggle(str(id, 100)),
@@ -558,4 +573,5 @@ export function registerIpc(ctx: BrowserWindowContext): void {
   boards.on('change', () => broadcast('board'));
   recorder.on('change', () => broadcast('macros'));
   timers.on('change', () => broadcast('timers'));
+  offline.on('change', () => broadcast('offline'));
 }
