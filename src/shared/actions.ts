@@ -22,6 +22,8 @@ export const ACTION_LABELS: Record<string, [string, string]> = {
   'page.save': ['Sayfayı kaydet', 'Save page'],
   'page.screenshotFull': ['Tüm sayfanın ekran görüntüsü', 'Full page screenshot'],
   'page.reader': ['Okuma modu', 'Reader mode'],
+  'page.watch': ['Bu sayfayı takip et', 'Watch this page'],
+  'open.watch': ['Sayfa takipçisi', 'Page watcher'],
   'page.hideElement': ['Sayfadan öğe gizle', 'Hide a page element'],
   'media.pip': ['Küçük pencerede video', 'Picture in picture'],
   'panel.toggle': ['Yan panel', 'Side panel'],

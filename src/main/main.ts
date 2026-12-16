@@ -27,6 +27,7 @@ import { initCrashLog, markCleanExit } from './crashlog';
 import { keymap } from './keymap';
 import { sitePrefs } from './siteprefs';
 import { elementHider } from './elementhider';
+import { watcher } from './watcher';
 
 type SessionItem = { url: string; title?: string; pinned?: boolean; group?: string };
 
@@ -47,7 +48,7 @@ if (!settings.get<boolean>('advanced.hardwareAcceleration')) app.disableHardware
 if (!settings.get<boolean>('advanced.smoothScrolling')) app.commandLine.appendSwitch('disable-smooth-scrolling');
 
 function urlsFromArgv(argv: string[]): string[] {
-  return argv.slice(1).filter(a => /^(https?|file):/i.test(a) || /^zelvo:\/\/(newtab|settings|history|bookmarks|downloads)\//.test(a) || (/\.(html?|pdf|svg|png|jpe?g|gif|webp)$/i.test(a) && fs.existsSync(a)))
+  return argv.slice(1).filter(a => /^(https?|file):/i.test(a) || /^zelvo:\/\/(newtab|settings|history|bookmarks|downloads|notes|tasks|stats|sessions|watch|board)\//.test(a) || (/\.(html?|pdf|svg|png|jpe?g|gif|webp)$/i.test(a) && fs.existsSync(a)))
     .map(a => (/^(https?|file|zelvo):/i.test(a) ? a : 'file:///' + path.resolve(a).replace(/\\/g, '/')));
 }
 
@@ -104,6 +105,7 @@ app.whenReady().then(() => {
   keymap.init();
   sitePrefs.init();
   elementHider.init();
+  watcher.init();
   sessionStore = new JsonStore(path.join(app.getPath('userData'), 'session.json'), () => ({ urls: [], savedAt: 0 }), 1000);
 
   setupSession(session.defaultSession);
@@ -140,6 +142,7 @@ app.whenReady().then(() => {
   });
   win.on('closed', () => {
     ctx = null;
+    app.quit(); // a background check may still have a hidden window open
   });
 });
 
@@ -159,6 +162,7 @@ function flushAll(): void {
   keymap.flush();
   sitePrefs.flush();
   elementHider.flush();
+  watcher.flush();
   sessionStore?.flush();
 }
 lifecycle.flushAll = flushAll;

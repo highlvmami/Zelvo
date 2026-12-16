@@ -925,7 +925,7 @@ export class TabManager {
         ] },
         { label: tr ? 'Okuma modu' : 'Reader mode', accelerator: 'Alt+R', click: () => this.onAction?.('page.reader') },
         { label: tr ? 'Telefona gönder (QR kod)' : 'Send to phone (QR code)', click: () => this.onAction?.('page.qr') },
-        ...(tab.state.private ? [] : [this.siteTextMenu(tab), { label: tr ? 'Bu sitede öğe gizle…' : 'Hide an element on this site…', click: () => this.onAction?.('page.hideElement') }]),
+        ...(tab.state.private ? [] : [this.siteTextMenu(tab), { label: tr ? 'Bu sitede öğe gizle…' : 'Hide an element on this site…', click: () => this.onAction?.('page.hideElement') }, { label: tr ? 'Bu sayfayı takip et' : 'Watch this page', click: () => this.onAction?.('page.watch') }]),
         { type: 'separator' },
       );
     }

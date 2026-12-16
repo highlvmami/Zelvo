@@ -6,6 +6,7 @@ import { isDefaultBrowser, makeDefault } from './defaultbrowser';
 import { keymap } from './keymap';
 import { sitePrefs } from './siteprefs';
 import { elementHider } from './elementhider';
+import { watcher } from './watcher';
 import { DEFAULT_SHORTCUTS } from './shortcuts';
 import { ACTION_LABELS, DEFAULT_GESTURES } from '../shared/actions';
 import { recordingKeys } from './window';
@@ -221,6 +222,8 @@ export function registerIpc(ctx: BrowserWindowContext): void {
           { label: tr ? 'Okuma modu' : 'Reader mode', accelerator: 'Alt+R', click: () => runAction('page.reader') },
           { label: tr ? 'Telefona gönder (QR kod)' : 'Send to phone (QR code)', click: () => runAction('page.qr') },
           { label: tr ? 'Sayfadan öğe gizle…' : 'Hide a page element…', click: () => runAction('page.hideElement') },
+          { label: tr ? 'Bu sayfayı takip et' : 'Watch this page', click: () => runAction('page.watch') },
+          { label: tr ? 'Sayfa takipçisi' : 'Page watcher', click: () => runAction('open.watch') },
           { type: 'separator' },
           { label: tr ? 'Medya' : 'Media', enabled: !!tabs.active(), submenu: tabs.active() ? tabs.mediaMenu(tabs.active()!.id) : [] },
           { type: 'separator' },
@@ -408,6 +411,12 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'logs.open': () => shell.openPath(logDir()),
     'default.status': () => isDefaultBrowser(),
     'default.make': () => makeDefault(),
+    'watch.list': () => watcher.list(),
+    'watch.add': (url: unknown) => watcher.add(str(url), ''),
+    'watch.remove': (id: unknown) => watcher.remove(str(id, 100)),
+    'watch.interval': (id: unknown, m: unknown) => watcher.setInterval(str(id, 100), num(m)),
+    'watch.check': (id: unknown) => watcher.check(str(id, 100)),
+    'watch.seen': (id: unknown) => watcher.seen(str(id, 100)),
     'hidden.list': () => elementHider.list(),
     'hidden.remove': (host: unknown, selector: unknown) => elementHider.remove(str(host, 300), typeof selector === 'string' ? selector : undefined),
     'sites.list': () => sitePrefs.list(),
@@ -502,4 +511,5 @@ export function registerIpc(ctx: BrowserWindowContext): void {
   tiles.on('change', () => broadcast('tiles'));
   permissions.onChange = () => broadcast('permissions');
   notes.on('change', (id: string) => broadcast('notes', id));
+  watcher.on('change', () => broadcast('watch'));
 }

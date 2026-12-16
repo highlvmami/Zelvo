@@ -12,6 +12,7 @@ import { ShortcutMap } from './shortcuts';
 import { keymap } from './keymap';
 import { installGestures } from './gestures';
 import { elementHider } from './elementhider';
+import { watcher } from './watcher';
 import { settings } from './settings-service';
 import { bookmarks } from './bookmarks';
 import { downloads } from './downloads';
@@ -136,6 +137,12 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   };
   tabs.onAction = a => runAction(a);
   focus.on('change', st => send('ui:focus', st));
+  watcher.onOpen = () => {
+    if (win.isDestroyed()) return;
+    if (win.isMinimized()) win.restore();
+    win.focus();
+    tabs.openInternal('watch');
+  };
   win.webContents.on('did-finish-load', () => send('ui:focus', focus.state()));
   lock.attach({ setLocked: on => tabs.setLocked(on), send: on => send('ui:lock', on) });
   win.webContents.on('did-finish-load', () => send('ui:lock', lock.locked));
@@ -160,6 +167,13 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'adblock.toggleSite': { const u = tabs.active()?.state.url ?? ''; if (/^https?:/.test(u)) { adblock.toggleSite(new URL(u).hostname); tabs.reload(); } break; }
       case 'tab.close': if (tabs.active()) tabs.close(tabs.active()!.id); break;
       case 'tab.reopen': tabs.reopenClosed(); break;
+      case 'open.watch': tabs.openInternal('watch'); break;
+      case 'page.watch': {
+        const t = tabs.active();
+        if (!t || t.state.private || !watcher.add(t.state.url, t.state.title)) return toast(tr() ? 'Bu sayfa takip edilemiyor.' : 'This page cannot be watched.');
+        toast(tr() ? 'Sayfa takibe alındı. Araçlar › Sayfa takipçisi.' : 'Page is being watched. Tools › Page watcher.');
+        break;
+      }
       case 'page.hideElement': {
         const wc = tabs.activeContents();
         if (wc && !tabs.active()!.state.private) elementHider.pick(wc, tr());
