@@ -11,6 +11,7 @@ export interface SearchFilters {
   blacklist: string[];
   lessonSites: string[];
   codeSites: string[];
+  shortcuts?: string;
 }
 
 export function splitList(v: unknown): string[] {
@@ -25,6 +26,7 @@ export function filtersFromSettings(s: SettingsValues): SearchFilters {
     blacklist: s['search.blacklistEnabled'] === false ? [] : splitList(s['search.blacklist']),
     lessonSites: splitList(s['search.lessonSites']),
     codeSites: splitList(s['search.codeSites']),
+    shortcuts: String(s['search.shortcuts'] || ''),
   };
 }
 

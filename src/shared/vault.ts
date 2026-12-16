@@ -38,6 +38,17 @@ export function hostMatches(site: string, pageHost: string): boolean {
   return !!saved && saved.includes('.') && (host === saved || host.endsWith('.' + saved));
 }
 
+/** G4: weak = short or one kind of character; reused = same password on another entry. Nothing leaves the PC. */
+export function passwordIssues(entries: Entry[]): Map<string, { weak: boolean; reused: boolean }> {
+  const count = new Map<string, number>();
+  for (const e of entries) count.set(e.password, (count.get(e.password) ?? 0) + 1);
+  return new Map(entries.map(e => {
+    const kinds = [/[a-zçğıöşü]/, /[A-ZÇĞİÖŞÜ]/, /\d/, /[^\p{L}\d]/u].filter(r => r.test(e.password)).length;
+    const weak = !!e.password && (e.password.length < 10 || (kinds < 2 && e.password.length < 16));
+    return [e.id, { weak, reused: !!e.password && count.get(e.password)! > 1 }];
+  }));
+}
+
 export function randomPassword(length = 20): string {
   const set = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%*?-_';
   let out = '';

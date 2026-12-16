@@ -1,7 +1,7 @@
 import { api, boot, onSettings, onEvent, lang, $, esc } from './common';
 import { icon } from '../shared/icons';
 
-interface Row { id: string; site: string; username: string; note: string }
+interface Row { id: string; site: string; username: string; note: string; weak: boolean; reused: boolean }
 
 const T = (tr: string, en: string) => (lang === 'tr' ? tr : en);
 let state = { exists: false, unlocked: false };
@@ -28,7 +28,7 @@ function render(): void {
   $('#save').textContent = editing ? T('Güncelle', 'Update') : T('Ekle', 'Add');
   $('#cancel').textContent = T('Vazgeç', 'Cancel');
   $('#cancel').hidden = !editing;
-  $('#list').innerHTML = list.length ? list.map(e => `<div class="card e" data-id="${esc(e.id)}"><div class="m"><b>${esc(e.site)}</b><div class="k">${esc(e.username)}${e.note ? ' · ' + esc(e.note) : ''}</div><code></code></div>
+  $('#list').innerHTML = list.length ? list.map(e => `<div class="card e" data-id="${esc(e.id)}"><div class="m"><b>${esc(e.site)}</b><div class="k">${esc(e.username)}${e.note ? ' · ' + esc(e.note) : ''}</div>${e.weak || e.reused ? `<div class="warn">⚠ ${[e.weak ? T('Zayıf şifre', 'Weak password') : '', e.reused ? T('Başka kayıtta da kullanılıyor', 'Used on another entry') : ''].filter(Boolean).join(' · ')}</div>` : ''}<code></code></div>
     <button class="btn" data-a="copy">${T('Şifreyi kopyala', 'Copy password')}</button><button class="btn ghost" data-a="show">${T('Göster', 'Show')}</button><button class="btn ghost" data-a="edit">${T('Düzenle', 'Edit')}</button><button class="btn ghost danger" data-a="remove" title="${T('Sil', 'Delete')}">${icon('trash')}</button></div>`).join('') : `<div class="empty">${T('Kayıtlı şifre yok.', 'No saved passwords.')}</div>`;
 }
 

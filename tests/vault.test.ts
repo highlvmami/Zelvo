@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { deriveKey, hostMatches, open, randomPassword, seal } from '../src/shared/vault.ts';
+import { deriveKey, hostMatches, open, passwordIssues, randomPassword, seal } from '../src/shared/vault.ts';
 
 test('vault round trip; wrong password and tampering fail', () => {
   const salt = randomBytes(16);
@@ -21,4 +21,11 @@ test('entries only match their own site', () => {
   assert.ok(!hostMatches('login.a.test', 'a.test'));
   assert.ok(!hostMatches('test', 'a.test'));
   assert.equal(randomPassword(24).length, 24);
+});
+
+test('flags weak and reused passwords', () => {
+  const e = (id: string, password: string) => ({ id, site: 'a.test', username: '', password, note: '' });
+  const r = passwordIssues([e('1', 'abc123'), e('2', 'Uzun-Parola-42!'), e('3', 'Uzun-Parola-42!')]);
+  assert.deepEqual(r.get('1'), { weak: true, reused: false });
+  assert.deepEqual(r.get('2'), { weak: false, reused: true });
 });

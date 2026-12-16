@@ -1,3 +1,4 @@
+import { expandShortcut } from './shortcuts.ts';
 // Address bar input resolution. Pure functions, no Electron imports (unit tested).
 
 export interface ResolvedInput {
@@ -26,6 +27,8 @@ function isLikelyHost(text: string): boolean {
 export function resolveInput(raw: string, filters?: Partial<SearchFilters>): ResolvedInput {
   const text = raw.trim();
   if (!text) return { kind: 'url', url: 'zelvo://newtab/' };
+  const short = filters?.shortcuts ? expandShortcut(text, filters.shortcuts) : null;
+  if (short) return { kind: 'url', url: short };
 
   // Windows drive path
   if (/^[a-zA-Z]:[\\/]/.test(text)) {

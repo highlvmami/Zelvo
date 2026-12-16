@@ -39,6 +39,17 @@ import { timers } from './timers';
 
 type SessionItem = { url: string; title?: string; pinned?: boolean; group?: string };
 
+const DNS_SERVERS: Record<string, string> = {
+  cloudflare: 'https://cloudflare-dns.com/dns-query',
+  quad9: 'https://dns.quad9.net/dns-query',
+  google: 'https://dns.google/dns-query',
+};
+
+function applyDns(): void {
+  const url = DNS_SERVERS[settings.get<string>('privacy.dns')];
+  app.configureHostResolver(url ? { secureDnsMode: 'secure', secureDnsServers: [url] } : { secureDnsMode: 'automatic', secureDnsServers: [] });
+}
+
 // ---- process-level setup (must run before "ready") ---------------------------
 app.setAppUserModelId('io.github.highlvmami.zelvo');
 app.enableSandbox();
@@ -120,6 +131,10 @@ app.whenReady().then(() => {
   offline.init();
   stickies.init();
   vault.init();
+  applyDns();
+  settings.on('change', (key: string) => {
+    if (key === 'privacy.dns' || key === '*') applyDns();
+  });
   rss.init();
   timers.init();
   sessionStore = new JsonStore(path.join(app.getPath('userData'), 'session.json'), () => ({ urls: [], savedAt: 0 }), 1000);

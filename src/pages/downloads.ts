@@ -6,6 +6,7 @@ $('.sicon').innerHTML = icon('search');
 const list = $('#list');
 const q = $<HTMLInputElement>('#q');
 let items: DownloadInfo[] = [];
+const hashes = new Map<string, string>();
 
 function stateText(d: DownloadInfo): string {
   switch (d.state) {
@@ -37,6 +38,7 @@ function render(): void {
     if (d.state === 'progressing') btns.push(`<button class="icon-btn" data-a="pause" title="${esc(L('pause'))}">${icon('pause')}</button>`);
     if (d.state === 'paused' || (d.state === 'interrupted' && d.canResume)) btns.push(`<button class="icon-btn" data-a="resume" title="${esc(L('resume'))}">${icon('play')}</button>`);
     if (d.state === 'progressing' || d.state === 'paused') btns.push(`<button class="icon-btn" data-a="cancel" title="${esc(L('cancel'))}">${icon('close')}</button>`);
+    if (d.state === 'completed') btns.push(`<button class="icon-btn" data-a="hash" title="SHA-256">#</button>`);
     if (d.state === 'completed') btns.push(`<button class="icon-btn" data-a="show" title="${esc(L('showInFolder'))}">${icon('folder')}</button>`);
     if (d.state === 'interrupted' || d.state === 'cancelled') btns.push(`<button class="icon-btn" data-a="retry" title="${esc(L('retry'))}">${icon('refresh')}</button>`);
     if (d.state !== 'progressing' && d.state !== 'paused') btns.push(`<button class="icon-btn" data-a="remove" title="${esc(L('delete'))}">${icon('trash')}</button>`);
@@ -44,6 +46,7 @@ function render(): void {
       ${icon('file', 22)}
       <div class="main"><div class="t" ${d.state === 'completed' ? 'data-a="open"' : ''} style="${d.state === 'cancelled' ? 'text-decoration:line-through;opacity:.6' : ''}">${esc(d.filename)}</div>
       <div class="u">${esc(stateText(d))}</div>
+      ${hashes.has(d.id) ? `<div class="u" style="user-select:all;font-family:Consolas,monospace">SHA-256: ${esc(hashes.get(d.id)!)}</div>` : ''}
       ${d.state === 'progressing' || d.state === 'paused' ? `<div class="progress"><div style="width:${pct.toFixed(1)}%"></div></div>` : ''}</div>
       ${btns.join('')}</div>`;
   }).join('') + '</div>';
@@ -61,6 +64,10 @@ list.addEventListener('click', e => {
   const a = t.dataset.a;
   const d = items.find(x => x.id === id);
   if (a === 'retry' && d) return void api.invoke('nav.open', d.url, false);
+  if (a === 'hash') return void api.invoke<string>('downloads.hash', id).then(h => {
+    hashes.set(id, h || '?');
+    render();
+  });
   api.invoke('downloads.' + a, id);
 });
 q.addEventListener('input', render);

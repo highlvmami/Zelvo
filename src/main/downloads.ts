@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
@@ -148,6 +149,15 @@ class DownloadService extends EventEmitter {
     const total = active.reduce((n, d) => n + d.total, 0);
     const got = active.reduce((n, d) => n + d.received, 0);
     win.setProgressBar(total ? got / total : 2);
+  }
+
+  /** G3: SHA-256 of a finished file, to compare with what the download site publishes. */
+  async hash(id: string): Promise<string> {
+    const d = this.list().find(x => x.id === id);
+    if (!d || d.state !== 'completed' || !fs.existsSync(d.savePath)) return '';
+    const h = createHash('sha256');
+    for await (const chunk of fs.createReadStream(d.savePath)) h.update(chunk as Buffer);
+    return h.digest('hex');
   }
 
   list(): DownloadInfo[] {

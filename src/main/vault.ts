@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { app, clipboard, powerMonitor, type WebContents } from 'electron';
-import { deriveKey, hostMatches, open, randomPassword, seal, type Entry, type Sealed } from '../shared/vault';
+import { deriveKey, hostMatches, open, passwordIssues, randomPassword, seal, type Entry, type Sealed } from '../shared/vault';
 
 const IDLE_MS = 5 * 60_000;
 
@@ -78,10 +78,11 @@ class Vault extends EventEmitter {
   }
 
   /** The list never carries passwords. */
-  list(): Omit<Entry, 'password'>[] {
+  list(): (Omit<Entry, 'password'> & { weak: boolean; reused: boolean })[] {
     if (!this.key) return [];
     this.touch();
-    return this.entries.map(({ password: _p, ...e }) => e);
+    const issues = passwordIssues(this.entries);
+    return this.entries.map(({ password: _p, ...e }) => ({ ...e, ...issues.get(e.id)! }));
   }
 
   password(id: string): string {

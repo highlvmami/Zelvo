@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { adblock } from './adblock';
 import { lock } from './lock';
@@ -222,6 +223,26 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
         });
         break;
       case 'open.share': tabs.openInternal('share'); break;
+      case 'page.savePdf': {
+        const wc = tabs.activeContents();
+        if (!wc) break;
+        const base = wc.getTitle().replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').trim().slice(0, 80) || 'sayfa';
+        dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), base + '.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] }).then(async r => {
+          if (r.canceled || !r.filePath) return;
+          try {
+            await fs.promises.writeFile(r.filePath, await wc.printToPDF({ printBackground: true }));
+            toast(tr() ? 'PDF kaydedildi.' : 'PDF saved.');
+          } catch {
+            toast(tr() ? 'PDF kaydedilemedi.' : 'Could not save the PDF.');
+          }
+        });
+        break;
+      }
+      case 'tab.closeDuplicates': {
+        const n = tabs.closeDuplicates();
+        toast(n ? (tr() ? `${n} yinelenen sekme kapatıldı.` : `Closed ${n} duplicate tabs.`) : (tr() ? 'Yinelenen sekme yok.' : 'No duplicate tabs.'));
+        break;
+      }
       case 'open.macros': tabs.openInternal('macros'); break;
       case 'macro.record': {
         if (recorder.recording) {

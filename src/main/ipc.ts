@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, clipboard, dialog, ipcMain, Menu, shell, type IpcMainInvokeEvent } from 'electron';
+import { session, app, clipboard, dialog, ipcMain, Menu, shell, type IpcMainInvokeEvent } from 'electron';
 import { logDir } from './crashlog';
 import { isDefaultBrowser, makeDefault } from './defaultbrowser';
 import { keymap } from './keymap';
@@ -113,6 +113,7 @@ export function registerIpc(ctx: BrowserWindowContext): void {
         { label: tr ? 'Kapat' : 'Close', click: () => tabs.close(tid) },
         { type: 'separator' },
         { label: tr ? 'Kapatılan sekmeyi geri aç' : 'Reopen closed tab', click: () => tabs.reopenClosed() },
+        { label: tr ? 'Yinelenen sekmeleri kapat' : 'Close duplicate tabs', click: () => runAction('tab.closeDuplicates') },
       ]).popup({ window: win });
     },
     'groups.update': (id: unknown, patch: unknown) => tabs.updateGroup(str(id, 100), (patch ?? {}) as object),
@@ -216,6 +217,8 @@ export function registerIpc(ctx: BrowserWindowContext): void {
         { label: tr ? 'Yeni gizli sekme' : 'New private tab', accelerator: 'Ctrl+Shift+N', visible: settings.get<boolean>('tabs.private'), click: () => runAction('tab.newPrivate') },
         { label: tr ? 'Komut çubuğu' : 'Command bar', accelerator: 'Ctrl+K', visible: settings.get<boolean>('general.commandBar'), click: () => runAction('ui.command') },
         { label: tr ? 'Kapatılan sekmeyi geri aç' : 'Reopen closed tab', accelerator: 'Ctrl+Shift+T', click: () => runAction('tab.reopen') },
+        { label: tr ? 'Son kapatılanlar' : 'Recently closed', enabled: tabs.recentlyClosed().length > 0, submenu: tabs.recentlyClosed().slice(0, 12).map(u => ({ label: (u.length > 60 ? u.slice(0, 60) + '…' : u).replace(/&/g, '&&'), click: () => tabs.create(u) })) },
+        { label: tr ? 'Yinelenen sekmeleri kapat' : 'Close duplicate tabs', click: () => runAction('tab.closeDuplicates') },
         { type: 'separator' },
         { label: tr ? 'Geçmiş' : 'History', accelerator: 'Ctrl+H', click: () => runAction('open.history') },
         { label: tr ? 'İndirmeler' : 'Downloads', accelerator: 'Ctrl+J', click: () => runAction('open.downloads') },
@@ -240,6 +243,7 @@ export function registerIpc(ctx: BrowserWindowContext): void {
           { label: tr ? 'Telefon ve bilgisayarla paylaş' : 'Share with devices', click: () => runAction('open.share') },
           { label: tr ? 'Üzerine çiz (PDF, görsel, sayfa)' : 'Draw on it (PDF, image, page)', click: () => runAction('page.annotate') },
           { label: tr ? 'Dosya aç…' : 'Open file…', click: () => runAction('file.open') },
+          { label: tr ? 'PDF olarak kaydet…' : 'Save as PDF…', click: () => runAction('page.savePdf') },
           { label: tr ? 'Şifreler' : 'Passwords', click: () => runAction('open.passwords') },
           { label: tr ? 'Geliştirici araçları' : 'Developer tools', click: () => runAction('open.kit') },
           { label: tr ? 'Çevrimdışı okumaya kaydet' : 'Save for offline reading', click: () => runAction('page.saveOffline') },
@@ -302,6 +306,7 @@ export function registerIpc(ctx: BrowserWindowContext): void {
       const items: Suggestion[] = [];
       const seen = new Set<string>();
       for (const b of bookmarks.list(query).slice(0, 5)) if (!seen.has(b.url)) { seen.add(b.url); items.push({ type: 'bookmark', url: b.url, title: b.title }); }
+      for (const u of tabs.recentlyClosed().filter(u => u.toLowerCase().includes(lq)).slice(0, 4)) if (!seen.has(u)) { seen.add(u); items.push({ type: 'history', url: u, title: (lang === 'en' ? 'Closed tab: ' : 'Kapatılan sekme: ') + u }); }
       for (const h of history.suggest(lq, 6)) if (!seen.has(h.url)) { seen.add(h.url); items.push({ type: 'history', url: h.url, title: h.title }); }
       const pages = query.length >= 3 ? fulltext.search(query, 6).filter(p => !seen.has(p.url)) : [];
       const sets = query.length >= 2 ? searchSettings(query, lang).slice(0, 5).map(d => ({ key: d.key, label: d[lang].label, category: d.category })) : [];
@@ -375,6 +380,23 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'permissions.list': () => permissions.list(),
     'permissions.remove': (origin: unknown, perm: unknown) => permissions.remove(str(origin, 500), typeof perm === 'string' ? perm : undefined),
     'permissions.clear': () => permissions.clear(),
+    'cookies.list': async () => {
+      const count = new Map<string, number>();
+      for (const c of await session.defaultSession.cookies.get({})) {
+        const domain = (c.domain ?? '').replace(/^\./, '');
+        count.set(domain, (count.get(domain) ?? 0) + 1);
+      }
+      return [...count].map(([domain, n]) => ({ domain, n })).sort((a, b) => a.domain.localeCompare(b.domain));
+    },
+    'cookies.remove': async (domain: unknown) => {
+      const d = str(domain, 300);
+      const ses = session.defaultSession;
+      for (const c of await ses.cookies.get({})) {
+        const host = (c.domain ?? '').replace(/^\./, '');
+        if (host === d) await ses.cookies.remove(`http${c.secure ? 's' : ''}://${host}${c.path ?? '/'}`, c.name);
+      }
+      for (const origin of [`https://${d}`, `http://${d}`]) await ses.clearStorageData({ origin });
+    },
     'tasks.list': () => {
       const all = app.getAppMetrics();
       const tabPids = new Set(tabs.tasks().map(t => t.pid));
@@ -545,6 +567,7 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'downloads.cancel': (id: unknown) => downloads.cancel(str(id, 100)),
     'downloads.open': (id: unknown) => downloads.open(str(id, 100)),
     'downloads.show': (id: unknown) => downloads.showInFolder(str(id, 100)),
+    'downloads.hash': (id: unknown) => downloads.hash(str(id, 100)),
     'downloads.remove': (id: unknown) => downloads.remove(str(id, 100)),
     'downloads.clear': () => downloads.clearFinished(),
     'downloads.chooseDir': async () => {

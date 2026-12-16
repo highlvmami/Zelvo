@@ -133,6 +133,8 @@ const PERM_NAMES: Record<string, [string, string]> = {
   'clipboard-read': ['Pano', 'Clipboard'], midi: ['MIDI', 'MIDI'], midiSysex: ['MIDI', 'MIDI'], 'display-capture': ['Ekran paylaşımı', 'Screen sharing'], 'idle-detection': ['Boşta algılama', 'Idle detection'],
 };
 
+let cookies: { domain: string; n: number }[] = [];
+
 function privacyWidgets(): string {
   const tr = lang === 'tr';
   const date = adStats.updated ? new Date(adStats.updated).toLocaleString(lang) : (tr ? 'henüz indirilmedi (yerleşik kısa liste kullanılıyor)' : 'not downloaded yet (using the built-in short list)');
@@ -142,7 +144,9 @@ function privacyWidgets(): string {
   const pm = `<div class="row col"><div class="lbl"><div>${tr ? 'Site izinleri' : 'Site permissions'}</div></div><div class="perms">${permRows}</div>${perms.length ? `<div><button class="btn danger" data-act="perm-clear">${tr ? 'Tümünü sıfırla' : 'Reset all'}</button></div>` : ''}</div>`;
   const lk = `<div class="row col"><div class="lbl"><div>${tr ? 'Kilit ekranı şifresi' : 'Lock screen password'}</div><div class="d">${lockInfo.hasPassword ? (tr ? 'Şifre belirlendi. Değiştirmek için önce mevcut şifreyi girin; yeni şifreyi boş bırakırsanız kilit kaldırılır.' : 'A password is set. Enter the current one to change it; leave the new one empty to remove the lock.') : (tr ? 'Kilit ekranını kullanmak için bir şifre belirleyin (en az 4 karakter). Şifre değil, yalnızca tuzlanmış scrypt özeti saklanır.' : 'Set a password to use the lock screen (at least 4 characters). Only a salted scrypt hash is stored.')}</div></div>
     <form class="lockform" data-form="lock">${lockInfo.hasPassword ? `<input type="password" name="cur" placeholder="${tr ? 'Mevcut şifre' : 'Current password'}" autocomplete="off" />` : ''}<input type="password" name="next" placeholder="${tr ? 'Yeni şifre' : 'New password'}" autocomplete="off" /><input type="password" name="again" placeholder="${tr ? 'Yeni şifre (tekrar)' : 'Repeat new password'}" autocomplete="off" /><button class="btn primary">${tr ? 'Kaydet' : 'Save'}</button>${lockInfo.active ? `<button type="button" class="btn" data-act="lock-now">${tr ? 'Şimdi kilitle' : 'Lock now'}</button>` : ''}<span class="msg">${esc(lockMsg)}</span></form></div>`;
-  return ad + ft + pm + lk;
+  const ckRows = cookies.length ? cookies.map(c => `<div class="perm"><span class="o">${esc(c.domain)}</span><span>${c.n} ${tr ? 'çerez' : 'cookies'}</span><button class="btn ghost" data-act="cookie-rm" data-o="${esc(c.domain)}" title="${tr ? 'Çerezleri ve site verisini sil' : 'Delete cookies and site data'}">${icon('trash', 14)}</button></div>`).join('') : `<div class="d">${tr ? 'Çerez yok.' : 'No cookies.'}</div>`;
+  const ck = `<div class="row col"><div class="lbl"><div>${tr ? 'Çerezler ve site verileri' : 'Cookies and site data'}</div><div class="d">${tr ? 'Silersen o sitede oturumun kapanır.' : 'Deleting signs you out of that site.'}</div></div><div class="perms" style="max-height:260px;overflow:auto">${ckRows}</div></div>`;
+  return ad + ft + pm + ck + lk;
 }
 
 function highlight(text: string, q: string): string {
@@ -335,6 +339,11 @@ main.addEventListener('click', async e => {
     const b = t.closest<HTMLElement>('[data-o]')!;
     await api.invoke('permissions.remove', b.dataset.o, b.dataset.p);
   } else if (act === 'perm-clear') api.invoke('permissions.clear');
+  else if (act === 'cookie-rm') {
+    await api.invoke('cookies.remove', t.closest<HTMLElement>('[data-o]')!.dataset.o);
+    cookies = await api.invoke('cookies.list');
+    render();
+  }
   else if (act === 'lock-now') api.invoke('lock.now');
   else if (act === 'logs-open') api.invoke('logs.open');
   else if (act === 'make-default') api.invoke('default.make');
@@ -458,6 +467,7 @@ onEvent(async (name, payload) => {
   isDefault = await api.invoke<boolean>('default.status');
   hiddenList = await api.invoke('hidden.list');
   exts = await api.invoke('ext.list');
+  cookies = await api.invoke('cookies.list');
   document.title = L('settings');
   render();
 })();

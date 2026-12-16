@@ -1,24 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ShortcutMap } from '../src/main/shortcuts.ts';
+import { expandShortcut, parseShortcuts } from '../src/shared/shortcuts.ts';
 
-const k = (key: string, m: Partial<{ control: boolean; shift: boolean; alt: boolean }> = {}) =>
-  ({ key, control: !!m.control, shift: !!m.shift, alt: !!m.alt, meta: false });
+const spec = 'yt=https://y.test/r?q=%s w=https://w.test/%s bad=javascript:%s none=https://n.test/';
 
-test('maps common browser shortcuts', () => {
-  const s = new ShortcutMap();
-  assert.equal(s.match(k('t', { control: true })), 'tab.new');
-  assert.equal(s.match(k('T', { control: true, shift: true })), 'tab.reopen');
-  assert.equal(s.match(k('Tab', { control: true })), 'tab.next');
-  assert.equal(s.match(k('ArrowLeft', { alt: true })), 'nav.back');
-  assert.equal(s.match(k('F5')), 'nav.reload');
-  assert.equal(s.match(k('=', { control: true })), 'zoom.in');
-  assert.equal(s.match(k('-', { control: true })), 'zoom.out');
-  assert.equal(s.match(k('3', { control: true })), 'tab.index.2');
+test('only http shortcuts with %s are kept', () => {
+  assert.deepEqual([...parseShortcuts(spec).keys()], ['yt', 'w']);
 });
 
-test('ignores plain typing', () => {
-  const s = new ShortcutMap();
-  assert.equal(s.match(k('a')), undefined);
-  assert.equal(s.match(k('Escape')), undefined);
+test('expands and encodes the rest of the line', () => {
+  assert.equal(expandShortcut('YT kedi & köpek', spec), 'https://y.test/r?q=kedi%20%26%20k%C3%B6pek');
+  assert.equal(expandShortcut('yt', spec), null);
+  assert.equal(expandShortcut('merhaba dünya', spec), null);
 });

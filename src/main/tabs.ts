@@ -294,6 +294,29 @@ export class TabManager {
     if (url) this.create(url);
   }
 
+  /** S2: newest first. */
+  recentlyClosed(): string[] {
+    return [...this.closedStack].reverse();
+  }
+
+  /** S3: closes later copies of the same address; pinned and private tabs are left alone. */
+  closeDuplicates(): number {
+    const active = this.active()?.id;
+    const urlOf = (t: Tab) => (t.state.sleeping ? t.state.url : t.view.webContents.getURL() || t.state.url);
+    const seen = new Set<string>();
+    // The active tab goes first, so it is the copy that survives.
+    const ordered = [...this.tabs].sort((a, b) => Number(b.id === active || b.state.pinned) - Number(a.id === active || a.state.pinned));
+    const extra: number[] = [];
+    for (const t of ordered) {
+      if (t.state.private) continue;
+      const url = urlOf(t);
+      if (seen.has(url) && !t.state.pinned) extra.push(t.id);
+      seen.add(url);
+    }
+    for (const id of extra) this.close(id);
+    return extra.length;
+  }
+
   duplicate(id: number): void {
     const tab = this.get(id);
     if (tab) this.create(tab.state.url, { afterId: id });
