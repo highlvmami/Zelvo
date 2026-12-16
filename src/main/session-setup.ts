@@ -5,6 +5,7 @@ import { handleProtocol } from './protocol';
 import { originOf } from '../shared/url';
 import { permissions } from './permissions';
 import { adblock } from './adblock';
+import { focus } from './focus';
 
 /** A plain Chrome user agent: some sites (e.g. Google sign-in) refuse embedded-browser UAs. */
 export function cleanUserAgent(ua: string): string {
@@ -34,6 +35,9 @@ export function setupSession(ses: Session, opts: { ephemeral?: boolean } = {}): 
   downloads.attach(ses);
 
   ses.webRequest.onBeforeRequest((details, cb) => {
+    if (details.resourceType === 'mainFrame' && focus.blocks(details.url)) {
+      return cb({ redirectURL: 'zelvo://error/?' + new URLSearchParams({ code: 'focus', url: details.url }) });
+    }
     const page = details.webContents && !details.webContents.isDestroyed() ? details.webContents.getURL() : '';
     cb({ cancel: adblock.check(details.url, page, details.resourceType, details.webContentsId) });
   });

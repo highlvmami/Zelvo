@@ -38,6 +38,7 @@ export const DEFAULT_SHORTCUTS: Record<string, string[]> = {
   'media.pip': ['Alt+P'],
   'panel.toggle': ['Ctrl+Shift+E'],
   'focus.toggle': ['F10'],
+  'open.tasks': ['Shift+Escape'],
 };
 
 const KEY_ALIASES: Record<string, string> = {

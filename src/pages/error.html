@@ -8,6 +8,7 @@
     body { display: grid; place-items: center; min-height: 100vh; }
     .box { max-width: 520px; padding: 24px; }
     .box h1 { font-size: 22px; margin: 16px 0 8px; }
+    #game { display: block; margin-top: 26px; width: 100%; border-radius: 14px; border: 1px solid var(--border); background: color-mix(in srgb, var(--accent) 5%, var(--panel)); cursor: none; }
     .code { color: var(--muted); font-size: 12px; margin: 12px 0 20px; font-family: Consolas, monospace; word-break: break-all; }
   </style>
 </head>
@@ -18,6 +19,7 @@
     <div id="url"></div>
     <div class="code" id="code"></div>
     <button class="btn primary" id="retry" data-i18n="retry"></button>
+    <canvas id="game" width="520" height="300" hidden></canvas>
   </div>
   <script src="error.js"></script>
 </body>

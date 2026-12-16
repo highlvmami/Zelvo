@@ -765,3 +765,30 @@ window.addEventListener('zelvo-settings', () => {
   if (settings['panel.enabled'] === false) setPanel(false);
   else renderPanelHead().then(sendPanelBounds);
 });
+
+// ---------------------------------------------------------------- focus mode (E5)
+let focusState = { on: false, until: 0 };
+let focusTick = 0;
+function renderFocus(): void {
+  const tr = lang === 'tr';
+  document.body.classList.toggle('focus', focusState.on);
+  $('focus-pill').hidden = !focusState.on;
+  if (!focusState.on) return;
+  let text = tr ? 'Odak modu' : 'Focus mode';
+  if (focusState.until) {
+    const left = Math.max(0, focusState.until - Date.now());
+    const m = Math.floor(left / 60000);
+    const sec = Math.floor((left % 60000) / 1000);
+    text += ` · ${m}:${String(sec).padStart(2, '0')}`;
+  }
+  $('focus-pill').querySelector('.ft')!.textContent = text;
+  $('focus-stop').textContent = tr ? 'Bitir' : 'End';
+}
+api.on('ui:focus', (st: { on: boolean; until: number }) => {
+  focusState = st;
+  clearInterval(focusTick);
+  if (st.on && st.until) focusTick = window.setInterval(renderFocus, 1000);
+  renderFocus();
+  requestAnimationFrame(sendBounds);
+});
+$('focus-stop').addEventListener('click', () => api.invoke('focus.toggle'));

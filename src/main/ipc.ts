@@ -1,4 +1,5 @@
 import { app, clipboard, ipcMain, Menu, type IpcMainInvokeEvent } from 'electron';
+import { focus } from './focus';
 import { notes } from './notes';
 import { panelApps } from './panel';
 import { copyImage, getHandoff, saveImage } from './pagetools';
@@ -235,6 +236,7 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'panel.hide': () => panel.hide(),
     'panel.reload': () => panel.reload(),
     'panel.width': (w: unknown) => settings.set('panel.width', Math.round(num(w))),
+    'focus.toggle': () => focus.toggle(),
     'media.set': (speed: unknown, volume: unknown) => {
       const t = tabs.active();
       if (t) tabs.setMedia(t.id, { speed: typeof speed === 'number' ? speed : undefined, volume: typeof volume === 'number' ? volume : undefined });
@@ -322,6 +324,8 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'permissions.list': () => permissions.list(),
     'permissions.remove': (origin: unknown, perm: unknown) => permissions.remove(str(origin, 500), typeof perm === 'string' ? perm : undefined),
     'permissions.clear': () => permissions.clear(),
+    'focus.state': () => focus.state(),
+    'focus.stop': () => focus.stop(),
     'notes.list': () => notes.list(),
     'notes.create': (body: unknown) => notes.create(str(body ?? '', 200_000)),
     'notes.save': (id: unknown, body: unknown) => notes.save(str(id, 100), str(body, 200_000)),

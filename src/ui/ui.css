@@ -287,3 +287,9 @@ body.locked #chrome, body.locked #body { visibility: hidden; }
 .papp img { width: 16px; height: 16px; }
 #panel-host { flex: 1; min-height: 0; }
 #btn-panel.on .ic { fill: none; }
+
+/* ---- focus mode ---- */
+#focus-pill { display: flex; align-items: center; gap: 10px; padding-left: 14px; font-weight: 600; color: var(--accent); -webkit-app-region: no-drag; }
+#focus-pill[hidden] { display: none; }
+#focus-pill .pill { padding: 3px 12px; }
+body.focus #tabs, body.focus #newtab, body.focus #bookmarksbar, body.focus.vertical #vtabs { display: none !important; }

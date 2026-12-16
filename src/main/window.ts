@@ -2,6 +2,7 @@ import path from 'node:path';
 import { adblock } from './adblock';
 import { lock } from './lock';
 import { PanelManager } from './panel';
+import { focus } from './focus';
 import { captureFull, captureVisible, extractArticle, putHandoff, qrSvg } from './pagetools';
 import { app, BrowserWindow, Menu, nativeTheme, screen, type WebContents } from 'electron';
 import { JsonStore } from './store';
@@ -118,6 +119,8 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     send('ui:qr', { url, svg: await qrSvg(url), title: tabs.active()?.state.title ?? '' });
   };
   tabs.onAction = a => runAction(a);
+  focus.on('change', st => send('ui:focus', st));
+  win.webContents.on('did-finish-load', () => send('ui:focus', focus.state()));
   lock.attach({ setLocked: on => tabs.setLocked(on), send: on => send('ui:lock', on) });
   win.webContents.on('did-finish-load', () => send('ui:lock', lock.locked));
 
@@ -134,6 +137,9 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'page.reader': reader(); break;
       case 'page.qr': qr(); break;
       case 'media.pip': tabs.pip(); break;
+      case 'focus.toggle': focus.toggle(); break;
+      case 'open.tasks': tabs.openInternal('tasks'); break;
+      case 'open.stats': tabs.openInternal('stats'); break;
       case 'panel.toggle': if (settings.get<boolean>('panel.enabled')) send('ui:panel-toggle'); break;
       case 'adblock.toggleSite': { const u = tabs.active()?.state.url ?? ''; if (/^https?:/.test(u)) { adblock.toggleSite(new URL(u).hostname); tabs.reload(); } break; }
       case 'tab.close': if (tabs.active()) tabs.close(tabs.active()!.id); break;

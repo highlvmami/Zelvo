@@ -13,7 +13,7 @@ await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/
 await build({ ...common, entryPoints: { ui: 'src/preload/ui.ts', internal: 'src/preload/internal.ts' }, outdir: 'dist/preload', platform: 'node', format: 'cjs', external: ['electron'] });
 await build({ ...common, entryPoints: ['src/ui/ui.ts'], outfile: 'dist/ui/ui.js', platform: 'browser', format: 'iife' });
 
-const pages = fs.readdirSync('src/pages').filter(f => f.endsWith('.ts') && f !== 'common.ts');
+const pages = fs.readdirSync('src/pages').filter(f => f.endsWith('.ts') && f !== 'common.ts' && f !== 'game.ts');
 await build({ ...common, entryPoints: Object.fromEntries(pages.map(p => [path.basename(p, '.ts'), `src/pages/${p}`])), outdir: 'dist/pages', platform: 'browser', format: 'iife' });
 
 for (const [from, to] of [['src/ui', 'dist/ui'], ['src/pages', 'dist/pages']]) {

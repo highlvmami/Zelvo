@@ -1,16 +1,40 @@
-import { boot, onSettings, L, $ } from './common';
+import { api, boot, onSettings, settings, lang, L, $ } from './common';
+import { startGame } from './game';
 
 const p = new URLSearchParams(location.search);
-const code = Number(p.get('code'));
+const codeRaw = p.get('code') ?? '';
+const code = Number(codeRaw);
 const url = p.get('url') ?? '';
-onSettings(() => {
-  const offline = code === -106 || code === -21;
-  $('#title').textContent = L(offline ? 'offline' : 'pageLoadFailed');
-  document.title = $('#title').textContent!;
+const offline = code === -106 || code === -21;
+const isFocus = codeRaw === 'focus';
+let game = false;
+
+onSettings(async () => {
+  const T = (tr: string, en: string) => (lang === 'tr' ? tr : en);
   $('#url').textContent = url;
-  $('#code').textContent = `${p.get('desc') ?? ''} (${code})`;
+  if (isFocus) {
+    $('#title').textContent = T('Odak modunda bu site engellendi', 'This site is blocked in focus mode');
+    const st = await api.invoke<{ on: boolean; until: number }>('focus.state');
+    $('#code').textContent = st.until ? T(`Odak modu ${new Date(st.until).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })} saatinde biter.`, `Focus mode ends at ${new Date(st.until).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}.`) : '';
+    $('#retry').textContent = T('Odak modunu bitir ve aç', 'End focus mode and open');
+  } else {
+    $('#title').textContent = L(offline ? 'offline' : 'pageLoadFailed');
+    $('#code').textContent = `${p.get('desc') ?? ''} (${code})`;
+  }
+  document.title = $('#title').textContent!;
+  if (offline && settings['offline.game'] !== false && !game) {
+    game = true;
+    const cv = $<HTMLCanvasElement>('#game');
+    cv.hidden = false;
+    startGame(cv, lang === 'en' ? 'en' : 'tr');
+  }
 });
-$('#retry').addEventListener('click', () => {
+$('#retry').addEventListener('click', async () => {
+  if (isFocus) await api.invoke('focus.stop');
   if (/^https?:|^file:/.test(url)) location.replace(url);
+});
+// Come back on our own when the connection returns.
+window.addEventListener('online', () => {
+  if (offline && /^https?:/.test(url)) setTimeout(() => location.replace(url), 800);
 });
 boot();
