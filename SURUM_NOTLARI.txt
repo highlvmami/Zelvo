@@ -1,6 +1,29 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v0.5.0 — Aşama 5: Veri ve detaylar (17.12.2026)
+-----------------------------------------------
+Yeni
+- Yeni "Veri ve profiller" ayar bölümü:
+  - Chrome, Edge, Brave, Vivaldi ve Chromium'dan yer imi ve son bir yılın geçmişini aktarma.
+  - HTML yer imi dosyası içe ve dışa aktarma.
+  - Seçilen verileri .zelvobackup dosyasına yedekleme ve geri yükleme.
+  - Profiller: her profilin verisi ayrıdır, ayrı pencerede açılır (menüden de geçilebilir).
+- İndirmeler Zelvo yeniden başlatıldıktan sonra kaldığı yerden sürdürülebilir.
+- "Kısayollar ve hareketler": sağ tuşla çizilen fare hareketleri ve değiştirilebilir klavye kısayolları.
+- İlk açılış sihirbazı: dil, tema, aktarma, varsayılan tarayıcı.
+- Varsayılan tarayıcı yapma (Ayarlar > Genel).
+- Açılış animasyonu ve isteğe bağlı kısa sesler (Ayarlar > Görünüm).
+- Site bazında yakınlaştırma hatırlama; sağ tık > "Bu sitede yazı" ile yazı tipi ve boyutu.
+- Zelvo düzgün kapanmadıysa sekmeleri geri yükleme önerisi; yerel hata günlüğü (Ayarlar > Gelişmiş).
+Düzeltmeler
+- Bildirim şeridi artık sayfanın arkasında kalmıyor.
+- Yedek geri yükleme ve profil silme pencereleri İngilizce arayüzde İngilizce.
+Sınırlamalar
+- Aktarmada şifreler ve çerezler alınmaz. Geçmiş okunamazsa diğer tarayıcıyı kapatıp yeniden deneyin.
+- Windows, programların kendini varsayılan yapmasına izin vermez; son tıklama ayar sayfasında yapılır.
+- Sunucu desteklemiyorsa yarım kalan indirme baştan başlayabilir.
+
 v0.4.0 — Aşama 4: Üretkenlik, medya, performans (16.12.2026)
 ------------------------------------------------------------
 Yeni

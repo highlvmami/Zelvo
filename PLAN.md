@@ -75,7 +75,7 @@ Veriler kullanıcının `%APPDATA%\Zelvo` klasöründe JSON dosyalarında tutulu
 - F1 Küçük pencerede video · F2 Sekme bazında ses · F3 Video hızı ve ses yükseltme
 - G1 Bellek ve işlemci göstergesi · G2 İnternet yokken mini oyun · G3 Gezinme istatistikleri
 
-### Aşama 5 — Veri ve detaylar (v0.5.0)
+### Aşama 5 — Veri ve detaylar (v0.5.0) ✅
 - H1 Chrome'dan yer imi ve geçmiş aktarma · H2 Ayarları yedekleme/geri yükleme · H3 Duraklatılıp sürdürülebilen indirme yöneticisi (yeniden başlatma sonrası sürdürme dahil) · H4 Fare hareketleri ve özel kısayollar
 - L1 Kullanıcı profilleri · L2 İlk açılış sihirbazı · L3 TR/EN arayüz (tamamlama) · L4 Açılış animasyonu ve sesler · L5 Varsayılan tarayıcı · L6 Site bazında yakınlaştırma ve yazı tipi · L7 Çökme sonrası kurtarma ve hata günlüğü
 

@@ -38,9 +38,9 @@ Arama her zaman doğrudan Google'ın kendi sayfasında yapılır.
 | **Okuma modu** | **Görev yöneticisi** |
 | ![Okuma modu](docs/screenshots/reader.png) | ![Görev yöneticisi](docs/screenshots/task-manager.png) |
 
-Diğer görüntüler: [QR ile telefona gönderme](docs/screenshots/qr.png) · [odak modu](docs/screenshots/focus.png) · [çevrimdışı mini oyun](docs/screenshots/offline-game.png)
+Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [veri ve profiller](docs/screenshots/data-profiles.png) · [fare hareketleri](docs/screenshots/gestures.png) · [QR ile telefona gönderme](docs/screenshots/qr.png) · [odak modu](docs/screenshots/focus.png) · [çevrimdışı mini oyun](docs/screenshots/offline-game.png)
 
-### Özellikler (şu an çalışanlar — v0.4)
+### Özellikler (şu an çalışanlar — v0.5)
 
 **Gezinme**
 - Sekmeler: sürükleyerek sıralama, sabitleme, sesi kapatma, çoğaltma, kapatılanı geri açma (Ctrl+Shift+T), orta tıkla kapatma
@@ -57,6 +57,16 @@ Diğer görüntüler: [QR ile telefona gönderme](docs/screenshots/qr.png) · [o
 - Adres çubuğunda hesap makinesi ve birim çevirme (`12*7+3`, `5 km to mi`, `100 c to f`, `2 gb to mb`); tıklayınca sonuç kopyalanır
 - Geçmişte **sayfa içeriğine göre** arama: ziyaret edilen sayfaların metni yalnızca bu bilgisayarda dizinlenir (BM25 sıralama)
 - Ctrl+K komut çubuğu: açık sekmeler, komutlar, yer imleri, geçmiş, sayfa içerikleri ve ayarlar arasında tek yerden arama
+
+**Veri ve detaylar**
+- Chrome, Edge, Brave, Vivaldi ve Chromium'dan yer imi ve geçmiş aktarma; HTML yer imi dosyası içe/dışa aktarma (şifreler aktarılmaz)
+- Seçtiğin verileri tek dosyaya yedekleme ve geri yükleme
+- Yeniden başlatmadan sonra da sürdürülebilen indirmeler
+- Fare hareketleri ve değiştirilebilir klavye kısayolları
+- Ayrı geçmiş, çerez ve ayarlara sahip kullanıcı profilleri
+- İlk açılış sihirbazı, varsayılan tarayıcı yapma, açılış animasyonu ve isteğe bağlı sesler
+- Site bazında yakınlaştırma, yazı tipi ve yazı boyutu
+- Çökme sonrası sekmeleri geri yükleme ve yerel hata günlüğü
 
 **Üretkenlik**
 - Yan panel (Ctrl+Shift+E): notlar, WhatsApp Web, Spotify ve kendi eklediğin siteler; genişliği sürükleyerek ayarlanır, kapatınca oturum açık kalır
@@ -154,7 +164,7 @@ Ayrıntılı tasarım ve sınırlamalar: [PLAN.md](PLAN.md).
 | 2 | Dikey sekmeler, sekme grupları, uyutma, bölünmüş ekran, oturumlar · video/GIF arka plan, otomatik değişim, hızlı erişim, sürükle-düzenle, zorla karanlık mod, tema aktarma | ✅ Tamam (v0.2) |
 | 3 | Google filtre modları, site kara listesi, geçmiş metninde yerel arama, Ctrl+K komut çubuğu, hesap makinesi/birim çevirme · reklam engelleyici, gizli sekme, kapanışta temizlik, site izinleri, kilit ekranı | ✅ Tamam (v0.3) |
 | 4 | Yan panel, ekran görüntüsü ve işaretleme, okuma modu, odak modu, QR ile gönderme · küçük pencerede video, sekme sesi, video hızı · kaynak göstergesi, çevrimdışı oyun, istatistikler | ✅ Tamam (v0.4) |
-| 5 | Chrome'dan aktarma, yedekleme, gelişmiş indirme yöneticisi, fare hareketleri ve özel kısayollar · profiller, kurulum sihirbazı, açılış animasyonu, varsayılan tarayıcı, site bazında yakınlaştırma, çökme kurtarma | 🗓️ Planlanan |
+| 5 | Chrome'dan aktarma, yedekleme, gelişmiş indirme yöneticisi, fare hareketleri ve özel kısayollar · profiller, kurulum sihirbazı, açılış animasyonu, varsayılan tarayıcı, site bazında yakınlaştırma, çökme kurtarma | ✅ Tamam (v0.5) |
 | 6 | Otomasyon kaydedici, sayfa takipçisi, eklenti sistemi, site düzenleyici, araştırma panosu | 🗓️ Planlanan |
 | 7 | Telefondan gönderme, şifreli eşitleme · PDF görüntüleyici ve not, şifre yöneticisi, RSS, çevrimdışı okuma, medya indirme, geliştirici araçları, zamanlayıcı, notlar, kaynak sınırı, taşınabilir sürüm | 🗓️ Planlanan |
 
@@ -175,9 +185,9 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 
 ### Screenshots
 
-See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png)).
+See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png), [setup wizard](docs/screenshots/welcome.png), [data and profiles](docs/screenshots/data-profiles.png), [gestures](docs/screenshots/gestures.png)).
 
-### Features (working today — v0.4)
+### Features (working today — v0.5)
 
 **Browsing**
 - Tabs: drag to reorder, pin, mute, duplicate, reopen closed tab (Ctrl+Shift+T), middle-click to close
@@ -194,6 +204,16 @@ See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/scr
 - Calculator and unit conversion in the address bar (`12*7+3`, `5 km to mi`, `100 c to f`, `2 gb to mb`); click to copy
 - Search history **by page content**: the text of visited pages is indexed on this computer only (BM25 ranking)
 - Ctrl+K command bar: one search across open tabs, commands, bookmarks, history, page contents and settings
+
+**Data & details**
+- Import bookmarks and history from Chrome, Edge, Brave, Vivaldi and Chromium; import/export HTML bookmark files (passwords are not imported)
+- Back up the data you pick into one file and restore it
+- Downloads that can resume even after a restart
+- Mouse gestures and editable keyboard shortcuts
+- User profiles with their own history, cookies and settings
+- First-run setup, default browser, startup animation and optional sounds
+- Zoom, font and text size per site
+- Restore tabs after a crash, plus a local error log
 
 **Productivity**
 - Side panel (Ctrl+Shift+E): notes, WhatsApp Web, Spotify and your own sites; drag to resize, stays signed in when closed
@@ -258,7 +278,7 @@ See the diagram above and [PLAN.md](PLAN.md) (design, limitations and the full p
 
 ### Roadmap
 
-Phases 1–4 are done. Phases 5–7 are **planned** (see the table above): Chrome import, backups, mouse gestures, profiles, setup wizard, automation recorder, page watcher, extension system, element hider, research board, phone-to-PC sending, encrypted sync, PDF annotation, password manager, RSS, offline pages, developer tools, timers, notes, resource limits and a portable build.
+Phases 1–5 are done. Phases 6–7 are **planned** (see the table above): automation recorder, page watcher, extension system, element hider, research board, phone-to-PC sending, encrypted sync, PDF annotation, password manager, RSS, offline pages, developer tools, timers, notes, resource limits and a portable build.
 
 ### Contributing
 
