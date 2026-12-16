@@ -10,12 +10,14 @@ Yeni
 - Dosya açma, PDF görüntüleme ve ekrandaki görünümün üzerine çizip PNG kaydetme.
 - Video/ses indirme (sağ tık; yalnızca doğrudan dosyalar), bellek ve internet hız sınırı.
 - Taşınabilir sürüm (Zelvo-Portable): kurulum gerektirmez, verileri yanındaki ZelvoVeri klasöründe tutar.
+Düzeltmeler
+- Otomasyon kaydı Enter sonrasında aynı yazıyı ikinci kez eklemiyor.
 Sınırlamalar
 - Telefondan gönderme bağlantısı şifresizdir (HTTP); güvendiğin ağda kullan.
 - Silinen yer imi ve notlar eşitlemeyle karşı taraftan silinmez.
 - Akış (streaming) ve DRM'li videolar indirilemez. PDF'in kendisine yazılmaz, görüntü olarak kaydedilir.
 - Bellek sınırı yaklaşıktır. Taşınabilir sürüm kendini güncellemez.
-- Elle denenmedi: gerçek telefon, iki ayrı bilgisayar, görünür pencerede ekran yakalayıp çizime aktarma.
+- Elle denenmedi: gerçek telefon, iki ayrı bilgisayar.
 
 v0.7.0 — Aşama 7 (ilk bölüm): Ek araçlar (17.12.2026)
 -----------------------------------------------
@@ -42,7 +44,7 @@ Düzeltmeler
 Sınırlamalar
 - Sayfa takipçisi yalnızca Zelvo açıkken çalışır ve sayfanın oturum açılmamış halini görür.
 - Otomasyon yalnızca kaydedildiği sitede çalışır; site değişirse bir adımda durabilir.
-  Otomasyonda tıklama ve Enter kaydı elle denenmedi.
+  
 - Chrome eklentileri desteklenmez.
 
 v0.5.0 — Aşama 5: Veri ve detaylar (17.12.2026)

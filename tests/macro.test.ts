@@ -12,5 +12,6 @@ test('merges repeated typing into one field', () => {
   let s = addStep([], { type: 'input', host: 'x', selector: '#q', value: 'a' });
   s = addStep(s, { type: 'input', host: 'x', selector: '#q', value: 'ab' });
   s = addStep(s, { type: 'enter', host: 'x', selector: '#q' });
+  s = addStep(s, { type: 'input', host: 'x', selector: '#q', value: 'ab' });
   assert.deepEqual(s.map(x => [x.type, x.value]), [['input', 'ab'], ['enter', undefined]]);
 });

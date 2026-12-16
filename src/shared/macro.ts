@@ -18,5 +18,8 @@ export function cleanStep(raw: unknown, host: string): Step | null {
 export function addStep(steps: Step[], step: Step): Step[] {
   const last = steps[steps.length - 1];
   if (step.type === 'input' && last?.type === 'input' && last.selector === step.selector && last.host === step.host) return [...steps.slice(0, -1), step];
+  // Browsers fire "change" again after Enter; that repeat would run on the next page and fail.
+  const before = steps[steps.length - 2];
+  if (step.type === 'input' && last?.type === 'enter' && before?.selector === step.selector && before.host === step.host && before.value === step.value) return steps;
   return steps.length >= MAX_STEPS ? steps : [...steps, step];
 }
