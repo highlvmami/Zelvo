@@ -221,6 +221,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
           if (r.filePaths[0]) tabs.create(pathToFileURL(r.filePaths[0]).href, { active: true });
         });
         break;
+      case 'open.share': tabs.openInternal('share'); break;
       case 'open.macros': tabs.openInternal('macros'); break;
       case 'macro.record': {
         if (recorder.recording) {

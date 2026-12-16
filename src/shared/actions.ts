@@ -37,6 +37,7 @@ export const ACTION_LABELS: Record<string, [string, string]> = {
   'open.annotate': ['Üzerine çizim', 'Annotations'],
   'page.annotate': ['Üzerine çiz', 'Draw on page'],
   'file.open': ['Dosya aç', 'Open file'],
+  'open.share': ['Telefon ve bilgisayarla paylaş', 'Share with devices'],
   'open.board': ['Araştırma panosu', 'Research board'],
   'open.watch': ['Sayfa takipçisi', 'Page watcher'],
   'page.hideElement': ['Sayfadan öğe gizle', 'Hide a page element'],

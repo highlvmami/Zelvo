@@ -56,7 +56,7 @@ if (!settings.get<boolean>('advanced.hardwareAcceleration')) app.disableHardware
 if (!settings.get<boolean>('advanced.smoothScrolling')) app.commandLine.appendSwitch('disable-smooth-scrolling');
 
 function urlsFromArgv(argv: string[]): string[] {
-  return argv.slice(1).filter(a => /^(https?|file):/i.test(a) || /^zelvo:\/\/(newtab|settings|history|bookmarks|downloads|notes|tasks|stats|sessions|watch|board|macros|annotate|passwords|kit|offline|rss|timers)\//.test(a) || (/\.(html?|pdf|svg|png|jpe?g|gif|webp)$/i.test(a) && fs.existsSync(a)))
+  return argv.slice(1).filter(a => /^(https?|file):/i.test(a) || /^zelvo:\/\/(newtab|settings|history|bookmarks|downloads|notes|tasks|stats|sessions|watch|board|macros|share|annotate|passwords|kit|offline|rss|timers)\//.test(a) || (/\.(html?|pdf|svg|png|jpe?g|gif|webp)$/i.test(a) && fs.existsSync(a)))
     .map(a => (/^(https?|file|zelvo):/i.test(a) ? a : 'file:///' + path.resolve(a).replace(/\\/g, '/')));
 }
 

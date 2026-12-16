@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    .box { padding: 16px 18px; margin-bottom: 14px; }
+    h2 { font-size: 15px; margin: 0 0 8px; }
+    #qr svg { width: 200px; height: 200px; display: block; margin: 8px 0; }
+    .row2 { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .i { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--border); }
+    .i span { flex: 1; min-width: 0; word-break: break-all; }
+    code { font: 15px Consolas, monospace; user-select: all; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="page-head"><h1 id="h"></h1></div>
+    <div class="card box"><h2 id="h-phone"></h2><p class="k" id="phone-info"></p><button class="btn primary" id="phone"></button><div id="qr"></div><code id="url"></code><div id="inbox"></div></div>
+    <div class="card box"><h2 id="h-sync"></h2><p class="k" id="sync-info"></p><button class="btn primary" id="sync"></button><p id="pair"></p>
+      <form class="row2" id="join"><input id="address" placeholder="192.168.1.10:50000" required /><input id="code" placeholder="XXXX-XXXX-XXXX" required /><button class="btn" id="connect"></button></form></div>
+    <div class="card box"><h2 id="h-file"></h2><p class="k" id="file-info"></p><div class="row2"><input id="password" type="password" autocomplete="off" /><button class="btn" id="export"></button><button class="btn" id="import"></button></div></div>
+    <p id="msg"></p>
+  </div>
+  <script src="share.js"></script>
+</body>
+</html>

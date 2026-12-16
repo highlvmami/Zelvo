@@ -13,6 +13,7 @@ import { extensions } from './extensions';
 import { offline } from './offline';
 import { rss } from './rss';
 import { vault } from './vault';
+import { share } from './share';
 import * as annotate from './annotate';
 import { timers } from './timers';
 import { boardToMarkdown } from '../shared/boardexport';
@@ -236,6 +237,7 @@ export function registerIpc(ctx: BrowserWindowContext): void {
           { label: tr ? 'Araştırma panosu' : 'Research board', click: () => runAction('open.board') },
           { label: recorder.recording ? (tr ? 'Kaydı bitir' : 'Stop recording') : (tr ? 'Kaydı başlat' : 'Start recording'), click: () => runAction('macro.record') },
           { label: tr ? 'Otomasyonlar' : 'Automations', click: () => runAction('open.macros') },
+          { label: tr ? 'Telefon ve bilgisayarla paylaş' : 'Share with devices', click: () => runAction('open.share') },
           { label: tr ? 'Üzerine çiz (PDF, görsel, sayfa)' : 'Draw on it (PDF, image, page)', click: () => runAction('page.annotate') },
           { label: tr ? 'Dosya aç…' : 'Open file…', click: () => runAction('file.open') },
           { label: tr ? 'Şifreler' : 'Passwords', click: () => runAction('open.passwords') },
@@ -436,6 +438,22 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'default.make': () => makeDefault(),
     'annotate.image': () => annotate.current(),
     'annotate.save': (data: unknown) => annotate.save(win, str(data, 40_000_000)),
+    'share.state': () => share.state(),
+    'share.startPhone': () => share.startPhone(),
+    'share.stopPhone': () => share.stopPhone(),
+    'share.startSync': () => share.startSync(),
+    'share.stopSync': () => share.stopSync(),
+    'share.connect': (address: unknown, code: unknown) => share.connect(str(address, 40), str(code, 40)),
+    'share.export': async (password: unknown) => {
+      const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), 'zelvo.zelvosync'), filters: [{ name: 'Zelvo', extensions: ['zelvosync'] }] });
+      if (r.canceled || !r.filePath) return null;
+      share.exportFile(r.filePath, str(password, 200));
+      return { ok: true };
+    },
+    'share.import': async (password: unknown) => {
+      const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Zelvo', extensions: ['zelvosync'] }] });
+      return r.canceled || !r.filePaths[0] ? null : share.importFile(r.filePaths[0], str(password, 200));
+    },
     'vault.state': () => vault.state(),
     'vault.create': (m: unknown) => vault.create(str(m, 200)),
     'vault.unlock': (m: unknown) => vault.unlock(str(m, 200)),
@@ -599,4 +617,5 @@ export function registerIpc(ctx: BrowserWindowContext): void {
   timers.on('change', () => broadcast('timers'));
   offline.on('change', () => broadcast('offline'));
   vault.on('change', () => broadcast('vault'));
+  share.on('change', () => broadcast('share'));
 }

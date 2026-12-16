@@ -46,6 +46,23 @@ class NotesService extends EventEmitter {
     this.emit('change', '');
   }
 
+  /** K2: takes notes that are new or newer than ours. */
+  merge(items: Note[]): number {
+    let n = 0;
+    this.store.update(d => {
+      for (const it of items) {
+        const old = d.notes.find(x => x.id === it.id);
+        if (old && old.updated >= it.updated) continue;
+        const next = { id: it.id.slice(0, 100), title: it.title.slice(0, 80), body: it.body.slice(0, 200_000), updated: it.updated };
+        if (old) Object.assign(old, next);
+        else d.notes.push(next);
+        n++;
+      }
+    });
+    if (n) this.emit('change', '');
+    return n;
+  }
+
   flush(): void {
     this.store?.flush();
   }
