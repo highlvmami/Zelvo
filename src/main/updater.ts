@@ -52,7 +52,7 @@ class Updater extends EventEmitter {
   }
 
   install(): void {
-    if (this.status.state === 'downloaded') autoUpdater.quitAndInstall(false, true);
+    if (this.status.state === 'downloaded') autoUpdater.quitAndInstall(true, true);
   }
 }
 
