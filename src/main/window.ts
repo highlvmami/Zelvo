@@ -14,6 +14,7 @@ import { installGestures } from './gestures';
 import { elementHider } from './elementhider';
 import { watcher } from './watcher';
 import { recorder } from './recorder';
+import { timers } from './timers';
 import { settings } from './settings-service';
 import { bookmarks } from './bookmarks';
 import { downloads } from './downloads';
@@ -138,6 +139,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   };
   tabs.onAction = a => runAction(a);
   focus.on('change', st => send('ui:focus', st));
+  timers.onRing = text => send('ui:toast', { text, sticky: true });
   watcher.onOpen = () => {
     if (win.isDestroyed()) return;
     if (win.isMinimized()) win.restore();
@@ -170,6 +172,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'tab.reopen': tabs.reopenClosed(); break;
       case 'open.watch': tabs.openInternal('watch'); break;
       case 'open.board': tabs.openInternal('board'); break;
+      case 'open.timers': tabs.openInternal('timers'); break;
       case 'open.macros': tabs.openInternal('macros'); break;
       case 'macro.record': {
         if (recorder.recording) {

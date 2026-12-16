@@ -25,6 +25,7 @@ export const ACTION_LABELS: Record<string, [string, string]> = {
   'page.watch': ['Bu sayfayı takip et', 'Watch this page'],
   'macro.record': ['Otomasyon kaydını başlat/bitir', 'Start/stop recording'],
   'open.macros': ['Otomasyonlar', 'Automations'],
+  'open.timers': ['Zamanlayıcı ve alarm', 'Timers and alarms'],
   'open.board': ['Araştırma panosu', 'Research board'],
   'open.watch': ['Sayfa takipçisi', 'Page watcher'],
   'page.hideElement': ['Sayfadan öğe gizle', 'Hide a page element'],

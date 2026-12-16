@@ -10,6 +10,7 @@ import { watcher } from './watcher';
 import { boards } from './board';
 import { recorder } from './recorder';
 import { extensions } from './extensions';
+import { timers } from './timers';
 import { boardToMarkdown } from '../shared/boardexport';
 import { DEFAULT_SHORTCUTS } from './shortcuts';
 import { ACTION_LABELS, DEFAULT_GESTURES } from '../shared/actions';
@@ -231,6 +232,7 @@ export function registerIpc(ctx: BrowserWindowContext): void {
           { label: tr ? 'Araştırma panosu' : 'Research board', click: () => runAction('open.board') },
           { label: recorder.recording ? (tr ? 'Kaydı bitir' : 'Stop recording') : (tr ? 'Kaydı başlat' : 'Start recording'), click: () => runAction('macro.record') },
           { label: tr ? 'Otomasyonlar' : 'Automations', click: () => runAction('open.macros') },
+          { label: tr ? 'Zamanlayıcı ve alarm' : 'Timers and alarms', click: () => runAction('open.timers') },
           { type: 'separator' },
           { label: tr ? 'Medya' : 'Media', enabled: !!tabs.active(), submenu: tabs.active() ? tabs.mediaMenu(tabs.active()!.id) : [] },
           { type: 'separator' },
@@ -418,6 +420,10 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'logs.open': () => shell.openPath(logDir()),
     'default.status': () => isDefaultBrowser(),
     'default.make': () => makeDefault(),
+    'timer.list': () => timers.list(),
+    'timer.add': (kind: unknown, label: unknown, value: unknown) => timers.add(str(kind, 20), str(label, 80), str(value, 10)),
+    'timer.toggle': (id: unknown) => timers.toggle(str(id, 100)),
+    'timer.remove': (id: unknown) => timers.remove(str(id, 100)),
     'ext.list': () => extensions.list(),
     'ext.install': () => extensions.install(win),
     'ext.toggle': (id: unknown, on: unknown) => extensions.toggle(str(id, 40), on === true),
@@ -551,4 +557,5 @@ export function registerIpc(ctx: BrowserWindowContext): void {
   watcher.on('change', () => broadcast('watch'));
   boards.on('change', () => broadcast('board'));
   recorder.on('change', () => broadcast('macros'));
+  timers.on('change', () => broadcast('timers'));
 }

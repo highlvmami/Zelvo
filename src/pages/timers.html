@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+    .t { display: flex; align-items: center; gap: 14px; padding: 12px 18px; margin-bottom: 8px; }
+    .t .m { flex: 1; }
+    .left { font-size: 26px; font-variant-numeric: tabular-nums; min-width: 120px; }
+    .off .left { opacity: .4; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="page-head"><h1 id="h"></h1></div>
+    <p class="k" id="info"></p>
+    <form id="add"><select id="kind"></select><input id="value" /><input id="label" maxlength="80" /><button class="btn primary" id="go"></button></form>
+    <div id="list"></div>
+  </div>
+  <script src="timers.js"></script>
+</body>
+</html>
