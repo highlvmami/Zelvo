@@ -26,6 +26,7 @@ import { lifecycle } from './lifecycle';
 import { initCrashLog, markCleanExit } from './crashlog';
 import { keymap } from './keymap';
 import { sitePrefs } from './siteprefs';
+import { elementHider } from './elementhider';
 
 type SessionItem = { url: string; title?: string; pinned?: boolean; group?: string };
 
@@ -102,6 +103,7 @@ app.whenReady().then(() => {
   stats.init();
   keymap.init();
   sitePrefs.init();
+  elementHider.init();
   sessionStore = new JsonStore(path.join(app.getPath('userData'), 'session.json'), () => ({ urls: [], savedAt: 0 }), 1000);
 
   setupSession(session.defaultSession);
@@ -156,6 +158,7 @@ function flushAll(): void {
   stats.flush();
   keymap.flush();
   sitePrefs.flush();
+  elementHider.flush();
   sessionStore?.flush();
 }
 lifecycle.flushAll = flushAll;

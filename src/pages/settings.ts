@@ -99,6 +99,14 @@ function siteWidgets(): string {
   return `<div class="row col"><div class="lbl"><div>${tr ? 'Site bazında ayarlar' : 'Per-site settings'}</div></div><div class="perms">${rows}</div></div>`;
 }
 
+let hiddenList: { host: string; selectors: string[] }[] = [];
+function hiddenWidgets(): string {
+  const tr = lang === 'tr';
+  const rows = hiddenList.length ? hiddenList.map(h => `<div class="perm"><span class="o">${esc(h.host)}</span><span>${h.selectors.length} ${tr ? 'öğe' : 'elements'}</span><span></span><button class="btn ghost" data-act="hidden-rm" data-o="${esc(h.host)}" title="${tr ? 'Yeniden göster' : 'Show again'}">${icon('close', 14)}</button></div>`).join('')
+    : `<div class="d">${tr ? 'Gizlenen öğe yok. Bir sayfada sağ tık → “Bu sitede öğe gizle…”.' : 'Nothing hidden. Right-click a page → “Hide an element on this site…”.'}</div>`;
+  return `<div class="row col"><div class="lbl"><div>${tr ? 'Gizlenen öğeler' : 'Hidden elements'}</div></div><div class="perms">${rows}</div></div>`;
+}
+
 let isDefault = false;
 function defaultWidgets(): string {
   const tr = lang === 'tr';
@@ -214,7 +222,7 @@ function render(): void {
     const rows = matches.filter(m => m.category === c.id).map(d => rowHtml(d, q)).join('');
     const extra = !q && c.id === 'background' ? backgroundWidgets() : '';
     const about = !q && c.id === 'updates' ? aboutSection() : '';
-    const priv = !q && c.id === 'privacy' ? privacyWidgets() : !q && c.id === 'data' ? dataWidgets() : !q && c.id === 'input' ? inputWidgets() : !q && c.id === 'advanced' ? advancedWidgets() : !q && c.id === 'general' ? defaultWidgets() : '';
+    const priv = !q && c.id === 'privacy' ? privacyWidgets() : !q && c.id === 'data' ? dataWidgets() : !q && c.id === 'input' ? inputWidgets() : !q && c.id === 'advanced' ? advancedWidgets() : !q && c.id === 'general' ? defaultWidgets() : !q && c.id === 'tools' ? hiddenWidgets() : '';
     const sitesW = !q && c.id === 'appearance' ? siteWidgets() : '';
     const themeIO = !q && c.id === 'appearance' ? `<div class="row"><div class="lbl"><div>${esc(L('exportTheme'))} / ${esc(L('importTheme'))}</div><div class="d">${lang === 'tr' ? 'Görünüm ve arka plan ayarları (kendi görselin dahil) tek dosyada.' : 'Appearance and background settings (including your own image) in one file.'}</div></div><div class="ctl"><button class="btn" data-act="theme-export">${esc(L('exportTheme'))}</button><button class="btn" data-act="theme-import">${esc(L('importTheme'))}</button></div></div>` : '';
     const reset = !q ? `<div style="margin-top:12px;text-align:right"><button class="btn ghost" data-act="reset-cat" data-cat="${c.id}">${esc(L('resetDefaults'))}</button></div>` : '';
@@ -320,7 +328,11 @@ main.addEventListener('click', async e => {
   else if (act === 'lock-now') api.invoke('lock.now');
   else if (act === 'logs-open') api.invoke('logs.open');
   else if (act === 'make-default') api.invoke('default.make');
-  else if (act === 'site-rm') {
+  else if (act === 'hidden-rm') {
+    await api.invoke('hidden.remove', t.closest<HTMLElement>('[data-o]')!.dataset.o);
+    hiddenList = await api.invoke('hidden.list');
+    render();
+  } else if (act === 'site-rm') {
     await api.invoke('sites.remove', t.closest<HTMLElement>('[data-o]')!.dataset.o);
     sitePrefsList = await api.invoke('sites.list');
     render();
@@ -425,6 +437,7 @@ onEvent(async (name, payload) => {
   await loadKeymap();
   sitePrefsList = await api.invoke('sites.list');
   isDefault = await api.invoke<boolean>('default.status');
+  hiddenList = await api.invoke('hidden.list');
   document.title = L('settings');
   render();
 })();

@@ -11,6 +11,7 @@ import { TabManager, NEWTAB_URL, PRELOAD_INTERNAL } from './tabs';
 import { ShortcutMap } from './shortcuts';
 import { keymap } from './keymap';
 import { installGestures } from './gestures';
+import { elementHider } from './elementhider';
 import { settings } from './settings-service';
 import { bookmarks } from './bookmarks';
 import { downloads } from './downloads';
@@ -72,7 +73,9 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     },
   });
   Menu.setApplicationMenu(null);
-  if (st.maximized) win.maximize();
+  // Development only: automated checks run without ever putting a window on screen.
+  const hidden = !app.isPackaged && process.env.ZELVO_HIDDEN === '1';
+  if (st.maximized && !hidden) win.maximize();
 
   const saveState = () => {
     if (win.isDestroyed() || win.isMinimized()) return;
@@ -157,6 +160,11 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'adblock.toggleSite': { const u = tabs.active()?.state.url ?? ''; if (/^https?:/.test(u)) { adblock.toggleSite(new URL(u).hostname); tabs.reload(); } break; }
       case 'tab.close': if (tabs.active()) tabs.close(tabs.active()!.id); break;
       case 'tab.reopen': tabs.reopenClosed(); break;
+      case 'page.hideElement': {
+        const wc = tabs.activeContents();
+        if (wc && !tabs.active()!.state.private) elementHider.pick(wc, tr());
+        break;
+      }
       case 'session.restoreCrashed':
         if (crashed.length) tabs.restoreSession(crashed.splice(0), tabs.count() === 1 && tabs.active()?.state.url === NEWTAB_URL);
         break;
@@ -251,7 +259,9 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   downloads.on('done', (d: { state: string }) => d.state === 'completed' && send('ui:download-done'));
   bookmarks.on('change', () => send('ui:bookmarks'));
 
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => {
+    if (!hidden) win.show();
+  });
   win.loadFile(path.join(app.getAppPath(), 'dist', 'ui', 'index.html'));
   ui.once('did-finish-load', () => {
     if (restore?.length) return tabs.restoreSession(restore, false);

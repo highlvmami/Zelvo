@@ -5,6 +5,7 @@ import { history } from './history';
 import { fulltext } from './fulltext';
 import { stats } from './stats';
 import { sitePrefs, FONTS, SIZES } from './siteprefs';
+import { elementHider } from './elementhider';
 import { applyMedia, togglePip } from './pagetools';
 import { session } from 'electron';
 import { settings } from './settings-service';
@@ -136,6 +137,7 @@ export class TabManager {
     wc.on('dom-ready', () => {
       this.onPageReady?.(wc);
       if (!s.private) sitePrefs.applyText(wc);
+      elementHider.apply(wc);
       if (s.speed !== 1 || s.volume !== 1) applyMedia(wc, s.speed, s.volume);
     });
     wc.on('page-title-updated', (_e, title) => {
@@ -923,7 +925,7 @@ export class TabManager {
         ] },
         { label: tr ? 'Okuma modu' : 'Reader mode', accelerator: 'Alt+R', click: () => this.onAction?.('page.reader') },
         { label: tr ? 'Telefona gönder (QR kod)' : 'Send to phone (QR code)', click: () => this.onAction?.('page.qr') },
-        ...(tab.state.private ? [] : [this.siteTextMenu(tab)]),
+        ...(tab.state.private ? [] : [this.siteTextMenu(tab), { label: tr ? 'Bu sitede öğe gizle…' : 'Hide an element on this site…', click: () => this.onAction?.('page.hideElement') }]),
         { type: 'separator' },
       );
     }

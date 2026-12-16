@@ -5,6 +5,7 @@ import { logDir } from './crashlog';
 import { isDefaultBrowser, makeDefault } from './defaultbrowser';
 import { keymap } from './keymap';
 import { sitePrefs } from './siteprefs';
+import { elementHider } from './elementhider';
 import { DEFAULT_SHORTCUTS } from './shortcuts';
 import { ACTION_LABELS, DEFAULT_GESTURES } from '../shared/actions';
 import { recordingKeys } from './window';
@@ -219,6 +220,7 @@ export function registerIpc(ctx: BrowserWindowContext): void {
           { label: tr ? 'Ekran görüntüsü: tüm sayfa' : 'Screenshot: full page', accelerator: 'Ctrl+Shift+X', click: () => runAction('page.screenshotFull') },
           { label: tr ? 'Okuma modu' : 'Reader mode', accelerator: 'Alt+R', click: () => runAction('page.reader') },
           { label: tr ? 'Telefona gönder (QR kod)' : 'Send to phone (QR code)', click: () => runAction('page.qr') },
+          { label: tr ? 'Sayfadan öğe gizle…' : 'Hide a page element…', click: () => runAction('page.hideElement') },
           { type: 'separator' },
           { label: tr ? 'Medya' : 'Media', enabled: !!tabs.active(), submenu: tabs.active() ? tabs.mediaMenu(tabs.active()!.id) : [] },
           { type: 'separator' },
@@ -406,6 +408,8 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'logs.open': () => shell.openPath(logDir()),
     'default.status': () => isDefaultBrowser(),
     'default.make': () => makeDefault(),
+    'hidden.list': () => elementHider.list(),
+    'hidden.remove': (host: unknown, selector: unknown) => elementHider.remove(str(host, 300), typeof selector === 'string' ? selector : undefined),
     'sites.list': () => sitePrefs.list(),
     'sites.remove': (host: unknown) => sitePrefs.remove(str(host, 300)),
     'backup.files': () => BACKUP_FILES,
