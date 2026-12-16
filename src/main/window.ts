@@ -42,7 +42,7 @@ function titleBarColors(): { color: string; symbolColor: string; height: number 
   return { color: '#00000000', symbolColor: dark ? '#E5E7EB' : '#1F2937', height: settings.get<boolean>('appearance.compact') ? 34 : 40 };
 }
 
-export function createBrowserWindow(initialUrls: string[], restore?: { url: string; pinned?: boolean; group?: string }[]): BrowserWindowContext {
+export function createBrowserWindow(initialUrls: string[], restore?: { url: string; pinned?: boolean; group?: string }[], crashed: { url: string; pinned?: boolean; group?: string }[] = []): BrowserWindowContext {
   const stateStore = new JsonStore<WindowState>(path.join(app.getPath('userData'), 'window-state.json'), () => ({ width: 1280, height: 820, maximized: false }));
   const st = stateStore.get();
   const visible = st.x !== undefined && st.y !== undefined && screen.getAllDisplays().some(d => {
@@ -157,6 +157,9 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'adblock.toggleSite': { const u = tabs.active()?.state.url ?? ''; if (/^https?:/.test(u)) { adblock.toggleSite(new URL(u).hostname); tabs.reload(); } break; }
       case 'tab.close': if (tabs.active()) tabs.close(tabs.active()!.id); break;
       case 'tab.reopen': tabs.reopenClosed(); break;
+      case 'session.restoreCrashed':
+        if (crashed.length) tabs.restoreSession(crashed.splice(0), tabs.count() === 1 && tabs.active()?.state.url === NEWTAB_URL);
+        break;
       case 'tab.next': tabs.activateRelative(1); break;
       case 'tab.prev': tabs.activateRelative(-1); break;
       case 'tab.duplicate': if (tabs.active()) tabs.duplicate(tabs.active()!.id); break;
@@ -253,6 +256,13 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     if (restore?.length) return tabs.restoreSession(restore, false);
     const urls = initialUrls.length ? initialUrls : [NEWTAB_URL];
     urls.forEach((u, i) => tabs.create(u, { active: i === 0 }));
+    if (crashed.length) {
+      const tr = settings.get('general.language') === 'tr';
+      send('ui:toast', {
+        text: tr ? `Zelvo geçen sefer düzgün kapanmadı. ${crashed.length} sekme geri yüklenebilir.` : `Zelvo did not close properly last time. ${crashed.length} tabs can be restored.`,
+        action: { label: tr ? 'Geri yükle' : 'Restore', id: 'session.restoreCrashed' }, sticky: true,
+      });
+    }
   });
   // The UI document must never navigate away.
   ui.on('will-navigate', e => e.preventDefault());

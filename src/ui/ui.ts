@@ -663,12 +663,38 @@ api.on('ui:lock', (on: boolean) => overlays.setLocked(on));
 
 // ---------------------------------------------------------------- toast & QR (E6)
 let toastTimer = 0;
-api.on('ui:toast', (msg: string) => {
+api.on('ui:toast', (msg: string | { text: string; action?: { label: string; id: string }; sticky?: boolean }) => {
   const el = $('toast');
-  el.textContent = msg;
+  const m = typeof msg === 'string' ? { text: msg } : msg;
+  el.textContent = m.text;
+  if (m.action) {
+    const b = document.createElement('button');
+    b.className = 'pill';
+    b.textContent = m.action.label;
+    const id = m.action.id;
+    b.onclick = () => {
+      el.hidden = true;
+      requestAnimationFrame(sendBounds);
+      api.invoke('action', id);
+    };
+    const x = document.createElement('button');
+    x.className = 'x';
+    x.textContent = '×';
+    x.onclick = () => {
+      el.hidden = true;
+      requestAnimationFrame(sendBounds);
+    };
+    el.append(b, x);
+  }
+  const wasHidden = el.hidden;
   el.hidden = false;
+  if (wasHidden) requestAnimationFrame(sendBounds);
   clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => (el.hidden = true), 3200);
+  const hide = () => {
+    el.hidden = true;
+    requestAnimationFrame(sendBounds);
+  };
+  toastTimer = window.setTimeout(hide, m.sticky ? 30000 : 3200);
 });
 const qrEl = $('qr');
 const closeQr = () => {

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, clipboard, dialog, ipcMain, Menu, type IpcMainInvokeEvent } from 'electron';
+import { app, clipboard, dialog, ipcMain, Menu, shell, type IpcMainInvokeEvent } from 'electron';
+import { logDir } from './crashlog';
 import { keymap } from './keymap';
 import { sitePrefs } from './siteprefs';
 import { DEFAULT_SHORTCUTS } from './shortcuts';
@@ -401,6 +402,7 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'keymap.reset': (action: unknown) => keymap.resetShortcut(str(action, 60)),
     'keymap.setGesture': (code: unknown, action: unknown) => keymap.setGesture(str(code, 6), str(action, 60)),
     'keymap.resetAll': () => keymap.resetAll(),
+    'logs.open': () => shell.openPath(logDir()),
     'sites.list': () => sitePrefs.list(),
     'sites.remove': (host: unknown) => sitePrefs.remove(str(host, 300)),
     'backup.files': () => BACKUP_FILES,

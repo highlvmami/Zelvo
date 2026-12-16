@@ -23,6 +23,7 @@ import { sessions } from './sessions';
 import { tiles } from './tiles';
 import { selectProfileFromArgs } from './profiles';
 import { lifecycle } from './lifecycle';
+import { initCrashLog, markCleanExit } from './crashlog';
 import { keymap } from './keymap';
 import { sitePrefs } from './siteprefs';
 
@@ -79,7 +80,10 @@ app.on('second-instance', (_e, argv) => {
 
 let quitting = false;
 
+let wasUnclean = false;
+
 app.whenReady().then(() => {
+  wasUnclean = initCrashLog();
   history.init();
   bookmarks.init();
   downloads.init();
@@ -97,7 +101,9 @@ app.whenReady().then(() => {
 
   setupSession(session.defaultSession);
   setupSession(session.fromPartition(PRIVATE_PARTITION), { ephemeral: true });
-  ctx = createBrowserWindow(startupUrls(), restoreItems());
+  // After a crash, offer the tabs from last time (unless they are being restored anyway).
+  const crashed = wasUnclean && !restoreItems().length && !urlsFromArgv(process.argv).length ? (sessionStore.get().tabs ?? []) : [];
+  ctx = createBrowserWindow(startupUrls(), restoreItems(), crashed.filter(t => /^(https?|file):/.test(t.url)));
   registerIpc(ctx);
   updater.init();
 
@@ -153,6 +159,7 @@ app.on('before-quit', () => {
   downloads.pauseAllForExit();
   flushAll();
 });
+app.on('quit', () => markCleanExit());
 
 // D3: clear selected browsing data when Zelvo exits.
 let cleared = false;

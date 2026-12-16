@@ -264,8 +264,6 @@ body.private-tab #site-icon { color: #8b5cf6; }
 body.locked #chrome, body.locked #body { visibility: hidden; }
 
 /* ---- toast & QR ---- */
-#toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 40; background: rgb(var(--panel)); color: var(--text); border: 1px solid var(--border); border-radius: 12px; padding: 10px 16px; box-shadow: 0 12px 34px rgba(0,0,0,.25); font-size: 13px; }
-#toast[hidden] { display: none; }
 #qr { position: fixed; inset: 0; z-index: 35; display: grid; place-items: center; background: rgba(0,0,0,.35); }
 #qr[hidden] { display: none; }
 #qr .qrbox { background: rgb(var(--panel)); border-radius: 20px; padding: 26px; width: 300px; text-align: center; box-shadow: 0 30px 80px rgba(0,0,0,.3); }
@@ -293,3 +291,8 @@ body.locked #chrome, body.locked #body { visibility: hidden; }
 #focus-pill[hidden] { display: none; }
 #focus-pill .pill { padding: 3px 12px; }
 body.focus #tabs, body.focus #newtab, body.focus #bookmarksbar, body.focus.vertical #vtabs { display: none !important; }
+
+#toast .pill { padding: 4px 12px; }
+#toast .x { background: none; border: 0; color: inherit; font-size: 18px; cursor: pointer; opacity: .7; padding: 0 2px; }
+#toast { display: flex; align-items: center; gap: 12px; min-height: 34px; padding: 4px 14px; font-size: 13px; background: color-mix(in srgb, var(--accent) 12%, rgb(var(--bg))); border-top: 1px solid var(--border); color: var(--text); }
+#toast[hidden] { display: none; }
