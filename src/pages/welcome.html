@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    body { display: grid; place-items: center; min-height: 100vh; }
+    .wiz { width: min(560px, 92vw); padding: 28px 32px; }
+    .wiz img.logo { width: 56px; height: 56px; }
+    .wiz h1 { margin: 14px 0 6px; font-size: 22px; }
+    .wiz p { color: var(--muted); margin: 0 0 18px; line-height: 1.5; }
+    .opts { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 8px; }
+    .opts .btn.on { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+    .src { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; }
+    .msg { color: var(--accent); font-size: 13px; min-height: 18px; margin-top: 8px; }
+    .foot { display: flex; align-items: center; gap: 10px; margin-top: 22px; }
+    .dots { display: flex; gap: 6px; margin-right: auto; }
+    .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
+    .dots i.on { background: var(--accent); }
+  </style>
+</head>
+<body>
+  <main class="card wiz">
+    <img class="logo" src="zelvo://assets/logo/zelvo.svg" alt="" />
+    <div id="step"></div>
+    <div class="foot"><div class="dots" id="dots"></div><button class="btn ghost" id="skip"></button><button class="btn" id="prev"></button><button class="btn primary" id="next"></button></div>
+  </main>
+  <script src="welcome.js"></script>
+</body>
+</html>

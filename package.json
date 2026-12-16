@@ -53,7 +53,8 @@
       "uninstallerIcon": "build/icon.ico",
       "createDesktopShortcut": true,
       "shortcutName": "Zelvo",
-      "artifactName": "Zelvo-Setup-${version}.${ext}"
+      "artifactName": "Zelvo-Setup-${version}.${ext}",
+      "include": "build/installer.nsh"
     },
     "publish": [
       {

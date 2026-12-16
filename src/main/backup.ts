@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, dialog, type BrowserWindow } from 'electron';
+import { settings } from './settings-service';
 
 // H2: back up and restore the user's data as one file. Passwords for sites are never stored by Zelvo,
 // and the lock screen hash (lock.json) is left out on purpose.
@@ -49,9 +50,11 @@ export async function importBackup(win: BrowserWindow, beforeRestart: () => void
   }
   if (parsed?.format !== 'zelvo-backup' || !parsed.data || typeof parsed.data !== 'object') return { ok: false, error: 'invalid' };
   const names = BACKUP_FILES.map(f => f.file).filter(f => f in parsed.data!);
+  const tr = settings.get('general.language') === 'tr';
   const c = await dialog.showMessageBox(win, {
-    type: 'question', buttons: ['Geri yükle ve yeniden başlat', 'Vazgeç'], defaultId: 0, cancelId: 1,
-    message: 'Yedek geri yüklensin mi?', detail: `Şunların yerini alacak: ${names.join(', ')}. Zelvo yeniden başlatılır.`,
+    type: 'question', buttons: tr ? ['Geri yükle ve yeniden başlat', 'Vazgeç'] : ['Restore and restart', 'Cancel'], defaultId: 0, cancelId: 1,
+    message: tr ? 'Yedek geri yüklensin mi?' : 'Restore this backup?',
+    detail: tr ? `Şunların yerini alacak: ${names.join(', ')}. Zelvo yeniden başlatılır.` : `This replaces: ${names.join(', ')}. Zelvo will restart.`,
   });
   if (c.response !== 0) return { ok: false };
   beforeRestart();

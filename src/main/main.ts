@@ -62,6 +62,7 @@ function restoreItems(): SessionItem[] {
 function startupUrls(): string[] {
   const fromArgs = urlsFromArgv(process.argv);
   if (fromArgs.length) return fromArgs;
+  if (firstRun) return ['zelvo://welcome/'];
   const mode = settings.get<string>('general.startup');
   if (mode === 'restore' && restoreItems().length) return [];
   if (mode === 'homepage') return [settings.get<string>('general.homepage') || NEWTAB_URL];
@@ -81,9 +82,13 @@ app.on('second-instance', (_e, argv) => {
 let quitting = false;
 
 let wasUnclean = false;
+let firstRun = false;
 
 app.whenReady().then(() => {
   wasUnclean = initCrashLog();
+  // Decided before any service writes its file: a profile with no data at all is a first run.
+  firstRun = !['welcome.done', 'settings.json', 'history.json'].some(f => fs.existsSync(path.join(app.getPath('userData'), f)));
+  if (firstRun) fs.writeFileSync(path.join(app.getPath('userData'), 'welcome.done'), '');
   history.init();
   bookmarks.init();
   downloads.init();

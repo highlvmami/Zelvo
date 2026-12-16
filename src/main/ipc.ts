@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app, clipboard, dialog, ipcMain, Menu, shell, type IpcMainInvokeEvent } from 'electron';
 import { logDir } from './crashlog';
+import { isDefaultBrowser, makeDefault } from './defaultbrowser';
 import { keymap } from './keymap';
 import { sitePrefs } from './siteprefs';
 import { DEFAULT_SHORTCUTS } from './shortcuts';
@@ -403,6 +404,8 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'keymap.setGesture': (code: unknown, action: unknown) => keymap.setGesture(str(code, 6), str(action, 60)),
     'keymap.resetAll': () => keymap.resetAll(),
     'logs.open': () => shell.openPath(logDir()),
+    'default.status': () => isDefaultBrowser(),
+    'default.make': () => makeDefault(),
     'sites.list': () => sitePrefs.list(),
     'sites.remove': (host: unknown) => sitePrefs.remove(str(host, 300)),
     'backup.files': () => BACKUP_FILES,
@@ -415,7 +418,8 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'profiles.remove': async (id: unknown) => {
       const p = listProfiles().find(x => x.id === str(id, 40));
       if (!p) return false;
-      const c = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Sil', 'Vazgeç'], defaultId: 1, cancelId: 1, message: `"${p.name}" profili silinsin mi?`, detail: 'Bu profilin geçmişi, yer imleri, çerezleri ve ayarları kalıcı olarak silinir.' });
+      const tr = settings.get('general.language') === 'tr';
+      const c = await dialog.showMessageBox(win, { type: 'warning', buttons: tr ? ['Sil', 'Vazgeç'] : ['Delete', 'Cancel'], defaultId: 1, cancelId: 1, message: tr ? `"${p.name}" profili silinsin mi?` : `Delete the profile "${p.name}"?`, detail: tr ? 'Bu profilin geçmişi, yer imleri, çerezleri ve ayarları kalıcı olarak silinir.' : "This profile's history, bookmarks, cookies and settings are permanently deleted." });
       return c.response === 0 && deleteProfile(p.id);
     },
     'bookmarks.add': (url: unknown, title: unknown) => bookmarks.add(str(url), str(title, 500)),

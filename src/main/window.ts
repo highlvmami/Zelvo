@@ -248,6 +248,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   updater.on('status', s => send('ui:update', s));
   downloads.on('change', () => send('ui:downloads', downloads.activeCount()));
   downloads.on('started', () => send('ui:download-started'));
+  downloads.on('done', (d: { state: string }) => d.state === 'completed' && send('ui:download-done'));
   bookmarks.on('change', () => send('ui:bookmarks'));
 
   win.once('ready-to-show', () => win.show());
@@ -255,7 +256,9 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   ui.once('did-finish-load', () => {
     if (restore?.length) return tabs.restoreSession(restore, false);
     const urls = initialUrls.length ? initialUrls : [NEWTAB_URL];
-    urls.forEach((u, i) => tabs.create(u, { active: i === 0 }));
+    const open = () => urls.forEach((u, i) => tabs.create(u, { active: i === 0 }));
+    if (settings.get<boolean>('appearance.startupAnimation')) setTimeout(open, 750);
+    else open();
     if (crashed.length) {
       const tr = settings.get('general.language') === 'tr';
       send('ui:toast', {

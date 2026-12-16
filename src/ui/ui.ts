@@ -4,6 +4,7 @@ import { applyBackground, applyTheme } from '../shared/background';
 import type { Lang, SettingsValues } from '../shared/settings';
 import type { Bookmark, Suggestion, TabGroup, TabsSnapshot, TabState, UpdateStatus } from '../shared/types';
 import { setupOverlays } from './overlays';
+import { play } from './sounds';
 
 interface UIBridge {
   invoke<T = unknown>(method: string, ...args: unknown[]): Promise<T>;
@@ -650,6 +651,8 @@ window.addEventListener('keydown', e => {
   const init = await api.invoke<{ settings: SettingsValues; tabs: TabsSnapshot; update: UpdateStatus; downloads: number }>('ready');
   snap = init.tabs;
   applySettings(init.settings);
+  if (settings['appearance.startupAnimation']) splash();
+  if (settings['appearance.sounds']) play('start');
   showUpdate(init.update);
   $('dl-badge').hidden = init.downloads === 0;
   renderBookmarksBar();
@@ -826,3 +829,13 @@ api.on('ui:focus', (st: { on: boolean; until: number }) => {
   requestAnimationFrame(sendBounds);
 });
 $('focus-stop').addEventListener('click', () => api.invoke('focus.toggle'));
+
+// ---------------------------------------------------------------- startup animation & sounds (L4)
+api.on('ui:download-done', () => settings['appearance.sounds'] && play('done'));
+function splash(): void {
+  const el = document.createElement('div');
+  el.id = 'splash';
+  el.innerHTML = '<img src="zelvo://assets/logo/zelvo.svg" alt="" />';
+  document.body.append(el);
+  setTimeout(() => el.remove(), 750);
+}
