@@ -46,7 +46,7 @@ export function createBrowserWindow(initialUrls: string[]): BrowserWindowContext
     minHeight: 360,
     show: false,
     title: 'Zelvo',
-    icon: path.join(app.getAppPath(), 'build', 'icon.png'),
+    icon: path.join(app.getAppPath(), 'assets', 'logo', 'zelvo-256.png'),
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#16181D' : '#F3F4F6',
     titleBarStyle: 'hidden',
     titleBarOverlay: titleBarColors(),

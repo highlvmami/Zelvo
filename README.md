@@ -1,0 +1,181 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/banner-dark.svg" />
+    <img src="docs/banner-light.svg" alt="Zelvo — Fast, private and truly yours." width="100%" />
+  </picture>
+</p>
+
+<p align="center">
+  <a href="https://github.com/highlvmami/Zelvo/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/highlvmami/Zelvo?include_prereleases&label=s%C3%BCr%C3%BCm%20%2F%20release&color=5B5FEF" /></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-14B8A6" /></a>
+  <img alt="Platform: Windows" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6" />
+  <img alt="Electron" src="https://img.shields.io/badge/Electron-45-47848F" />
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6" />
+
+</p>
+
+<p align="center"><a href="#türkçe">Türkçe</a> · <a href="#english">English</a></p>
+
+---
+
+## Türkçe
+
+**Zelvo**, Windows için hızlı, gizlilik odaklı ve baştan sona özelleştirilebilen bir masaüstü web tarayıcısıdır.
+Electron ve TypeScript ile yazılmıştır. Tüm özellikleri ücretsiz ve sınırsızdır: ücretli API, kota veya API anahtarı yoktur, yapay zekâ özelliği yoktur.
+Arama her zaman doğrudan Google'ın kendi sayfasında yapılır.
+
+### Ekran görüntüleri
+
+| Yeni sekme | Ayarlar |
+|---|---|
+| ![Yeni sekme](docs/screenshots/newtab.png) | ![Ayarlar](docs/screenshots/settings.png) |
+
+### Özellikler (şu an çalışanlar — v0.1)
+
+**Gezinme**
+- Sekmeler: sürükleyerek sıralama, sabitleme, sesi kapatma, çoğaltma, kapatılanı geri açma (Ctrl+Shift+T), orta tıkla kapatma
+- Akıllı adres çubuğu: adres mi arama mı otomatik anlar; geçmiş ve yer imlerinden **yerel** öneriler (sıklık + yakınlık puanı)
+- Yer imleri çubuğu ve yer imleri sayfası (arama, düzenleme, sürükleyerek sıralama), Ctrl+D
+- Geçmiş sayfası: güne göre gruplama, arama, tek tek veya tümden silme, saklama süresi ayarı
+- İndirmeler: duraklat / sürdür / iptal, hız ve ilerleme, görev çubuğunda ilerleme, klasörde göster
+- Sayfada bul, yakınlaştırma, yazdırma, sayfa kaydetme, sağ tık menüsü, fare geri/ileri tuşları, tam ekran
+
+**Özelleştirme**
+- Kategorili, **aranabilir** ayarlar sayfası (Türkçe ve İngilizce arar); her ayar açılıp kapatılabilir veya ayarlanabilir; kategori sıfırlama
+- Detaylı arka plan: kendi fotoğrafların, programla gelen telifsiz (CC0) görseller veya düz renk; bulanıklık, karartma, parlaklık, yerleşim (doldur/sığdır/uzat/ortala/döşe), canlı önizleme
+- Arayüz saydamlığı ve arka planı arayüzün arkasında gösterme
+- Açık / koyu / sistem teması (siteler de buna uyar), vurgu rengi, köşe yuvarlaklığı, sıkışık mod, animasyonlar
+- Türkçe ve İngilizce arayüz
+
+**Güvenlik ve gizlilik**
+- Chromium sandbox, `contextIsolation`, sitelere Node.js erişimi yok, sıkı içerik güvenlik politikası
+- Kamera, mikrofon, konum ve bildirim için izin sorma (kapatılabilir)
+- "Beni izleme" ve Global Privacy Control sinyalleri
+
+**Güncelleme**
+- Her açılışta GitHub Releases üzerinden sürüm kontrolü ve kendini güncelleme (anahtarsız)
+
+### İndirme ve kurulum
+
+1. [Son sürüm](https://github.com/highlvmami/Zelvo/releases/latest) sayfasından `Zelvo-Setup-x.y.z.exe` dosyasını indir.
+2. Çalıştır ve kurulum klasörünü seç. Kod imzası olmadığı için Windows SmartScreen uyarı verebilir: **Ek bilgi → Yine de çalıştır**.
+3. Zelvo sonraki sürümleri kendiliğinden bulur ve kurar.
+
+### Geliştirme
+
+Gereksinimler: Node.js 22+ (önerilen 24), Windows 10/11.
+
+```powershell
+npm install
+npm start            # derle ve çalıştır
+npm run typecheck    # TypeScript denetimi
+npm test             # birim testleri
+npm run dist         # release/ klasörüne kurulum dosyası üret
+npm run icons        # seçili logodan simgeleri yeniden üret
+```
+
+Sürüm yayınlamak: `package.json` içindeki sürümü artır, `npm run dist` ile derle ve `release/` içindeki `Zelvo-Setup-x.y.z.exe`, `.blockmap` ve `latest.yml` dosyalarını GitHub Release olarak yayınla (`gh release create vX.Y.Z ...`).
+
+### Mimari
+
+```mermaid
+flowchart LR
+  subgraph Main["Ana süreç (Node.js)"]
+    M[main.ts] --> W[window.ts]
+    W --> T[tabs.ts · WebContentsView]
+    M --> S[(settings · history · bookmarks · downloads)]
+    M --> U[updater.ts · electron-updater]
+    I[ipc.ts · doğrulanmış kanallar]
+    P[protocol.ts · zelvo://]
+  end
+  UI["Arayüz (ui/) · sekme şeridi, adres çubuğu"] -- "preload/ui.ts" --> I
+  T --> Sites["Siteler · sandbox, Node yok"]
+  T --> Pages["zelvo:// iç sayfalar"]
+  Pages -- "preload/internal.ts (yalnız zelvo://)" --> I
+  U --> GH[(GitHub Releases)]
+```
+
+Ayrıntılı tasarım ve sınırlamalar: [PLAN.md](PLAN.md).
+
+### Yol haritası
+
+| Aşama | İçerik | Durum |
+|---|---|---|
+| 1 | Zorunlu temeller, ayarlar, arka plan, güncelleme | ✅ Tamam (v0.1) |
+| 2 | Dikey sekmeler, sekme grupları, uyutma, bölünmüş ekran, oturumlar · video/GIF arka plan, otomatik değişim, hızlı erişim, sürükle-düzenle, zorla karanlık mod, tema aktarma | 🗓️ Planlanan |
+| 3 | Google filtre modları, site kara listesi, geçmiş metninde yerel arama, Ctrl+K komut çubuğu, hesap makinesi/birim çevirme · reklam engelleyici, gizli sekme, kapanışta temizlik, site izinleri, kilit ekranı | 🗓️ Planlanan |
+| 4 | Yan panel, ekran görüntüsü ve işaretleme, okuma modu, odak modu, QR ile gönderme · küçük pencerede video, sekme sesi, video hızı · kaynak göstergesi, çevrimdışı oyun, istatistikler | 🗓️ Planlanan |
+| 5 | Chrome'dan aktarma, yedekleme, gelişmiş indirme yöneticisi, fare hareketleri ve özel kısayollar · profiller, kurulum sihirbazı, açılış animasyonu, varsayılan tarayıcı, site bazında yakınlaştırma, çökme kurtarma | 🗓️ Planlanan |
+| 6 | Otomasyon kaydedici, sayfa takipçisi, eklenti sistemi, site düzenleyici, araştırma panosu | 🗓️ Planlanan |
+| 7 | Telefondan gönderme, şifreli eşitleme · PDF görüntüleyici ve not, şifre yöneticisi, RSS, çevrimdışı okuma, medya indirme, geliştirici araçları, zamanlayıcı, notlar, kaynak sınırı, taşınabilir sürüm | 🗓️ Planlanan |
+
+### Katkı
+
+Hata bildirimi ve önerileri [Issues](https://github.com/highlvmami/Zelvo/issues) üzerinden açabilirsin. Kod katkısı için: depoyu çatalla, bir dal aç, `npm run typecheck` ve `npm test` geçsin, sonra Pull Request gönder.
+
+### Lisans
+
+[MIT](LICENSE) © 2026 Muhammet Oruçoğlu. Programla gelen arka plan görselleri CC0'dır.
+
+---
+
+## English
+
+**Zelvo** is a fast, privacy-focused and deeply customizable desktop web browser for Windows, built with Electron and TypeScript.
+Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI features. Search always happens directly on Google's own results page.
+
+### Screenshots
+
+See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png)).
+
+### Features (working today — v0.1)
+
+**Browsing**
+- Tabs: drag to reorder, pin, mute, duplicate, reopen closed tab (Ctrl+Shift+T), middle-click to close
+- Smart address bar: tells URLs from searches; **local** suggestions from history and bookmarks (frequency + recency ranking)
+- Bookmarks bar and bookmarks page (search, edit, drag to reorder), Ctrl+D
+- History page grouped by day, with search, delete and a retention setting
+- Downloads with pause / resume / cancel, speed and progress, taskbar progress, show in folder
+- Find in page, zoom, print, save page, context menus, mouse back/forward buttons, full screen
+
+**Customization**
+- Categorized, **searchable** settings page (searches Turkish and English); every option can be toggled or tuned; per-category reset
+- Detailed backgrounds: your own photos, bundled royalty-free (CC0) images or a solid color; blur, dimming, brightness, placement (fill/fit/stretch/center/tile) with live preview
+- Interface opacity and showing the background behind the interface
+- Light / dark / system theme (websites follow it too), accent color, corner radius, compact mode, animations
+- Turkish and English interface
+
+**Security & privacy**
+- Chromium sandbox, `contextIsolation`, no Node.js access for websites, strict Content Security Policy on internal pages
+- Permission prompts for camera, microphone, location and notifications (can be turned off)
+- Do Not Track and Global Privacy Control signals
+
+**Updates**
+- Checks GitHub Releases on every start and updates itself (no keys needed)
+
+### Download & install
+
+1. Download `Zelvo-Setup-x.y.z.exe` from the [latest release](https://github.com/highlvmami/Zelvo/releases/latest).
+2. Run it and pick an install folder. The installer is not code-signed, so SmartScreen may warn: **More info → Run anyway**.
+3. Zelvo finds and installs later versions by itself.
+
+### Development
+
+Requirements: Node.js 22+ (24 recommended), Windows 10/11. Commands: `npm install`, `npm start`, `npm run typecheck`, `npm test`, `npm run dist`, `npm run icons`.
+To publish, bump the version in `package.json`, run `npm run dist` and upload the installer, its `.blockmap` and `latest.yml` from `release/` as a GitHub release.
+
+### Architecture
+
+See the diagram above and [PLAN.md](PLAN.md) (design, limitations and the full phase plan).
+
+### Roadmap
+
+Phase 1 is done. Phases 2–7 are **planned** (see the table above): vertical tabs, tab groups, split view, sessions, video backgrounds, quick access tiles, forced dark mode, Google filter modes, local full-text history search, command bar, ad blocker, private tabs, lock screen, side panel, screenshots, reader mode, focus mode, media controls, Chrome import, backups, mouse gestures, profiles, setup wizard, automation recorder, page watcher, extension system, element hider, research board, phone-to-PC sending, encrypted sync, PDF annotation, password manager, RSS, offline pages, developer tools, timers, notes, resource limits and a portable build.
+
+### Contributing
+
+Issues and pull requests are welcome. Please make sure `npm run typecheck` and `npm test` pass.
+
+### License
+
+[MIT](LICENSE) © 2026 Muhammet Oruçoğlu. Bundled background images are CC0.

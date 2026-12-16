@@ -1,0 +1,29 @@
+ZELVO — SÜRÜM NOTLARI
+=====================
+
+v0.1.0 — Aşama 1: Zorunlu temeller ve ayarlar iskeleti (16.12.2026)
+-------------------------------------------------------------------
+Yeni
+- Electron 45 + TypeScript proje iskeleti, esbuild ile derleme, electron-builder ile Windows kurulum dosyası.
+- Güvenlik: sandbox her yerde açık, contextIsolation, sitelere Node erişimi yok, iç sayfalar için doğrulanmış ayrı köprü,
+  sitelerin zelvo:// sayfalarına geçmesi engellendi, webview eklenemez, iç sayfalarda sıkı CSP.
+- Sekmeler: aç/kapat, sürükleyerek sıralama, sabitleme, sesi kapatma, çoğaltma, diğerlerini/sağdakileri kapatma,
+  kapatılanı geri açma, Ctrl+1..9, Ctrl+Tab, orta tık.
+- Adres çubuğu: adres/arama ayrımı, Google araması, geçmiş ve yer imlerinden yerel öneriler (sıklık + yakınlık puanı),
+  HTTPS kilidi, yakınlaştırma göstergesi.
+- Geçmiş sayfası (güne göre, arama, silme, saklama süresi), yer imleri çubuğu ve sayfası (arama, düzenleme, sıralama).
+- İndirmeler: duraklat/sürdür/iptal, hız, ilerleme çubuğu, görev çubuğu ilerlemesi, klasörde göster, yeniden dene.
+- Ayarlar: 8 kategori, Türkçe/İngilizce ayar araması (eşleşmeler vurgulanır), kategori sıfırlama.
+- Arka plan: 6 hazır CC0 görsel, kendi fotoğrafların, düz renk; bulanıklık, karartma, parlaklık, yerleşim, canlı önizleme,
+  arayüz saydamlığı ve arayüzün arkasında gösterme.
+- Tema: açık/koyu/sistem (siteler de uyar), vurgu rengi, köşe yuvarlaklığı, sıkışık mod, animasyonlar. TR/EN arayüz.
+- Her açılışta GitHub Releases üzerinden güncelleme kontrolü, otomatik indirme ve "yeniden başlat" düğmesi.
+- Sayfada bul, yakınlaştırma, yazdırma, sağ tık menüleri, klavye kısayolları, fare geri/ileri tuşları, tam ekran.
+- Kamera/mikrofon/konum/bildirim için izin sorma, Do Not Track ve GPC başlıkları.
+- Pencere boyutu/konumu ve açık sekmeler kaydedilir ("son oturumu geri yükle" seçeneği).
+- 5 logo taslağı (assets/logo), seçilen logodan .ico/.png simgeler, kurulum simgesi, açık/koyu yazı logosu, README banner'ı.
+- Birim testleri (adres çözümleme, ayar doğrulama/arama, kısayollar).
+
+Notlar
+- Google giriş sayfası açılıyor; tarayıcı standart Chrome kimliğiyle görünüyor. Parola adımı kullanıcı tarafından denenmeli.
+- Kurulum dosyası kod imzalı değil; SmartScreen uyarısında "Yine de çalıştır" seçilmeli.

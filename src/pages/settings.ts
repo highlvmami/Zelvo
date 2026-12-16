@@ -52,7 +52,7 @@ function rowHtml(def: SettingDef, q: string): string {
   // These are edited through the gallery widgets instead.
   if (def.key === 'background.builtin' || def.key === 'background.custom') return '';
   const text = def[lang];
-  const depOff = def.dependsOn && settings[def.dependsOn] === false && !q;
+  const depOff = !q && ((def.dependsOn && settings[def.dependsOn] === false) || (def.key === 'background.color' && settings['background.source'] !== 'color'));
   return `<div class="row${depOff ? ' hidden-dep' : ''}" data-row="${esc(def.key)}">
     <div class="lbl"><div>${highlight(text.label, q)}</div>${text.desc ? `<div class="d">${highlight(text.desc, q)}</div>` : ''}${def.restart ? `<div class="r">${esc(L('restartNeeded'))}</div>` : ''}</div>
     <div class="ctl">${control(def)}</div></div>`;
