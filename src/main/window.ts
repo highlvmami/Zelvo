@@ -16,6 +16,7 @@ import { watcher } from './watcher';
 import { recorder } from './recorder';
 import { timers } from './timers';
 import { offline } from './offline';
+import { stickies } from './stickies';
 import { settings } from './settings-service';
 import { bookmarks } from './bookmarks';
 import { downloads } from './downloads';
@@ -180,6 +181,17 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
         const wc = tabs.activeContents();
         if (!wc || tabs.active()!.state.private) return toast(tr() ? 'Bu sayfa kaydedilemiyor.' : 'This page cannot be saved.');
         offline.save(wc).then(ok => toast(ok ? (tr() ? 'Sayfa çevrimdışı okumaya kaydedildi.' : 'Saved for offline reading.') : (tr() ? 'Bu sayfa kaydedilemiyor.' : 'This page cannot be saved.')));
+        break;
+      }
+      case 'open.kit': tabs.openInternal('kit'); break;
+      case 'page.sticky': {
+        const wc = tabs.activeContents();
+        if (!wc || tabs.active()!.state.private || !stickies.add(wc, tr())) toast(tr() ? 'Bu sayfaya not eklenemiyor.' : 'A note cannot be added here.');
+        break;
+      }
+      case 'page.ruler': {
+        const wc = tabs.activeContents();
+        if (wc && /^(https?|file):/.test(wc.getURL())) stickies.ruler(wc, tr());
         break;
       }
       case 'open.macros': tabs.openInternal('macros'); break;

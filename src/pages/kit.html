@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    .box { padding: 16px 18px; margin-bottom: 14px; }
+    h2 { font-size: 15px; margin: 0 0 10px; }
+    textarea { width: 100%; box-sizing: border-box; min-height: 220px; font: 13px Consolas, monospace; background: var(--panel); color: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+    .row2 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+    #swatch { width: 44px; height: 32px; border-radius: 8px; border: 1px solid var(--border); }
+    code { font: 13px Consolas, monospace; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="page-head"><h1 id="h"></h1></div>
+    <div class="card box"><h2 id="h-json"></h2><textarea id="json" spellcheck="false"></textarea><div class="row2"><button class="btn primary" id="pretty"></button><button class="btn" id="mini"></button><button class="btn" id="copy"></button><span id="jsonmsg"></span></div></div>
+    <div class="card box"><h2 id="h-color"></h2><div class="row2"><div id="swatch"></div><input id="color" value="#5b5fef" /><button class="btn" id="pick"></button><code id="values"></code></div></div>
+    <div class="card box"><h2 id="h-ruler"></h2><p id="ruler"></p></div>
+  </div>
+  <script src="kit.js"></script>
+</body>
+</html>
