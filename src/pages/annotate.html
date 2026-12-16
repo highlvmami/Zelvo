@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    body { margin: 0; }
+    #bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    #bar .on { outline: 2px solid var(--accent); }
+    canvas { display: block; margin: 12px auto; max-width: calc(100% - 24px); touch-action: none; cursor: crosshair; box-shadow: 0 2px 16px rgba(0,0,0,.25); }
+  </style>
+</head>
+<body>
+  <div id="bar">
+    <button class="btn" data-tool="pen"></button><button class="btn" data-tool="mark"></button><button class="btn" data-tool="text"></button>
+    <input type="color" id="color" value="#ef4444" /><input type="text" id="text" maxlength="200" />
+    <button class="btn" id="undo"></button><button class="btn primary" id="save"></button><span class="k" id="msg"></span>
+  </div>
+  <canvas id="c"></canvas>
+  <script src="annotate.js"></script>
+</body>
+</html>

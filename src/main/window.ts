@@ -5,7 +5,7 @@ import { PanelManager } from './panel';
 import { focus } from './focus';
 import { stats } from './stats';
 import { captureFull, captureVisible, extractArticle, putHandoff, qrSvg } from './pagetools';
-import { app, BrowserWindow, Menu, nativeTheme, screen, type WebContents } from 'electron';
+import { dialog, app, BrowserWindow, Menu, nativeTheme, screen, type WebContents } from 'electron';
 import { JsonStore } from './store';
 import { TabManager, NEWTAB_URL, PRELOAD_INTERNAL } from './tabs';
 import { ShortcutMap } from './shortcuts';
@@ -18,6 +18,8 @@ import { timers } from './timers';
 import { offline } from './offline';
 import { stickies } from './stickies';
 import { vault } from './vault';
+import * as annotate from './annotate';
+import { pathToFileURL } from 'node:url';
 import { settings } from './settings-service';
 import { bookmarks } from './bookmarks';
 import { downloads } from './downloads';
@@ -207,6 +209,18 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
         });
         break;
       }
+      case 'open.annotate': tabs.openInternal('annotate'); break;
+      case 'page.annotate': {
+        const wc = tabs.activeContents();
+        if (!wc || tabs.active()!.state.private) return toast(tr() ? 'Bu sayfanın üzerine çizilemiyor.' : 'This page cannot be annotated.');
+        annotate.capture(wc).then(ok => ok && tabs.openInternal('annotate'));
+        break;
+      }
+      case 'file.open':
+        dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: tr() ? 'PDF, görsel, metin' : 'PDF, image, text', extensions: ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'txt', 'md', 'json', 'html', 'htm', 'mhtml'] }, { name: '*', extensions: ['*'] }] }).then(r => {
+          if (r.filePaths[0]) tabs.create(pathToFileURL(r.filePaths[0]).href, { active: true });
+        });
+        break;
       case 'open.macros': tabs.openInternal('macros'); break;
       case 'macro.record': {
         if (recorder.recording) {

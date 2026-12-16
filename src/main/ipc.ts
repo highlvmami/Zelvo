@@ -13,6 +13,7 @@ import { extensions } from './extensions';
 import { offline } from './offline';
 import { rss } from './rss';
 import { vault } from './vault';
+import * as annotate from './annotate';
 import { timers } from './timers';
 import { boardToMarkdown } from '../shared/boardexport';
 import { DEFAULT_SHORTCUTS } from './shortcuts';
@@ -235,6 +236,8 @@ export function registerIpc(ctx: BrowserWindowContext): void {
           { label: tr ? 'Araştırma panosu' : 'Research board', click: () => runAction('open.board') },
           { label: recorder.recording ? (tr ? 'Kaydı bitir' : 'Stop recording') : (tr ? 'Kaydı başlat' : 'Start recording'), click: () => runAction('macro.record') },
           { label: tr ? 'Otomasyonlar' : 'Automations', click: () => runAction('open.macros') },
+          { label: tr ? 'Üzerine çiz (PDF, görsel, sayfa)' : 'Draw on it (PDF, image, page)', click: () => runAction('page.annotate') },
+          { label: tr ? 'Dosya aç…' : 'Open file…', click: () => runAction('file.open') },
           { label: tr ? 'Şifreler' : 'Passwords', click: () => runAction('open.passwords') },
           { label: tr ? 'Geliştirici araçları' : 'Developer tools', click: () => runAction('open.kit') },
           { label: tr ? 'Çevrimdışı okumaya kaydet' : 'Save for offline reading', click: () => runAction('page.saveOffline') },
@@ -431,6 +434,8 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'logs.open': () => shell.openPath(logDir()),
     'default.status': () => isDefaultBrowser(),
     'default.make': () => makeDefault(),
+    'annotate.image': () => annotate.current(),
+    'annotate.save': (data: unknown) => annotate.save(win, str(data, 40_000_000)),
     'vault.state': () => vault.state(),
     'vault.create': (m: unknown) => vault.create(str(m, 200)),
     'vault.unlock': (m: unknown) => vault.unlock(str(m, 200)),

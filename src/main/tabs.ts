@@ -70,6 +70,7 @@ export class TabManager {
         contextIsolation: true,
         nodeIntegration: false,
         webSecurity: true,
+        plugins: true, // Chromium's built-in PDF viewer
         safeDialogs: true,
         spellcheck: settings.get<boolean>('advanced.spellcheck'),
         scrollBounce: false,
