@@ -3,6 +3,7 @@ import { adblock } from './adblock';
 import { lock } from './lock';
 import { PanelManager } from './panel';
 import { focus } from './focus';
+import { stats } from './stats';
 import { captureFull, captureVisible, extractArticle, putHandoff, qrSvg } from './pagetools';
 import { app, BrowserWindow, Menu, nativeTheme, screen, type WebContents } from 'electron';
 import { JsonStore } from './store';
@@ -85,7 +86,14 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
 
   const tabs = new TabManager(win, PRELOAD_INTERNAL(app.getAppPath()), () => send('ui:tabs', tabs.snapshot()));
 
-  adblock.onBlocked = id => tabs.countBlocked(id);
+  adblock.onBlocked = id => {
+    tabs.countBlocked(id);
+    stats.blocked();
+  };
+  stats.track(win, () => {
+    const t = tabs.active();
+    return t ? { url: t.state.url, private: t.state.private } : null;
+  });
   const panel = new PanelManager(win, PRELOAD_INTERNAL(app.getAppPath()), {
     relayout: () => tabs.layout(),
     openTab: url => tabs.create(url, { afterId: tabs.active()?.id }),

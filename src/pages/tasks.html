@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    .sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+    .sum .card { padding: 14px 16px; }
+    .sum .k { color: var(--muted); font-size: 12px; }
+    .sum .v { font-size: 20px; font-weight: 650; margin-top: 2px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; cursor: pointer; user-select: none; }
+    td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+    td .t { max-width: 460px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+    td .u { color: var(--muted); font-size: 12px; max-width: 460px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 70%, transparent); margin-top: 4px; }
+    .tag { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--hover); color: var(--muted); margin-left: 6px; }
+    .acts { white-space: nowrap; text-align: right; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="page-head"><h1 id="h"></h1></div>
+    <div class="sum" id="sum"></div>
+    <div class="card"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
+  </div>
+  <script src="tasks.js"></script>
+</body>
+</html>

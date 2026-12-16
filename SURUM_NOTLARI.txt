@@ -1,6 +1,38 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v0.4.0 — Aşama 4: Üretkenlik, medya, performans (16.12.2026)
+------------------------------------------------------------
+Yeni
+- E1 Yan panel (Ctrl+Shift+E veya araç çubuğundaki panel düğmesi): Notlar, WhatsApp Web, Spotify ve ayarlardan
+  eklenen siteler. Sol kenarı sürükleyerek genişlik ayarlanır. Panel kapanınca uygulamalar arka planda açık kalır
+  (WhatsApp oturumu düşmez). Panel uygulamalarından açılan bağlantılar yeni sekmede açılır.
+- Notlar sayfası (zelvo://notes): otomatik kayıt, notlarda arama, "Sayfayı ekle" ile etkin sekmenin başlığını ve
+  adresini ekleme, silme. Dar panelde tek sütun, sekmede iki sütun.
+- E2 Ekran görüntüsü: görünen alan veya tüm sayfa (Ctrl+Shift+X, en fazla 16000 px yükseklik). Düzenleyicide ok,
+  kalem, fosforlu kalem, dikdörtgen, yazı, bulanıklaştırma (pikselleştirme), kırpma, 7 renk, kalınlık, geri al /
+  yinele; PNG veya JPEG kaydetme ve panoya kopyalama.
+- E3 Okuma modu (Alt+R, sağ tık): makale kendi çıkarıcımızla bulunur, izin listesi dışındaki her şey (betikler,
+  stiller, iframe, olay öznitelikleri) atılır. Yazı tipi, boyut, satır genişliği ve tema ayarları; okuma süresi.
+- E5 Odak modu (F10): sekme çubuğu, yer imleri ve dikey sekmeler gizlenir; geri sayım ve "Bitir" düğmesi;
+  ayarlanan dikkat dağıtıcı siteler (varsayılan YouTube, Instagram, X, Facebook, TikTok, Reddit, Twitch) engellenir.
+- E6 Telefona gönder: sayfa adresinin QR kodu (internet gerekmeden, yerel olarak üretilir).
+- F1 Küçük pencerede video (Alt+P). F2 Sekme sesi %0–%100 ve F3 ses yükseltme %150–%300, oynatma hızı 0,25×–3×;
+  ayarlar sekme içinde gezinirken korunur. Video sağ tık menüsü, sekme menüsü ve Menü → Araçlar → Medya.
+- G1 Görev yöneticisi (Shift+Esc, menü): toplam, sekmeler, tarayıcı ve GPU bellek/işlemci kullanımı; sekme başına
+  yenile, uyut, kapat; sıralama. Sekmenin üzerine gelince bellek kullanımı ipucunda görünür.
+- G2 İnternet yokken hata sayfasında özgün mini oyun "Yıldız Avcısı" (fare veya ok tuşları); en iyi puan saklanır;
+  bağlantı geri gelince sayfa kendiliğinden açılır.
+- G3 İstatistikler sayfası: bugün / 7 gün / 30 gün; etkin süre (pencere odaktayken ve kullanıcı boşta değilken),
+  günlük grafik, en çok vakit geçirilen siteler, açılan sayfa, Google araması ve engellenen istek sayısı.
+  Gizli sekmeler sayılmaz; "Çıkışta geçmişi temizle" istatistikleri de siler.
+- Yeni "Araçlar" ayar kategorisi; menüye "Araçlar" alt menüsü; sayfa sağ tık menüsüne ekran görüntüsü, okuma
+  modu ve QR.
+Sınırlamalar
+- Spotify korumalı içerik (Widevine) gerektirir; standart Electron'da Widevine olmadığı için panelde çalma
+  çalışmayabilir. WhatsApp Web çalışır.
+- Ses yükseltme, CORS izni olmayan başka alan adlarından gelen seslerde sesi kesebilir; o durumda %100'e dönün.
+
 v0.3.0 — Aşama 3: Arama ve gizlilik (16.12.2026)
 ------------------------------------------------
 Yeni

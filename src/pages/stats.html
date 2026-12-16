@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    .sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+    .sum .card { padding: 14px 16px; }
+    .k { color: var(--muted); font-size: 12px; }
+    .v { font-size: 22px; font-weight: 650; margin-top: 2px; }
+    .two { display: grid; grid-template-columns: 1.1fr 1fr; gap: 16px; }
+    .card h2 { font-size: 14px; margin: 0 0 12px; }
+    .card.pad { padding: 16px 18px; }
+    .chart { display: flex; align-items: flex-end; gap: 10px; height: 170px; padding-top: 10px; }
+    .col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+    .col .b { width: 100%; max-width: 46px; border-radius: 6px 6px 2px 2px; background: color-mix(in srgb, var(--accent) 75%, transparent); min-height: 2px; }
+    .col.today .b { background: var(--accent); }
+    .col .l { font-size: 11px; color: var(--muted); }
+    .col .n { font-size: 11px; }
+    .site { display: grid; grid-template-columns: 20px 1fr 70px; align-items: center; gap: 10px; padding: 6px 0; font-size: 13.5px; }
+    .site img { width: 16px; height: 16px; }
+    .site .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .site .bar { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 60%, transparent); margin-top: 3px; }
+    .site .tm { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .tabs { display: flex; gap: 4px; margin-left: auto; }
+    .tabs .btn.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="page-head"><h1 id="h"></h1><div class="tabs" id="range"></div><button class="btn danger" id="clear"></button></div>
+    <div class="sum" id="sum"></div>
+    <div class="two"><div class="card pad"><h2 id="h-chart"></h2><div class="chart" id="chart"></div></div><div class="card pad"><h2 id="h-sites"></h2><div id="sites"></div></div></div>
+  </div>
+  <script src="stats.js"></script>
+</body>
+</html>

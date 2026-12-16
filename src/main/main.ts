@@ -13,6 +13,7 @@ import { permissions } from './permissions';
 import { adblock } from './adblock';
 import { lock } from './lock';
 import { notes } from './notes';
+import { stats } from './stats';
 import { PRIVATE_PARTITION } from './tabs';
 import { createBrowserWindow, type BrowserWindowContext } from './window';
 import { registerIpc } from './ipc';
@@ -84,6 +85,7 @@ app.whenReady().then(() => {
   adblock.init();
   lock.init();
   notes.init();
+  stats.init();
   sessionStore = new JsonStore(path.join(app.getPath('userData'), 'session.json'), () => ({ urls: [], savedAt: 0 }), 1000);
 
   setupSession(session.defaultSession);
@@ -133,6 +135,7 @@ app.on('before-quit', () => {
   fulltext.flush();
   permissions.flush();
   notes.flush();
+  stats.flush();
   sessionStore?.flush();
 });
 
@@ -147,6 +150,7 @@ app.on('will-quit', e => {
   if (settings.get<boolean>('privacy.clearHistory')) {
     history.clear();
     fulltext.clear();
+    stats.clear();
   }
   if (settings.get<boolean>('privacy.clearDownloads')) downloads.clearFinished();
   if (settings.get<boolean>('privacy.clearCookies')) jobs.push(ses.clearStorageData(), ses.clearAuthCache());

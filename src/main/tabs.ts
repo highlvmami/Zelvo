@@ -1,8 +1,9 @@
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { BrowserWindow, Menu, WebContentsView, clipboard, shell, type WebContents, type ContextMenuParams, type NavigationEntry } from 'electron';
+import { app, BrowserWindow, Menu, WebContentsView, clipboard, shell, type WebContents, type ContextMenuParams, type NavigationEntry } from 'electron';
 import { history } from './history';
 import { fulltext } from './fulltext';
+import { stats } from './stats';
 import { applyMedia, togglePip } from './pagetools';
 import { session } from 'electron';
 import { settings } from './settings-service';
@@ -148,7 +149,10 @@ export class TabManager {
       s.favicon = '';
       if (isInternal(url)) s.title = this.internalTitle(url);
       s.blocked = 0;
-      if (!s.private) history.record(url, wc.getTitle());
+      if (!s.private) {
+        history.record(url, wc.getTitle());
+        stats.page(url);
+      }
       this.applyZoom(tab);
       sync();
     });
@@ -779,6 +783,27 @@ export class TabManager {
         label: Math.round(v * 100) + '%' + (v > 1 ? (tr ? '  yükseltme' : '  boost') : ''), type: 'radio' as const, checked: s.volume === v, click: () => this.setMedia(id, { volume: v }),
       })) },
     ];
+  }
+
+  // ---- task manager (G1) ---------------------------------------------------
+  tasks(): { id: number; title: string; url: string; pid: number; memory: number; cpu: number; sleeping: boolean; private: boolean; audible: boolean }[] {
+    const metrics = new Map(app.getAppMetrics().map(m => [m.pid, m]));
+    return this.tabs.map(tab => {
+      const wc = this.alive(tab);
+      const pid = wc ? wc.getOSProcessId() : 0;
+      const m = metrics.get(pid);
+      return {
+        id: tab.id, title: tab.state.title, url: tab.state.url, pid, sleeping: tab.state.sleeping, private: tab.state.private, audible: tab.state.audible,
+        memory: m ? m.memory.workingSetSize * 1024 : 0, cpu: m ? m.cpu.percentCPUUsage : 0,
+      };
+    });
+  }
+
+  memoryOf(id: number): number {
+    const wc = this.alive(this.get(id));
+    if (!wc) return 0;
+    const m = app.getAppMetrics().find(x => x.pid === wc.getOSProcessId());
+    return m ? m.memory.workingSetSize * 1024 : 0;
   }
 
   private blockTimer: NodeJS.Timeout | null = null;

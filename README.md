@@ -33,8 +33,14 @@ Arama her zaman doğrudan Google'ın kendi sayfasında yapılır.
 | ![Gruplar ve bölünmüş ekran](docs/screenshots/split-groups.png) | ![Dikey sekmeler](docs/screenshots/vertical-tabs.png) |
 | **Ctrl+K komut çubuğu, arama filtresi ve engelleyici** | **Kilit ekranı** |
 | ![Komut çubuğu](docs/screenshots/command-bar.png) | ![Kilit ekranı](docs/screenshots/lock.png) |
+| **Yan panel ve notlar** | **Ekran görüntüsü ve işaretleme** |
+| ![Yan panel](docs/screenshots/side-panel.png) | ![Ekran görüntüsü düzenleyici](docs/screenshots/screenshot-editor.png) |
+| **Okuma modu** | **Görev yöneticisi** |
+| ![Okuma modu](docs/screenshots/reader.png) | ![Görev yöneticisi](docs/screenshots/task-manager.png) |
 
-### Özellikler (şu an çalışanlar — v0.3)
+Diğer görüntüler: [QR ile telefona gönderme](docs/screenshots/qr.png) · [odak modu](docs/screenshots/focus.png) · [çevrimdışı mini oyun](docs/screenshots/offline-game.png)
+
+### Özellikler (şu an çalışanlar — v0.4)
 
 **Gezinme**
 - Sekmeler: sürükleyerek sıralama, sabitleme, sesi kapatma, çoğaltma, kapatılanı geri açma (Ctrl+Shift+T), orta tıkla kapatma
@@ -51,6 +57,20 @@ Arama her zaman doğrudan Google'ın kendi sayfasında yapılır.
 - Adres çubuğunda hesap makinesi ve birim çevirme (`12*7+3`, `5 km to mi`, `100 c to f`, `2 gb to mb`); tıklayınca sonuç kopyalanır
 - Geçmişte **sayfa içeriğine göre** arama: ziyaret edilen sayfaların metni yalnızca bu bilgisayarda dizinlenir (BM25 sıralama)
 - Ctrl+K komut çubuğu: açık sekmeler, komutlar, yer imleri, geçmiş, sayfa içerikleri ve ayarlar arasında tek yerden arama
+
+**Üretkenlik**
+- Yan panel (Ctrl+Shift+E): notlar, WhatsApp Web, Spotify ve kendi eklediğin siteler; genişliği sürükleyerek ayarlanır, kapatınca oturum açık kalır
+- Notlar: otomatik kayıt, arama, etkin sayfanın adresini tek tıkla ekleme; yan panelde ve sekmede çalışır
+- Ekran görüntüsü: görünen alan veya tüm sayfa (Ctrl+Shift+X); ok, kalem, fosforlu kalem, kutu, yazı, bulanıklaştırma, kırpma, geri al; kaydet (PNG/JPEG) veya panoya kopyala
+- Okuma modu (Alt+R): sayfadaki makaleyi sade görünümde açar; yazı tipi, boyut, satır genişliği, açık/sepya/koyu tema; içerik katı bir izin listesiyle temizlenir
+- Odak modu (F10): sekme çubuğu ve yer imleri gizlenir, geri sayım gösterilir, dikkat dağıtan siteler engellenir (liste ayarlanabilir)
+- QR kod ile telefona gönderme: sayfa adresini telefon kamerasıyla okut (çevrimdışı üretilir)
+
+**Medya ve performans**
+- Küçük pencerede video (Alt+P), oynatma hızı 0,25×–3×, sekme bazında ses düzeyi ve %300'e kadar ses yükseltme (video veya sekme sağ tık menüsü, Menü → Araçlar → Medya)
+- Görev yöneticisi (Shift+Esc): sekme başına bellek ve işlemci kullanımı, yenile/uyut/kapat; sekme ipucunda bellek kullanımı
+- Gezinme istatistikleri: sitelere göre etkin süre, günlük grafik, açılan sayfa, Google araması ve engellenen istek sayısı (yalnızca bu bilgisayarda)
+- İnternet yokken kendi küçük oyunumuz "Yıldız Avcısı"; bağlantı gelince sayfa kendiliğinden açılır
 
 **Sekme yönetimi**
 - Dikey sekmeler (genişlik ayarlı) veya yatay sekmeler
@@ -133,7 +153,7 @@ Ayrıntılı tasarım ve sınırlamalar: [PLAN.md](PLAN.md).
 | 1 | Zorunlu temeller, ayarlar, arka plan, güncelleme | ✅ Tamam (v0.1) |
 | 2 | Dikey sekmeler, sekme grupları, uyutma, bölünmüş ekran, oturumlar · video/GIF arka plan, otomatik değişim, hızlı erişim, sürükle-düzenle, zorla karanlık mod, tema aktarma | ✅ Tamam (v0.2) |
 | 3 | Google filtre modları, site kara listesi, geçmiş metninde yerel arama, Ctrl+K komut çubuğu, hesap makinesi/birim çevirme · reklam engelleyici, gizli sekme, kapanışta temizlik, site izinleri, kilit ekranı | ✅ Tamam (v0.3) |
-| 4 | Yan panel, ekran görüntüsü ve işaretleme, okuma modu, odak modu, QR ile gönderme · küçük pencerede video, sekme sesi, video hızı · kaynak göstergesi, çevrimdışı oyun, istatistikler | 🗓️ Planlanan |
+| 4 | Yan panel, ekran görüntüsü ve işaretleme, okuma modu, odak modu, QR ile gönderme · küçük pencerede video, sekme sesi, video hızı · kaynak göstergesi, çevrimdışı oyun, istatistikler | ✅ Tamam (v0.4) |
 | 5 | Chrome'dan aktarma, yedekleme, gelişmiş indirme yöneticisi, fare hareketleri ve özel kısayollar · profiller, kurulum sihirbazı, açılış animasyonu, varsayılan tarayıcı, site bazında yakınlaştırma, çökme kurtarma | 🗓️ Planlanan |
 | 6 | Otomasyon kaydedici, sayfa takipçisi, eklenti sistemi, site düzenleyici, araştırma panosu | 🗓️ Planlanan |
 | 7 | Telefondan gönderme, şifreli eşitleme · PDF görüntüleyici ve not, şifre yöneticisi, RSS, çevrimdışı okuma, medya indirme, geliştirici araçları, zamanlayıcı, notlar, kaynak sınırı, taşınabilir sürüm | 🗓️ Planlanan |
@@ -155,9 +175,9 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 
 ### Screenshots
 
-See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png)).
+See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png)).
 
-### Features (working today — v0.3)
+### Features (working today — v0.4)
 
 **Browsing**
 - Tabs: drag to reorder, pin, mute, duplicate, reopen closed tab (Ctrl+Shift+T), middle-click to close
@@ -174,6 +194,20 @@ See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/scr
 - Calculator and unit conversion in the address bar (`12*7+3`, `5 km to mi`, `100 c to f`, `2 gb to mb`); click to copy
 - Search history **by page content**: the text of visited pages is indexed on this computer only (BM25 ranking)
 - Ctrl+K command bar: one search across open tabs, commands, bookmarks, history, page contents and settings
+
+**Productivity**
+- Side panel (Ctrl+Shift+E): notes, WhatsApp Web, Spotify and your own sites; drag to resize, stays signed in when closed
+- Notes: autosave, search, insert the active page with one click; works in the panel and in a tab
+- Screenshots: visible area or full page (Ctrl+Shift+X); arrow, pen, highlighter, box, text, pixelate, crop, undo; save (PNG/JPEG) or copy
+- Reader mode (Alt+R): a clean view of the article; font, size, line width, light/sepia/dark; content is rebuilt from a strict allow-list
+- Focus mode (F10): hides the tab strip and bookmarks, shows a countdown and blocks distracting sites (editable list)
+- Send to phone with a QR code (generated offline)
+
+**Media & performance**
+- Picture in picture (Alt+P), playback speed 0.25×–3×, per-tab volume and up to 300% boost (video or tab context menu, Menu → Tools → Media)
+- Task manager (Shift+Esc): memory and CPU per tab with reload/sleep/close; memory in tab tooltips
+- Browsing statistics: active time per site, daily chart, pages, Google searches and blocked requests (stored locally)
+- Our own little offline game, "Star Catcher"; the page reloads by itself when the connection returns
 
 **Tab management**
 - Vertical (adjustable width) or horizontal tabs
@@ -224,7 +258,7 @@ See the diagram above and [PLAN.md](PLAN.md) (design, limitations and the full p
 
 ### Roadmap
 
-Phases 1–3 are done. Phases 4–7 are **planned** (see the table above): side panel, screenshots, reader mode, focus mode, media controls, Chrome import, backups, mouse gestures, profiles, setup wizard, automation recorder, page watcher, extension system, element hider, research board, phone-to-PC sending, encrypted sync, PDF annotation, password manager, RSS, offline pages, developer tools, timers, notes, resource limits and a portable build.
+Phases 1–4 are done. Phases 5–7 are **planned** (see the table above): Chrome import, backups, mouse gestures, profiles, setup wizard, automation recorder, page watcher, extension system, element hider, research board, phone-to-PC sending, encrypted sync, PDF annotation, password manager, RSS, offline pages, developer tools, timers, notes, resource limits and a portable build.
 
 ### Contributing
 

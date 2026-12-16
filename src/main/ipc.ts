@@ -1,4 +1,5 @@
 import { app, clipboard, ipcMain, Menu, type IpcMainInvokeEvent } from 'electron';
+import { stats } from './stats';
 import { focus } from './focus';
 import { notes } from './notes';
 import { panelApps } from './panel';
@@ -237,6 +238,7 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'panel.reload': () => panel.reload(),
     'panel.width': (w: unknown) => settings.set('panel.width', Math.round(num(w))),
     'focus.toggle': () => focus.toggle(),
+    'tabs.memory': (id: unknown) => (settings.get<boolean>('tabs.showMemory') ? tabs.memoryOf(num(id)) : 0),
     'media.set': (speed: unknown, volume: unknown) => {
       const t = tabs.active();
       if (t) tabs.setMedia(t.id, { speed: typeof speed === 'number' ? speed : undefined, volume: typeof volume === 'number' ? volume : undefined });
@@ -324,6 +326,24 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'permissions.list': () => permissions.list(),
     'permissions.remove': (origin: unknown, perm: unknown) => permissions.remove(str(origin, 500), typeof perm === 'string' ? perm : undefined),
     'permissions.clear': () => permissions.clear(),
+    'tasks.list': () => {
+      const all = app.getAppMetrics();
+      const tabPids = new Set(tabs.tasks().map(t => t.pid));
+      const sum = (pred: (m: Electron.ProcessMetric) => boolean) => all.filter(pred).reduce((a, m) => ({ memory: a.memory + m.memory.workingSetSize * 1024, cpu: a.cpu + m.cpu.percentCPUUsage }), { memory: 0, cpu: 0 });
+      return {
+        tabs: tabs.tasks(),
+        browser: sum(m => m.type === 'Browser'),
+        gpu: sum(m => m.type === 'GPU'),
+        other: sum(m => m.type !== 'Browser' && m.type !== 'GPU' && !tabPids.has(m.pid)),
+        total: sum(() => true),
+      };
+    },
+    'tasks.close': (id: unknown) => tabs.close(num(id)),
+    'tasks.sleep': (id: unknown) => tabs.sleep(num(id)),
+    'tasks.reload': (id: unknown) => tabs.reload(num(id)),
+    'tasks.activate': (id: unknown) => tabs.activate(num(id)),
+    'stats.data': () => stats.data(),
+    'stats.clear': () => stats.clear(),
     'focus.state': () => focus.state(),
     'focus.stop': () => focus.stop(),
     'notes.list': () => notes.list(),

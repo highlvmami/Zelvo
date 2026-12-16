@@ -70,7 +70,7 @@ Veriler kullanıcının `%APPDATA%\Zelvo` klasöründe JSON dosyalarında tutulu
 - C1 Filtre modları (Ders, Kod, Alışveriş; tarih ve dosya türü — Google operatörleri) · C2 Site kara listesi · C3 Geçmişteki sayfaların metninde yerel arama (kendi ters dizinimiz + BM25 sıralama) · C4 Ctrl+K komut çubuğu · C5 Adres çubuğunda hesap makinesi ve birim çevirme
 - D1 Reklam ve takipçi engelleyici (ücretsiz açık filtre listeleri) · D2 Gizli sekme · D3 Kapanışta otomatik temizlik · D4 Site bazında kamera/konum/bildirim izinleri · D5 Şifreli kilit ekranı
 
-### Aşama 4 — Üretkenlik, medya, performans (v0.4.0)
+### Aşama 4 — Üretkenlik, medya, performans (v0.4.0) ✅
 - E1 Yan panel (not, WhatsApp, Spotify*) · E2 Tam sayfa ekran görüntüsü ve işaretleme · E3 Okuma modu · E5 Odak modu · E6 QR kod ile telefona gönderme
 - F1 Küçük pencerede video · F2 Sekme bazında ses · F3 Video hızı ve ses yükseltme
 - G1 Bellek ve işlemci göstergesi · G2 İnternet yokken mini oyun · G3 Gezinme istatistikleri

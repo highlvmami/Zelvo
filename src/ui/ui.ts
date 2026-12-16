@@ -182,6 +182,14 @@ function tabEl(tab: TabState, existing: Map<string, HTMLElement>): HTMLElement {
     el.dataset.key = 't' + tab.id;
     el.draggable = true;
     el.setAttribute('role', 'tab');
+    el.addEventListener('mouseenter', async () => {
+      if (settings['tabs.showMemory'] === false) return;
+      const id = Number(el!.dataset.id);
+      const bytes = await api.invoke<number>('tabs.memory', id);
+      if (!bytes || !el!.matches(':hover')) return;
+      const base = el!.title.split('\n').filter(l => !/ MB /.test(l)).join('\n');
+      el!.title = `${base}\n${Math.round(bytes / 1048576)} MB ${lang === 'tr' ? 'bellek' : 'memory'}`;
+    });
     el.innerHTML = `<span class="fav"></span><span class="title"></span><button class="audio" hidden></button><button class="close" title="${esc(L('closeTab'))}">${icon('close', 14)}</button>`;
   }
   existing.delete('t' + tab.id);
