@@ -26,11 +26,13 @@ Arama her zaman doğrudan Google'ın kendi sayfasında yapılır.
 
 ### Ekran görüntüleri
 
-| Yeni sekme | Ayarlar |
+| Yeni sekme ve hızlı erişim | Ayarlar |
 |---|---|
 | ![Yeni sekme](docs/screenshots/newtab.png) | ![Ayarlar](docs/screenshots/settings.png) |
+| **Sekme grupları ve bölünmüş ekran** | **Dikey sekmeler** |
+| ![Gruplar ve bölünmüş ekran](docs/screenshots/split-groups.png) | ![Dikey sekmeler](docs/screenshots/vertical-tabs.png) |
 
-### Özellikler (şu an çalışanlar — v0.1)
+### Özellikler (şu an çalışanlar — v0.2)
 
 **Gezinme**
 - Sekmeler: sürükleyerek sıralama, sabitleme, sesi kapatma, çoğaltma, kapatılanı geri açma (Ctrl+Shift+T), orta tıkla kapatma
@@ -40,7 +42,19 @@ Arama her zaman doğrudan Google'ın kendi sayfasında yapılır.
 - İndirmeler: duraklat / sürdür / iptal, hız ve ilerleme, görev çubuğunda ilerleme, klasörde göster
 - Sayfada bul, yakınlaştırma, yazdırma, sayfa kaydetme, sağ tık menüsü, fare geri/ileri tuşları, tam ekran
 
+**Sekme yönetimi**
+- Dikey sekmeler (genişlik ayarlı) veya yatay sekmeler
+- Renkli, adlandırılabilir, daraltılabilir sekme grupları
+- Kullanılmayan sekmeleri uyutma: süre ayarlı, sabitlenenler isteğe bağlı; uyuyan sekme açılınca geçmişiyle geri gelir
+- Bölünmüş ekran: iki siteyi yan yana açma, ayırıcıyı sürükleyerek boyutlandırma, yer değiştirme (Ctrl+Shift+S)
+- Oturumlar: açık sekmeleri adlandırıp kaydetme, sonra geri yükleme; açılışta son oturumu geri yükleme (arka plan sekmeleri uyur)
+
 **Özelleştirme**
+- Yeni sekmede hızlı erişim kutuları (en çok ziyaret edilenlerden başlar, sürükleyerek sıralama, düzenleme)
+- Araç çubuğunu sürükleyerek düzenleme: düğmeleri sıralama, gizleme, geri ekleme
+- Video (MP4/WebM) ve GIF arka plan, arka planı otomatik değiştirme (her yeni sekmede / saatlik / günlük)
+- Sitelere zorla karanlık mod (zaten koyu olan siteler atlanır, hariç tutulacak siteler listesi)
+- Temayı tek dosya olarak dışa / içe aktarma (kendi görselin dahil)
 - Kategorili, **aranabilir** ayarlar sayfası (Türkçe ve İngilizce arar); her ayar açılıp kapatılabilir veya ayarlanabilir; kategori sıfırlama
 - Detaylı arka plan: kendi fotoğrafların, programla gelen telifsiz (CC0) görseller veya düz renk; bulanıklık, karartma, parlaklık, yerleşim (doldur/sığdır/uzat/ortala/döşe), canlı önizleme
 - Arayüz saydamlığı ve arka planı arayüzün arkasında gösterme
@@ -102,7 +116,7 @@ Ayrıntılı tasarım ve sınırlamalar: [PLAN.md](PLAN.md).
 | Aşama | İçerik | Durum |
 |---|---|---|
 | 1 | Zorunlu temeller, ayarlar, arka plan, güncelleme | ✅ Tamam (v0.1) |
-| 2 | Dikey sekmeler, sekme grupları, uyutma, bölünmüş ekran, oturumlar · video/GIF arka plan, otomatik değişim, hızlı erişim, sürükle-düzenle, zorla karanlık mod, tema aktarma | 🗓️ Planlanan |
+| 2 | Dikey sekmeler, sekme grupları, uyutma, bölünmüş ekran, oturumlar · video/GIF arka plan, otomatik değişim, hızlı erişim, sürükle-düzenle, zorla karanlık mod, tema aktarma | ✅ Tamam (v0.2) |
 | 3 | Google filtre modları, site kara listesi, geçmiş metninde yerel arama, Ctrl+K komut çubuğu, hesap makinesi/birim çevirme · reklam engelleyici, gizli sekme, kapanışta temizlik, site izinleri, kilit ekranı | 🗓️ Planlanan |
 | 4 | Yan panel, ekran görüntüsü ve işaretleme, okuma modu, odak modu, QR ile gönderme · küçük pencerede video, sekme sesi, video hızı · kaynak göstergesi, çevrimdışı oyun, istatistikler | 🗓️ Planlanan |
 | 5 | Chrome'dan aktarma, yedekleme, gelişmiş indirme yöneticisi, fare hareketleri ve özel kısayollar · profiller, kurulum sihirbazı, açılış animasyonu, varsayılan tarayıcı, site bazında yakınlaştırma, çökme kurtarma | 🗓️ Planlanan |
@@ -128,7 +142,7 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 
 See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png)).
 
-### Features (working today — v0.1)
+### Features (working today — v0.2)
 
 **Browsing**
 - Tabs: drag to reorder, pin, mute, duplicate, reopen closed tab (Ctrl+Shift+T), middle-click to close
@@ -138,7 +152,19 @@ See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/scr
 - Downloads with pause / resume / cancel, speed and progress, taskbar progress, show in folder
 - Find in page, zoom, print, save page, context menus, mouse back/forward buttons, full screen
 
+**Tab management**
+- Vertical (adjustable width) or horizontal tabs
+- Colored, named, collapsible tab groups
+- Sleeping tabs after a configurable idle time; a sleeping tab comes back with its history
+- Split view: two sites side by side, draggable divider, swap sides (Ctrl+Shift+S)
+- Sessions: save the open tabs under a name and restore them later; restore the last session on start (background tabs stay asleep)
+
 **Customization**
+- Quick access tiles on the new tab page (seeded from most visited sites, drag to reorder, edit)
+- Drag-and-drop toolbar customization: reorder, hide and re-add buttons
+- Video (MP4/WebM) and GIF backgrounds, automatic background rotation (every new tab / hourly / daily)
+- Forced dark mode for websites (already-dark sites are skipped, exclusion list)
+- Export / import the theme as a single file (including your own image)
 - Categorized, **searchable** settings page (searches Turkish and English); every option can be toggled or tuned; per-category reset
 - Detailed backgrounds: your own photos, bundled royalty-free (CC0) images or a solid color; blur, dimming, brightness, placement (fill/fit/stretch/center/tile) with live preview
 - Interface opacity and showing the background behind the interface
@@ -170,7 +196,7 @@ See the diagram above and [PLAN.md](PLAN.md) (design, limitations and the full p
 
 ### Roadmap
 
-Phase 1 is done. Phases 2–7 are **planned** (see the table above): vertical tabs, tab groups, split view, sessions, video backgrounds, quick access tiles, forced dark mode, Google filter modes, local full-text history search, command bar, ad blocker, private tabs, lock screen, side panel, screenshots, reader mode, focus mode, media controls, Chrome import, backups, mouse gestures, profiles, setup wizard, automation recorder, page watcher, extension system, element hider, research board, phone-to-PC sending, encrypted sync, PDF annotation, password manager, RSS, offline pages, developer tools, timers, notes, resource limits and a portable build.
+Phases 1 and 2 are done. Phases 3–7 are **planned** (see the table above): Google filter modes, local full-text history search, command bar, ad blocker, private tabs, lock screen, side panel, screenshots, reader mode, focus mode, media controls, Chrome import, backups, mouse gestures, profiles, setup wizard, automation recorder, page watcher, extension system, element hider, research board, phone-to-PC sending, encrypted sync, PDF annotation, password manager, RSS, offline pages, developer tools, timers, notes, resource limits and a portable build.
 
 ### Contributing
 

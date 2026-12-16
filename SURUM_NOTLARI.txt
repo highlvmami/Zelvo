@@ -1,6 +1,32 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v0.2.0 — Aşama 2: Sekmeler ve görünüm (16.12.2026)
+--------------------------------------------------
+Yeni
+- A1 Dikey sekmeler: ayarlardan, menüden veya araç çubuğuna sağ tıkla açılır; panel genişliği ayarlanabilir.
+- A2 Renkli sekme grupları: yeni gruba ekle, gruba ekle, gruptan çıkar, yeniden adlandır, 9 renk, daralt/genişlet,
+  gruba yeni sekme, grubu çöz, grubu kapat. Sekmeyi grubun içine sürükleyince gruba katılır.
+- A3 Sekme uyutma: belirlenen dakika boyunca kullanılmayan sekmeler uyur (ses çalanlar ve görünenler hariç),
+  uyuyan sekme soluk görünür ve açılınca geri/ileri geçmişiyle geri yüklenir. Sağ tık → "Sekmeyi şimdi uyut".
+- A4 Bölünmüş ekran: sekme menüsünden, bağlantı menüsünden veya Ctrl+Shift+S ile; ayırıcı sürüklenir,
+  çift tıkla yer değiştirir; tıklanan taraf etkin sekme olur.
+- A5 Oturumlar sayfası (menü → Oturumlar): oturumu adlandırıp kaydet, yeni sekmelerde aç veya mevcut sekmelerin
+  yerine geri yükle, yeniden adlandır, sil. Son oturum sabitleme ve grup bilgisiyle kaydedilir; açılışta
+  geri yüklenen arka plan sekmeleri uyur (hızlı açılış).
+- B2 Video (MP4, WebM, OGV, M4V) ve GIF arka plan; video sesini kapatma ayarı.
+- B3 Arka planı otomatik değiştirme: her yeni sekmede, saatte bir veya günde bir.
+- B5 Yeni sekmede hızlı erişim kutuları: en çok ziyaret edilen sitelerle başlar, ekle/düzenle/sil, sürükleyerek sırala.
+- B6 Araç çubuğunu sürükleyerek düzenleme (sağ tık → Araç çubuğunu düzenle): sırala, gizle, geri ekle.
+- B7 Sitelere zorla karanlık mod; zaten koyu olan sayfalar atlanır, hariç tutulan siteler listesi.
+- B8 Tema dışa/içe aktarma (.zelvotheme): görünüm ve arka plan ayarları, kendi görselin dosyanın içinde.
+Düzeltmeler
+- Açılır öneriler bölünmüş ekranda da sayfaların üstünde doğru görünür.
+- Pencere simgesi paketli sürümde de görünür.
+Bilinen sınırlama
+- Electron, komut satırında birden fazla adresle başlatılınca açılmıyor (Electron'un kendi hatası). Windows varsayılan
+  tarayıcı olarak her bağlantıyı tek tek gönderdiği için günlük kullanımı etkilemez.
+
 v0.1.0 — Aşama 1: Zorunlu temeller ve ayarlar iskeleti (16.12.2026)
 -------------------------------------------------------------------
 Yeni
