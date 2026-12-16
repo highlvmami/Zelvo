@@ -2,7 +2,7 @@ import { icon } from '../shared/icons';
 import { t, type StringKey } from '../shared/i18n';
 import { applyBackground, applyTheme } from '../shared/background';
 import type { Lang, SettingsValues } from '../shared/settings';
-import type { Bookmark, Suggestion, TabsSnapshot, TabState, UpdateStatus } from '../shared/types';
+import type { Bookmark, Suggestion, TabGroup, TabsSnapshot, TabState, UpdateStatus } from '../shared/types';
 
 interface UIBridge {
   invoke<T = unknown>(method: string, ...args: unknown[]): Promise<T>;
@@ -14,10 +14,10 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const tabsEl = $('tabs');
 const address = $<HTMLInputElement>('address');
 const sugEl = $('suggestions');
-const freezeShot = $<HTMLImageElement>('freeze-shot');
+const freezeShot = $('freeze-shot');
 
 let settings: SettingsValues = {};
-let snap: TabsSnapshot = { tabs: [], activeId: -1 };
+let snap: TabsSnapshot = { tabs: [], activeId: -1, groups: [], split: null };
 let lang: Lang = 'tr';
 let editing = false;
 
@@ -58,11 +58,97 @@ function applySettings(s: SettingsValues): void {
   document.documentElement.style.setProperty('--tab-min', `${s['tabs.minWidth']}px`);
   document.documentElement.style.setProperty('--tab-max', `${s['tabs.maxWidth']}px`);
   $('btn-home').hidden = s['general.showHomeButton'] === false;
+  applyTabLayout(s);
+  applyToolbarOrder(String(s['appearance.toolbarOrder'] || ''));
   applyBackground($('bg'), s);
   applyI18n();
   renderTabs();
   sendBounds();
 }
+
+// ---------------------------------------------------------------- tab layout (A1) & toolbar order (B6)
+function applyTabLayout(s: SettingsValues): void {
+  const vertical = s['tabs.layout'] === 'vertical';
+  document.body.classList.toggle('vertical', vertical);
+  document.documentElement.style.setProperty('--vt-w', `${s['tabs.verticalWidth'] ?? 240}px`);
+  if (vertical && tabsEl.parentElement !== $('vtabs')) $('vtabs').append(tabsEl, $('newtab'));
+  if (!vertical && tabsEl.parentElement !== $('tabstrip')) {
+    $('tabstrip').insertBefore(tabsEl, $('tabstrip').firstChild);
+    $('tabstrip').insertBefore($('newtab'), tabsEl.nextSibling);
+  }
+}
+
+const TOOLBAR_FIXED = ['omnibox', 'menu'];
+function applyToolbarOrder(order: string): void {
+  const bar = $('toolbar');
+  const items = new Map<string, HTMLElement>();
+  bar.querySelectorAll<HTMLElement>('[data-item]').forEach(el => items.set(el.dataset.item!, el));
+  $('tray-items').querySelectorAll<HTMLElement>('[data-item]').forEach(el => items.set(el.dataset.item!, el));
+  const wanted = order.split(',').map(x => x.trim()).filter(x => items.has(x));
+  for (const f of TOOLBAR_FIXED) if (!wanted.includes(f)) wanted.push(f);
+  for (const name of wanted) {
+    const el = items.get(name)!;
+    el.classList.remove('off');
+    bar.appendChild(el);
+  }
+  for (const [name, el] of items) {
+    if (wanted.includes(name)) continue;
+    el.classList.add('off');
+    if (document.body.classList.contains('customizing')) $('tray-items').appendChild(el);
+    else bar.appendChild(el);
+  }
+}
+
+function currentToolbarOrder(): string {
+  return [...$('toolbar').querySelectorAll<HTMLElement>('[data-item]')].filter(el => !el.classList.contains('off')).map(el => el.dataset.item).join(',');
+}
+
+let dragItem: HTMLElement | null = null;
+function startCustomize(): void {
+  document.body.classList.add('customizing');
+  $('customize-tray').hidden = false;
+  $('customize-done').textContent = L('done');
+  $('customize-tray').querySelector('.tray-title')!.textContent = L('hidden');
+  freeze();
+  for (const el of document.querySelectorAll<HTMLElement>('[data-item]')) {
+    el.draggable = true;
+    if (el.classList.contains('off')) $('tray-items').appendChild(el);
+  }
+}
+function endCustomize(): void {
+  document.body.classList.remove('customizing');
+  $('customize-tray').hidden = true;
+  for (const el of document.querySelectorAll<HTMLElement>('[data-item]')) el.draggable = false;
+  api.invoke('settings.set', 'appearance.toolbarOrder', currentToolbarOrder());
+  for (const el of [...$('tray-items').children] as HTMLElement[]) $('toolbar').appendChild(el);
+  unfreeze();
+}
+document.addEventListener('dragstart', e => {
+  if (!document.body.classList.contains('customizing')) return;
+  dragItem = (e.target as HTMLElement).closest<HTMLElement>('[data-item]');
+});
+for (const zone of ['toolbar', 'tray-items']) {
+  $(zone).addEventListener('dragover', e => {
+    if (!dragItem) return;
+    e.preventDefault();
+    const isTray = zone === 'tray-items';
+    if (isTray && TOOLBAR_FIXED.includes(dragItem.dataset.item!)) return;
+    const over = (e.target as HTMLElement).closest<HTMLElement>('[data-item]');
+    dragItem.classList.toggle('off', isTray);
+    if (over && over !== dragItem && over.parentElement === $(zone)) {
+      const r = over.getBoundingClientRect();
+      $(zone).insertBefore(dragItem, e.clientX > r.left + r.width / 2 ? over.nextSibling : over);
+    } else if (!over) $(zone).appendChild(dragItem);
+  });
+}
+document.addEventListener('dragend', () => (dragItem = null));
+$('customize-done').addEventListener('click', endCustomize);
+api.on('ui:customize', startCustomize);
+$('toolbar').addEventListener('contextmenu', e => {
+  if ((e.target as HTMLElement).closest('#omnibox')) return;
+  e.preventDefault();
+  api.invoke('toolbar.menu');
+});
 
 // ---------------------------------------------------------------- tabs
 function activeTab(): TabState | undefined {
@@ -77,44 +163,142 @@ function favHtml(tab: TabState): string {
   return icon(tab.url.startsWith('zelvo://') ? 'star' : 'globe');
 }
 
+function tabEl(tab: TabState, existing: Map<string, HTMLElement>): HTMLElement {
+  let el = existing.get('t' + tab.id);
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'tab';
+    el.dataset.id = String(tab.id);
+    el.dataset.key = 't' + tab.id;
+    el.draggable = true;
+    el.setAttribute('role', 'tab');
+    el.innerHTML = `<span class="fav"></span><span class="title"></span><button class="audio" hidden></button><button class="close" title="${esc(L('closeTab'))}">${icon('close', 14)}</button>`;
+  }
+  existing.delete('t' + tab.id);
+  const group = snap.groups.find(g => g.id === tab.groupId);
+  const inSplit = !!snap.split && (snap.split.a === tab.id || snap.split.b === tab.id);
+  el.classList.toggle('active', tab.id === snap.activeId);
+  el.classList.toggle('pinned', tab.pinned);
+  el.classList.toggle('sleeping', tab.sleeping);
+  el.classList.toggle('in-split', inSplit);
+  el.classList.toggle('grouped', !!group);
+  el.classList.toggle('collapsed', !!group?.collapsed && tab.id !== snap.activeId);
+  el.style.setProperty('--gc', group ? `var(--g-${group.color})` : 'transparent');
+  el.setAttribute('aria-selected', String(tab.id === snap.activeId));
+  const title = tab.title || tab.url || L('newTab');
+  el.title = tab.sleeping ? `${title}\n(${lang === 'tr' ? 'uyuyor' : 'sleeping'})` : title;
+  const fav = el.querySelector('.fav')!;
+  const favKey = `${tab.loading}|${tab.favicon}|${tab.url.startsWith('zelvo://')}`;
+  if (fav.getAttribute('data-k') !== favKey) {
+    fav.innerHTML = favHtml(tab);
+    fav.setAttribute('data-k', favKey);
+  }
+  el.querySelector('.title')!.textContent = title;
+  const audio = el.querySelector<HTMLButtonElement>('.audio')!;
+  audio.hidden = !(tab.audible || tab.muted);
+  audio.innerHTML = icon(tab.muted ? 'mute' : 'volume', 14);
+  return el;
+}
+
+function chipEl(g: TabGroup, count: number, existing: Map<string, HTMLElement>): HTMLElement {
+  let el = existing.get('g' + g.id);
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'group-chip';
+    el.dataset.gid = g.id;
+    el.dataset.key = 'g' + g.id;
+  }
+  existing.delete('g' + g.id);
+  el.style.setProperty('--gc', `var(--g-${g.color})`);
+  el.classList.toggle('collapsed', g.collapsed);
+  const showName = settings['tabs.showGroupNames'] !== false;
+  if (!el.querySelector('input')) {
+    el.innerHTML = `<span class="dot"></span>${showName && g.name ? `<span class="gname">${esc(g.name)}</span>` : ''}${g.collapsed ? `<span class="gcount">${count}</span>` : ''}`;
+  }
+  el.title = (g.name || L('groupName')) + (g.collapsed ? ` (${count})` : '');
+  return el;
+}
+
 function renderTabs(): void {
-  const existing = new Map<number, HTMLElement>();
-  tabsEl.querySelectorAll<HTMLElement>('.tab').forEach(el => existing.set(Number(el.dataset.id), el));
-  const frag: HTMLElement[] = [];
+  const existing = new Map<string, HTMLElement>();
+  [...tabsEl.children].forEach(el => existing.set((el as HTMLElement).dataset.key ?? '', el as HTMLElement));
+  const list: HTMLElement[] = [];
+  let prevGroup = '';
   for (const tab of snap.tabs) {
-    let el = existing.get(tab.id);
-    if (!el) {
-      el = document.createElement('div');
-      el.className = 'tab';
-      el.dataset.id = String(tab.id);
-      el.draggable = true;
-      el.setAttribute('role', 'tab');
-      el.innerHTML = `<span class="fav"></span><span class="title"></span><button class="audio" hidden></button><button class="close" title="${esc(L('closeTab'))}">${icon('close', 14)}</button>`;
+    if (tab.groupId && tab.groupId !== prevGroup) {
+      const g = snap.groups.find(x => x.id === tab.groupId);
+      if (g) list.push(chipEl(g, snap.tabs.filter(x => x.groupId === g.id).length, existing));
     }
-    existing.delete(tab.id);
-    el.classList.toggle('active', tab.id === snap.activeId);
-    el.classList.toggle('pinned', tab.pinned);
-    el.setAttribute('aria-selected', String(tab.id === snap.activeId));
-    const title = tab.title || tab.url || L('newTab');
-    el.title = title;
-    const fav = el.querySelector('.fav')!;
-    const favKey = `${tab.loading}|${tab.favicon}|${tab.url.startsWith('zelvo://')}`;
-    if (fav.getAttribute('data-k') !== favKey) {
-      fav.innerHTML = favHtml(tab);
-      fav.setAttribute('data-k', favKey);
-    }
-    el.querySelector('.title')!.textContent = title;
-    const audio = el.querySelector<HTMLButtonElement>('.audio')!;
-    audio.hidden = !(tab.audible || tab.muted);
-    audio.innerHTML = icon(tab.muted ? 'mute' : 'volume', 14);
-    frag.push(el);
+    prevGroup = tab.groupId;
+    list.push(tabEl(tab, existing));
   }
   existing.forEach(el => el.remove());
-  frag.forEach((el, i) => {
+  list.forEach((el, i) => {
     if (tabsEl.children[i] !== el) tabsEl.insertBefore(el, tabsEl.children[i] ?? null);
   });
+  renderSplit();
   renderToolbar();
 }
+
+// ---- group chips
+tabsEl.addEventListener('click', e => {
+  const chip = (e.target as HTMLElement).closest<HTMLElement>('.group-chip');
+  if (!chip || (e.target as HTMLElement).tagName === 'INPUT') return;
+  const g = snap.groups.find(x => x.id === chip.dataset.gid);
+  if (g) api.invoke('groups.update', g.id, { collapsed: !g.collapsed });
+});
+tabsEl.addEventListener('contextmenu', e => {
+  const chip = (e.target as HTMLElement).closest<HTMLElement>('.group-chip');
+  if (chip) {
+    e.preventDefault();
+    api.invoke('groups.menu', chip.dataset.gid);
+  }
+});
+function renameGroup(gid: string): void {
+  const chip = tabsEl.querySelector<HTMLElement>(`.group-chip[data-gid="${gid}"]`);
+  const g = snap.groups.find(x => x.id === gid);
+  if (!chip || !g) return;
+  chip.innerHTML = `<span class="dot"></span><input class="gedit" maxlength="60" />`;
+  const input = chip.querySelector('input')!;
+  input.value = g.name;
+  input.placeholder = L('groupName');
+  input.focus();
+  const done = (save: boolean) => {
+    const v = input.value.trim();
+    input.remove();
+    if (save) api.invoke('groups.update', gid, { name: v });
+    renderTabs();
+  };
+  input.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter') done(true);
+    if (ev.key === 'Escape') done(false);
+  });
+  input.addEventListener('blur', () => input.isConnected && done(true));
+}
+api.on('ui:group-rename', (gid: string) => setTimeout(() => renameGroup(gid), 50));
+
+// ---- split view divider
+const divider = document.createElement('div');
+divider.id = 'split-divider';
+$('content').appendChild(divider);
+function renderSplit(): void {
+  const sp = snap.split;
+  const show = !!sp && (sp.a === snap.activeId || sp.b === snap.activeId);
+  divider.hidden = !show;
+  if (show && sp) divider.style.left = `calc((100% - 6px) * ${sp.ratio})`;
+}
+divider.addEventListener('pointerdown', e => {
+  divider.setPointerCapture(e.pointerId);
+  const r = $('content').getBoundingClientRect();
+  const move = (ev: PointerEvent) => {
+    const ratio = (ev.clientX - r.left) / r.width;
+    divider.style.left = `calc((100% - 6px) * ${Math.min(0.85, Math.max(0.15, ratio))})`;
+    api.invoke('split.ratio', ratio);
+  };
+  divider.addEventListener('pointermove', move);
+  divider.addEventListener('pointerup', () => divider.removeEventListener('pointermove', move), { once: true });
+});
+divider.addEventListener('dblclick', () => api.invoke('split.swap'));
 
 tabsEl.addEventListener('mousedown', e => {
   const el = (e.target as HTMLElement).closest<HTMLElement>('.tab');
@@ -162,14 +346,14 @@ tabsEl.addEventListener('dragover', e => {
   const dragged = tabsEl.querySelector<HTMLElement>(`.tab[data-id="${dragId}"]`);
   if (!over || !dragged || over === dragged) return;
   const r = over.getBoundingClientRect();
-  const after = e.clientX > r.left + r.width / 2;
+  const after = document.body.classList.contains('vertical') ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2;
   tabsEl.insertBefore(dragged, after ? over.nextSibling : over);
 });
 tabsEl.addEventListener('dragend', () => {
   const dragged = tabsEl.querySelector<HTMLElement>(`.tab[data-id="${dragId}"]`);
   dragged?.classList.remove('dragging');
   if (dragged) {
-    const idx = [...tabsEl.children].indexOf(dragged);
+    const idx = [...tabsEl.querySelectorAll('.tab')].indexOf(dragged);
     api.invoke('tabs.move', dragId, idx);
   }
   dragId = -1;
@@ -224,19 +408,23 @@ let sugSeq = 0;
 async function freeze(): Promise<void> {
   if (frozen) return;
   frozen = true;
-  const shot = await api.invoke<string>('layout.freeze');
+  const shots = await api.invoke<{ x: number; y: number; width: number; height: number; data: string }[]>('layout.freeze');
   if (!frozen) return; // closed meanwhile
-  if (shot) {
-    freezeShot.src = shot;
-    freezeShot.classList.add('on');
+  freezeShot.innerHTML = '';
+  for (const s of shots) {
+    const img = document.createElement('img');
+    img.src = s.data;
+    img.style.cssText = `position:absolute;left:${s.x}px;top:${s.y}px;width:${s.width}px;height:${s.height}px`;
+    freezeShot.appendChild(img);
   }
+  freezeShot.classList.add('on');
 }
 
 function unfreeze(): void {
   if (!frozen) return;
   frozen = false;
   freezeShot.classList.remove('on');
-  freezeShot.removeAttribute('src');
+  freezeShot.innerHTML = '';
   api.invoke('layout.unfreeze');
 }
 

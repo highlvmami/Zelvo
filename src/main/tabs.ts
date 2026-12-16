@@ -1,33 +1,44 @@
 import path from 'node:path';
-import { BrowserWindow, Menu, WebContentsView, clipboard, shell, type WebContents, type ContextMenuParams } from 'electron';
+import crypto from 'node:crypto';
+import { BrowserWindow, Menu, WebContentsView, clipboard, shell, type WebContents, type ContextMenuParams, type NavigationEntry } from 'electron';
 import { history } from './history';
 import { settings } from './settings-service';
 import { t } from '../shared/i18n';
 import type { Lang } from '../shared/settings';
-import type { Rect, TabState, TabsSnapshot } from '../shared/types';
+import type { Rect, TabGroup, TabState, TabsSnapshot } from '../shared/types';
 import { isInternal, resolveInput } from '../shared/url';
 
 export const NEWTAB_URL = 'zelvo://newtab/';
 const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
+export const GROUP_COLORS = ['blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange', 'grey'];
+const SPLIT_GAP = 6;
 
 interface Tab {
   id: number;
   view: WebContentsView;
   state: TabState;
+  lastActive: number;
+  sleepData?: { entries: NavigationEntry[]; index: number };
 }
 
 let nextTabId = 1;
 
 export class TabManager {
   private tabs: Tab[] = [];
+  private groups: TabGroup[] = [];
+  private split: { a: number; b: number; ratio: number } | null = null;
   private activeId = -1;
   private bounds: Rect = { x: 0, y: 80, width: 800, height: 600 };
   private htmlFullscreen = false;
   private frozen = false;
+  private attached = new Set<WebContentsView>();
   private closedStack: string[] = [];
   onContentsCreated?: (wc: WebContents) => void;
+  onPageReady?: (wc: WebContents) => void;
 
-  constructor(private win: BrowserWindow, private preloadPath: string, private onChange: () => void) {}
+  constructor(private win: BrowserWindow, private preloadPath: string, private onChange: () => void) {
+    setInterval(() => this.sleepIdle(), 60_000).unref();
+  }
 
   get lang(): Lang {
     return settings.get<Lang>('general.language');
@@ -35,7 +46,7 @@ export class TabManager {
 
   // ---- lifecycle ---------------------------------------------------------
 
-  create(url = NEWTAB_URL, opts: { active?: boolean; afterId?: number } = {}): number {
+  private makeView(): WebContentsView {
     const view = new WebContentsView({
       webPreferences: {
         preload: this.preloadPath,
@@ -49,25 +60,36 @@ export class TabManager {
       },
     });
     view.setBackgroundColor('#00000000');
+    return view;
+  }
+
+  create(url = NEWTAB_URL, opts: { active?: boolean; afterId?: number; groupId?: string; sleeping?: boolean; title?: string } = {}): number {
+    const view = this.makeView();
     const id = nextTabId++;
+    const opener = this.get(opts.afterId ?? -1);
     const tab: Tab = {
       id,
       view,
+      lastActive: Date.now(),
       state: {
         id, title: t(this.lang, 'newTab'), url, favicon: '', loading: false, canGoBack: false,
         canGoForward: false, audible: false, muted: false, pinned: false, crashed: false, zoom: 1,
+        sleeping: false, groupId: opts.groupId ?? opener?.state.groupId ?? '',
       },
     };
 
     const afterIdx = this.tabs.findIndex(x => x.id === (opts.afterId ?? -1));
-    if (afterIdx >= 0 && settings.get<boolean>('tabs.openNextToCurrent')) {
-      // place after the opener and any tabs it opened just before
-      this.tabs.splice(afterIdx + 1, 0, tab);
-    } else {
-      this.tabs.push(tab);
+    if (afterIdx >= 0 && settings.get<boolean>('tabs.openNextToCurrent')) this.tabs.splice(afterIdx + 1, 0, tab);
+    else this.tabs.push(tab);
+    if (opts.sleeping && opts.active === false) {
+      // Restored background tabs start asleep: no page is loaded until they are opened.
+      tab.state.sleeping = true;
+      tab.state.title = opts.title || url;
+      view.webContents.close();
+      this.emit();
+      return id;
     }
     this.wire(tab);
-    this.onContentsCreated?.(view.webContents);
     view.webContents.loadURL(url).catch(() => {});
     if (opts.active !== false || this.activeId < 0) this.activate(id);
     else this.emit();
@@ -77,6 +99,7 @@ export class TabManager {
   private wire(tab: Tab): void {
     const wc = tab.view.webContents;
     const s = tab.state;
+    this.onContentsCreated?.(wc);
     const sync = () => {
       if (wc.isDestroyed()) return;
       s.url = wc.getURL() || s.url;
@@ -96,6 +119,7 @@ export class TabManager {
       s.loading = false;
       sync();
     });
+    wc.on('dom-ready', () => this.onPageReady?.(wc));
     wc.on('page-title-updated', (_e, title) => {
       s.title = title;
       if (!isInternal(s.url)) history.updateTitle(wc.getURL(), title);
@@ -129,6 +153,14 @@ export class TabManager {
       s.loading = false;
       this.emit();
     });
+    wc.on('focus', () => {
+      // In split view the focused pane becomes the active tab.
+      if (this.split && this.activeId !== tab.id && (this.split.a === tab.id || this.split.b === tab.id)) {
+        this.activeId = tab.id;
+        tab.lastActive = Date.now();
+        this.emit();
+      }
+    });
     wc.on('enter-html-full-screen', () => {
       this.htmlFullscreen = true;
       this.layout();
@@ -154,31 +186,35 @@ export class TabManager {
       // Sites may not navigate a tab into internal pages.
       if (isInternal(url) && !isInternal(wc.getURL())) e.preventDefault();
     });
-    wc.on('before-input-event', (e, input) => {
-      if (input.type !== 'mouseDown') return;
-      // mouse back/forward buttons are delivered as app-command on Windows (handled in window.ts)
-    });
   }
 
   private internalTitle(url: string): string {
     const host = new URL(url).hostname;
     const map: Record<string, Parameters<typeof t>[1]> = {
-      newtab: 'newTab', settings: 'settings', history: 'history', bookmarks: 'bookmarks', downloads: 'downloads',
+      newtab: 'newTab', settings: 'settings', history: 'history', bookmarks: 'bookmarks', downloads: 'downloads', sessions: 'sessions',
     };
     return map[host] ? t(this.lang, map[host]) : 'Zelvo';
+  }
+
+  private alive(tab: Tab | undefined): WebContents | undefined {
+    if (!tab || tab.state.sleeping) return undefined;
+    const wc = tab.view.webContents;
+    return wc.isDestroyed() ? undefined : wc;
   }
 
   close(id: number): void {
     const idx = this.tabs.findIndex(x => x.id === id);
     if (idx < 0) return;
     const [tab] = this.tabs.splice(idx, 1);
-    const url = tab.view.webContents.getURL();
+    const url = tab.state.sleeping ? tab.state.url : tab.view.webContents.getURL();
     if (url && url !== NEWTAB_URL) {
       this.closedStack.push(url);
       if (this.closedStack.length > 25) this.closedStack.shift();
     }
-    this.win.contentView.removeChildView(tab.view);
-    tab.view.webContents.close();
+    if (this.split && (this.split.a === id || this.split.b === id)) this.split = null;
+    this.detach(tab.view);
+    this.alive(tab)?.close();
+    this.pruneGroups();
     if (!this.tabs.length) {
       this.create(NEWTAB_URL);
       return;
@@ -186,7 +222,10 @@ export class TabManager {
     if (this.activeId === id) {
       const next = this.tabs[Math.min(idx, this.tabs.length - 1)];
       this.activate(next.id);
-    } else this.emit();
+    } else {
+      this.layout();
+      this.emit();
+    }
   }
 
   closeOthers(id: number): void {
@@ -205,26 +244,25 @@ export class TabManager {
 
   duplicate(id: number): void {
     const tab = this.get(id);
-    if (tab) this.create(tab.view.webContents.getURL(), { afterId: id });
+    if (tab) this.create(tab.state.url, { afterId: id });
   }
 
   activate(id: number): void {
     const tab = this.get(id);
     if (!tab) return;
-    const prev = this.get(this.activeId);
-    if (prev && prev !== tab) this.win.contentView.removeChildView(prev.view);
+    if (tab.state.sleeping) this.wake(tab);
     this.activeId = id;
-    if (!this.frozen) this.win.contentView.addChildView(tab.view);
+    tab.lastActive = Date.now();
     this.layout();
     if (!this.frozen) tab.view.webContents.focus();
     this.emit();
   }
 
   activateRelative(delta: number): void {
-    const idx = this.tabs.findIndex(x => x.id === this.activeId);
+    const visible = this.tabs.filter(x => !this.isCollapsed(x) || x.id === this.activeId);
+    const idx = visible.findIndex(x => x.id === this.activeId);
     if (idx < 0) return;
-    const next = this.tabs[(idx + delta + this.tabs.length) % this.tabs.length];
-    this.activate(next.id);
+    this.activate(visible[(idx + delta + visible.length) % visible.length].id);
   }
 
   activateIndex(i: number): void {
@@ -236,7 +274,14 @@ export class TabManager {
     const idx = this.tabs.findIndex(x => x.id === id);
     if (idx < 0) return;
     const [tab] = this.tabs.splice(idx, 1);
-    this.tabs.splice(Math.max(0, Math.min(this.tabs.length, toIndex)), 0, tab);
+    const to = Math.max(0, Math.min(this.tabs.length, toIndex));
+    this.tabs.splice(to, 0, tab);
+    // Dropping a tab between two tabs of a group joins that group; outside of groups leaves it.
+    const left = this.tabs[to - 1]?.state.groupId ?? '';
+    const right = this.tabs[to + 1]?.state.groupId ?? '';
+    if (left && left === right) tab.state.groupId = left;
+    else if (tab.state.groupId && tab.state.groupId !== left && tab.state.groupId !== right) tab.state.groupId = '';
+    this.pruneGroups();
     this.emit();
   }
 
@@ -244,18 +289,185 @@ export class TabManager {
     const tab = this.get(id);
     if (!tab) return;
     tab.state.pinned = !tab.state.pinned;
-    // pinned tabs stay at the start
+    if (tab.state.pinned) tab.state.groupId = '';
     this.tabs.sort((a, b) => Number(b.state.pinned) - Number(a.state.pinned));
+    this.pruneGroups();
     this.emit();
   }
 
   toggleMute(id: number): void {
     const tab = this.get(id);
-    if (!tab) return;
-    const wc = tab.view.webContents;
+    const wc = this.alive(tab);
+    if (!tab || !wc) return;
     wc.setAudioMuted(!wc.isAudioMuted());
     tab.state.muted = wc.isAudioMuted();
     this.emit();
+  }
+
+  // ---- sleeping tabs (A3) -------------------------------------------------
+
+  sleep(id: number): void {
+    const tab = this.get(id);
+    const wc = this.alive(tab);
+    if (!tab || !wc || this.isVisible(tab) || tab.state.audible) return;
+    const url = wc.getURL();
+    if (!url || url.startsWith('zelvo://')) return; // internal pages are cheap
+    try {
+      tab.sleepData = { entries: wc.navigationHistory.getAllEntries(), index: wc.navigationHistory.getActiveIndex() };
+    } catch {
+      tab.sleepData = undefined;
+    }
+    tab.state.url = url;
+    tab.state.sleeping = true;
+    tab.state.loading = false;
+    this.detach(tab.view);
+    wc.close();
+    this.emit();
+  }
+
+  private wake(tab: Tab): void {
+    tab.view = this.makeView();
+    tab.state.sleeping = false;
+    this.wire(tab);
+    const wc = tab.view.webContents;
+    const data = tab.sleepData;
+    tab.sleepData = undefined;
+    if (data && data.entries.length && typeof wc.navigationHistory.restore === 'function') {
+      wc.navigationHistory.restore({ entries: data.entries, index: data.index }).catch(() => wc.loadURL(tab.state.url).catch(() => {}));
+    } else {
+      wc.loadURL(tab.state.url).catch(() => {});
+    }
+  }
+
+  private sleepIdle(): void {
+    if (!settings.get<boolean>('tabs.sleepEnabled')) return;
+    const limit = Date.now() - settings.get<number>('tabs.sleepMinutes') * 60_000;
+    const pinnedToo = settings.get<boolean>('tabs.sleepPinned');
+    for (const tab of this.tabs) {
+      if (tab.state.sleeping || tab.lastActive > limit) continue;
+      if (tab.state.pinned && !pinnedToo) continue;
+      this.sleep(tab.id);
+    }
+  }
+
+  // ---- tab groups (A2) ----------------------------------------------------
+
+  private pruneGroups(): void {
+    this.groups = this.groups.filter(g => this.tabs.some(x => x.state.groupId === g.id));
+  }
+
+  private isCollapsed(tab: Tab): boolean {
+    const g = tab.state.groupId ? this.groups.find(x => x.id === tab.state.groupId) : undefined;
+    return !!g?.collapsed;
+  }
+
+  groupList(): TabGroup[] {
+    return this.groups.map(g => ({ ...g }));
+  }
+
+  createGroup(tabId: number, name = ''): string {
+    const tab = this.get(tabId);
+    if (!tab) return '';
+    const used = new Set(this.groups.map(g => g.color));
+    const color = GROUP_COLORS.find(c => !used.has(c)) ?? GROUP_COLORS[this.groups.length % GROUP_COLORS.length];
+    const g: TabGroup = { id: crypto.randomUUID(), name, color, collapsed: false };
+    this.groups.push(g);
+    this.addToGroup(tabId, g.id);
+    return g.id;
+  }
+
+  addToGroup(tabId: number, groupId: string): void {
+    const tab = this.get(tabId);
+    if (!tab || !this.groups.some(g => g.id === groupId)) return;
+    tab.state.pinned = false;
+    tab.state.groupId = groupId;
+    // keep group members next to each other
+    const idx = this.tabs.indexOf(tab);
+    this.tabs.splice(idx, 1);
+    let last = -1;
+    this.tabs.forEach((x, i) => {
+      if (x.state.groupId === groupId) last = i;
+    });
+    this.tabs.splice(last >= 0 ? last + 1 : Math.min(idx, this.tabs.length), 0, tab);
+    this.pruneGroups();
+    this.emit();
+  }
+
+  removeFromGroup(tabId: number): void {
+    const tab = this.get(tabId);
+    if (!tab) return;
+    const gid = tab.state.groupId;
+    tab.state.groupId = '';
+    // move it right after the group
+    const idx = this.tabs.indexOf(tab);
+    this.tabs.splice(idx, 1);
+    let last = idx - 1;
+    this.tabs.forEach((x, i) => {
+      if (x.state.groupId === gid) last = i;
+    });
+    this.tabs.splice(last + 1, 0, tab);
+    this.pruneGroups();
+    this.emit();
+  }
+
+  updateGroup(groupId: string, patch: Partial<Pick<TabGroup, 'name' | 'color' | 'collapsed'>>): void {
+    const g = this.groups.find(x => x.id === groupId);
+    if (!g) return;
+    if (typeof patch.name === 'string') g.name = patch.name.slice(0, 60);
+    if (typeof patch.color === 'string' && GROUP_COLORS.includes(patch.color)) g.color = patch.color;
+    if (typeof patch.collapsed === 'boolean') {
+      g.collapsed = patch.collapsed;
+      const active = this.active();
+      if (g.collapsed && active?.state.groupId === g.id) {
+        const other = this.tabs.find(x => x.state.groupId !== g.id && !this.isCollapsed(x));
+        if (other) this.activate(other.id);
+        else g.collapsed = false;
+      }
+    }
+    this.emit();
+  }
+
+  closeGroup(groupId: string): void {
+    for (const tab of this.tabs.filter(x => x.state.groupId === groupId)) this.close(tab.id);
+  }
+
+  ungroup(groupId: string): void {
+    for (const tab of this.tabs) if (tab.state.groupId === groupId) tab.state.groupId = '';
+    this.pruneGroups();
+    this.emit();
+  }
+
+  // ---- split view (A4) ----------------------------------------------------
+
+  splitWith(otherId?: number): void {
+    const active = this.active();
+    if (!active) return;
+    let b = otherId && otherId !== active.id ? otherId : -1;
+    if (b < 0) b = this.create(NEWTAB_URL, { active: false, afterId: active.id });
+    this.split = { a: active.id, b, ratio: this.split?.ratio ?? 0.5 };
+    const tb = this.get(b);
+    if (tb?.state.sleeping) this.wake(tb);
+    this.layout();
+    this.emit();
+  }
+
+  unsplit(): void {
+    this.split = null;
+    this.layout();
+    this.emit();
+  }
+
+  swapSplit(): void {
+    if (!this.split) return;
+    this.split = { ...this.split, a: this.split.b, b: this.split.a };
+    this.layout();
+    this.emit();
+  }
+
+  setSplitRatio(r: number): void {
+    if (!this.split) return;
+    this.split.ratio = Math.min(0.85, Math.max(0.15, r));
+    this.layout();
   }
 
   // ---- navigation ---------------------------------------------------------
@@ -269,12 +481,13 @@ export class TabManager {
   }
 
   activeContents(): WebContents | undefined {
-    return this.active()?.view.webContents;
+    return this.alive(this.active());
   }
 
   navigate(input: string, id = this.activeId): void {
     const tab = this.get(id);
     if (!tab) return;
+    if (tab.state.sleeping) this.wake(tab);
     const { url } = resolveInput(input);
     tab.view.webContents.loadURL(url).catch(() => {});
     tab.view.webContents.focus();
@@ -282,43 +495,46 @@ export class TabManager {
 
   openInActiveOrNew(url: string): void {
     const tab = this.active();
-    if (tab && (tab.view.webContents.getURL() === NEWTAB_URL || !tab.view.webContents.getURL())) this.navigate(url);
+    const cur = tab ? this.alive(tab)?.getURL() ?? '' : '';
+    if (tab && (cur === NEWTAB_URL || !cur)) this.navigate(url);
     else this.create(url, { afterId: this.activeId });
   }
 
   /** Opens an internal page, reusing an existing tab that shows it. */
   openInternal(page: string): void {
     const target = `zelvo://${page}/`;
-    const existing = this.tabs.find(x => x.view.webContents.getURL().startsWith(target));
+    const existing = this.tabs.find(x => x.state.url.startsWith(target));
     if (existing) this.activate(existing.id);
     else this.openInActiveOrNew(target);
   }
 
   back(id = this.activeId): void {
-    const wc = this.get(id)?.view.webContents;
+    const wc = this.alive(this.get(id));
     if (wc?.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
   }
 
   forward(id = this.activeId): void {
-    const wc = this.get(id)?.view.webContents;
+    const wc = this.alive(this.get(id));
     if (wc?.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
   }
 
   reload(id = this.activeId, hard = false): void {
-    const wc = this.get(id)?.view.webContents;
+    const tab = this.get(id);
+    if (tab?.state.sleeping) return this.activate(id);
+    const wc = this.alive(tab);
     if (!wc) return;
     if (hard) wc.reloadIgnoringCache();
     else wc.reload();
   }
 
   stop(id = this.activeId): void {
-    this.get(id)?.view.webContents.stop();
+    this.alive(this.get(id))?.stop();
   }
 
   // ---- zoom & find ----------------------------------------------------------
 
   private applyZoom(tab: Tab): void {
-    tab.view.webContents.setZoomFactor(tab.state.zoom);
+    this.alive(tab)?.setZoomFactor(tab.state.zoom);
   }
 
   zoom(dir: 1 | -1 | 0): void {
@@ -327,9 +543,8 @@ export class TabManager {
     if (dir === 0) tab.state.zoom = 1;
     else {
       const cur = tab.state.zoom;
-      const i = ZOOM_STEPS.findIndex(z => z >= cur - 0.001);
       const next = dir > 0 ? ZOOM_STEPS.find(z => z > cur + 0.001) : [...ZOOM_STEPS].reverse().find(z => z < cur - 0.001);
-      tab.state.zoom = next ?? ZOOM_STEPS[i] ?? 1;
+      tab.state.zoom = next ?? cur;
     }
     this.applyZoom(tab);
     this.emit();
@@ -358,52 +573,128 @@ export class TabManager {
     this.layout();
   }
 
+  private isVisible(tab: Tab): boolean {
+    return this.visibleTabs().includes(tab);
+  }
+
+  private visibleTabs(): Tab[] {
+    const active = this.active();
+    if (!active) return [];
+    if (this.split && !this.htmlFullscreen && (this.split.a === active.id || this.split.b === active.id)) {
+      return [this.get(this.split.a), this.get(this.split.b)].filter((x): x is Tab => !!x && !x.state.sleeping);
+    }
+    return [active];
+  }
+
+  private detach(view: WebContentsView): void {
+    if (this.attached.has(view)) {
+      this.win.contentView.removeChildView(view);
+      this.attached.delete(view);
+    }
+  }
+
   layout(): void {
-    const tab = this.active();
-    if (!tab) return;
+    const visible = this.frozen ? [] : this.visibleTabs();
+    const want = new Set(visible.map(x => x.view));
+    for (const v of [...this.attached]) if (!want.has(v)) this.detach(v);
+    for (const v of want) {
+      if (!this.attached.has(v)) {
+        this.win.contentView.addChildView(v);
+        this.attached.add(v);
+      }
+    }
+    if (!visible.length) return;
     if (this.htmlFullscreen) {
       const [w, h] = this.win.getContentSize();
-      tab.view.setBounds({ x: 0, y: 0, width: w, height: h });
-    } else tab.view.setBounds(this.bounds);
+      visible[0].view.setBounds({ x: 0, y: 0, width: w, height: h });
+      return;
+    }
+    const b = this.bounds;
+    if (visible.length === 2 && this.split) {
+      const wa = Math.round((b.width - SPLIT_GAP) * this.split.ratio);
+      visible[0].view.setBounds({ x: b.x, y: b.y, width: wa, height: b.height });
+      visible[1].view.setBounds({ x: b.x + wa + SPLIT_GAP, y: b.y, width: b.width - wa - SPLIT_GAP, height: b.height });
+    } else visible[0].view.setBounds(b);
   }
 
   /**
-   * Temporarily hides the page so that UI popups (menus, suggestions) can be drawn above it.
-   * Returns a snapshot of the page so the UI can show it underneath the popup.
+   * Temporarily hides the pages so that UI popups (menus, suggestions) can be drawn above them.
+   * Returns a snapshot of the content area so the UI can show it underneath the popup.
    */
-  async freeze(): Promise<string> {
-    const tab = this.active();
-    if (!tab || this.frozen) return '';
-    let shot = '';
-    try {
-      const img = await tab.view.webContents.capturePage();
-      shot = img.isEmpty() ? '' : img.toDataURL();
-    } catch {
-      /* ignore */
+  async freeze(): Promise<{ x: number; y: number; width: number; height: number; data: string }[]> {
+    if (!this.active() || this.frozen) return [];
+    const shots: { x: number; y: number; width: number; height: number; data: string }[] = [];
+    for (const tab of this.visibleTabs()) {
+      try {
+        const img = await tab.view.webContents.capturePage();
+        const b = tab.view.getBounds();
+        if (!img.isEmpty()) shots.push({ x: b.x - this.bounds.x, y: b.y - this.bounds.y, width: b.width, height: b.height, data: img.toDataURL() });
+      } catch {
+        /* ignore */
+      }
     }
     this.frozen = true;
-    this.win.contentView.removeChildView(tab.view);
-    return shot;
+    this.layout();
+    return shots;
   }
 
   unfreeze(): void {
     if (!this.frozen) return;
     this.frozen = false;
-    const tab = this.active();
-    if (tab) {
-      this.win.contentView.addChildView(tab.view);
-      this.layout();
-    }
+    this.layout();
   }
 
   // ---- state ----------------------------------------------------------------
 
   snapshot(): TabsSnapshot {
-    return { tabs: this.tabs.map(x => ({ ...x.state })), activeId: this.activeId };
+    return {
+      tabs: this.tabs.map(x => ({ ...x.state })),
+      activeId: this.activeId,
+      groups: this.groupList(),
+      split: this.split ? { a: this.split.a, b: this.split.b, ratio: this.split.ratio } : null,
+    };
   }
 
   urls(): string[] {
-    return this.tabs.map(x => x.view.webContents.getURL()).filter(u => u && !u.startsWith('zelvo://error'));
+    return this.tabs.map(x => x.state.url).filter(u => u && !u.startsWith('zelvo://error'));
+  }
+
+  /** Serializable layout for session saving (A5). */
+  sessionData(): { url: string; title: string; pinned: boolean; group: string }[] {
+    return this.tabs.filter(x => x.state.url && !x.state.url.startsWith('zelvo://error')).map(x => ({
+      url: x.state.url, title: x.state.title, pinned: x.state.pinned,
+      group: x.state.groupId ? JSON.stringify(this.groups.find(g => g.id === x.state.groupId) ?? {}) : '',
+    }));
+  }
+
+  restoreSession(items: { url: string; title?: string; pinned?: boolean; group?: string }[], replace: boolean): void {
+    const old = replace ? [...this.tabs] : [];
+    const groupMap = new Map<string, string>();
+    let first = -1;
+    for (const it of items) {
+      if (!/^(https?|file|zelvo):/.test(it.url)) continue;
+      const id = first < 0 ? this.create(it.url, { active: false }) : this.create(it.url, { active: false, sleeping: true, title: it.title });
+      if (first < 0) first = id;
+      const tab = this.get(id)!;
+      if (it.pinned) tab.state.pinned = true;
+      if (it.group) {
+        try {
+          const g = JSON.parse(it.group) as TabGroup;
+          if (g.id) {
+            if (!groupMap.has(g.id)) {
+              const ng: TabGroup = { id: crypto.randomUUID(), name: String(g.name ?? ''), color: GROUP_COLORS.includes(g.color) ? g.color : 'grey', collapsed: false };
+              this.groups.push(ng);
+              groupMap.set(g.id, ng.id);
+            }
+            tab.state.groupId = groupMap.get(g.id)!;
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+    if (first >= 0) this.activate(first);
+    for (const tab of old) this.close(tab.id);
   }
 
   count(): number {
@@ -411,7 +702,7 @@ export class TabManager {
   }
 
   allContents(): WebContents[] {
-    return this.tabs.map(x => x.view.webContents);
+    return this.tabs.map(x => this.alive(x)).filter((x): x is WebContents => !!x);
   }
 
   private emitTimer: NodeJS.Timeout | null = null;
@@ -424,20 +715,20 @@ export class TabManager {
   }
 
   destroy(): void {
-    for (const tab of this.tabs) if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close();
+    for (const tab of this.tabs) this.alive(tab)?.close();
     this.tabs = [];
   }
 
   // ---- context menu ---------------------------------------------------------
 
   private contextMenu(tab: Tab, p: ContextMenuParams): void {
-    const L = this.lang;
     const wc = tab.view.webContents;
-    const tr = L === 'tr';
+    const tr = this.lang === 'tr';
     const items: Electron.MenuItemConstructorOptions[] = [];
     if (p.linkURL) {
       items.push(
         { label: tr ? 'Bağlantıyı yeni sekmede aç' : 'Open link in new tab', click: () => this.create(p.linkURL, { active: false, afterId: tab.id }) },
+        { label: tr ? 'Bağlantıyı bölünmüş ekranda aç' : 'Open link in split view', click: () => { const id = this.create(p.linkURL, { active: false, afterId: tab.id }); this.splitWith(id); } },
         { label: tr ? 'Bağlantı adresini kopyala' : 'Copy link address', click: () => clipboard.writeText(p.linkURL) },
         { type: 'separator' },
       );
@@ -453,13 +744,16 @@ export class TabManager {
     }
     if (p.selectionText) {
       const q = p.selectionText.trim().slice(0, 200);
+      const r = resolveInput(q);
       items.push(
         { label: tr ? 'Kopyala' : 'Copy', role: 'copy' },
-        { label: (tr ? 'Google\'da ara: "' : 'Search Google for "') + (q.length > 30 ? q.slice(0, 30) + '…' : q) + '"', click: () => this.create(resolveInput(q).kind === 'url' ? resolveInput(q).url : 'https://www.google.com/search?q=' + encodeURIComponent(q), { afterId: tab.id }) },
+        { label: (tr ? 'Google\'da ara: "' : 'Search Google for "') + (q.length > 30 ? q.slice(0, 30) + '…' : q) + '"', click: () => this.create(r.kind === 'url' ? r.url : 'https://www.google.com/search?q=' + encodeURIComponent(q), { afterId: tab.id }) },
         { type: 'separator' },
       );
     }
     if (p.isEditable) {
+      for (const sug of p.dictionarySuggestions.slice(0, 5)) items.push({ label: sug, click: () => wc.replaceMisspelling(sug) });
+      if (p.dictionarySuggestions.length) items.push({ type: 'separator' });
       items.push(
         { label: tr ? 'Geri al' : 'Undo', role: 'undo' },
         { label: tr ? 'Kes' : 'Cut', role: 'cut' },
@@ -468,7 +762,6 @@ export class TabManager {
         { label: tr ? 'Tümünü seç' : 'Select all', role: 'selectAll' },
         { type: 'separator' },
       );
-      for (const sug of p.dictionarySuggestions.slice(0, 5)) items.unshift({ label: sug, click: () => wc.replaceMisspelling(sug) });
     }
     if (!p.linkURL && !p.selectionText && !p.isEditable && p.mediaType !== 'image') {
       items.push(

@@ -92,6 +92,23 @@ class HistoryService {
     return [...best.values()].sort((a, b) => b.score - a.score).slice(0, limit).map(x => x.e);
   }
 
+  /** Most visited sites (one entry per host) for quick access tiles. */
+  topSites(limit = 8): { url: string; title: string }[] {
+    const byHost = new Map<string, { url: string; title: string; score: number }>();
+    for (const e of this.store.get().entries) {
+      let host = '';
+      try {
+        host = new URL(e.url).host;
+      } catch {
+        continue;
+      }
+      const cur = byHost.get(host);
+      if (cur) cur.score += 1;
+      else byHost.set(host, { url: new URL(e.url).origin + '/', title: e.title, score: 1 });
+    }
+    return [...byHost.values()].sort((a, b) => b.score - a.score).slice(0, limit);
+  }
+
   remove(id: number): void {
     this.store.update(d => {
       d.entries = d.entries.filter(e => e.id !== id);

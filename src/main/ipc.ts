@@ -9,7 +9,10 @@ import { addCustom, listBuiltin, listCustom, removeCustom } from './backgrounds'
 import { SETTINGS, CATEGORIES } from '../shared/settings';
 import type { Rect, Suggestion } from '../shared/types';
 import { resolveInput, googleSearchUrl } from '../shared/url';
-import { NEWTAB_URL } from './tabs';
+import { NEWTAB_URL, GROUP_COLORS } from './tabs';
+import { sessions } from './sessions';
+import { tiles } from './tiles';
+import { exportTheme, importTheme } from './appearance';
 
 type Handler = (...args: any[]) => unknown;
 
@@ -24,6 +27,9 @@ function num(v: unknown): number {
 export function registerIpc(ctx: BrowserWindowContext): void {
   const { win, tabs, runAction } = ctx;
   const ui = win.webContents;
+  const send = (channel: string, ...args: unknown[]) => {
+    if (!ui.isDestroyed()) ui.send(channel, ...args);
+  };
 
   const appInfo = () => ({
     version: app.getVersion(),
@@ -48,6 +54,8 @@ export function registerIpc(ctx: BrowserWindowContext): void {
       const tab = tabs.get(tid);
       if (!tab) return;
       const tr = settings.get('general.language') === 'tr';
+      const groups = tabs.groupList();
+      const snapNow = tabs.snapshot();
       Menu.buildFromTemplate([
         { label: tr ? 'Yeni sekme' : 'New tab', click: () => tabs.create(NEWTAB_URL, { afterId: tid }) },
         { label: tr ? 'Yeniden yükle' : 'Reload', click: () => tabs.reload(tid) },
@@ -55,11 +63,50 @@ export function registerIpc(ctx: BrowserWindowContext): void {
         { label: tab.state.pinned ? (tr ? 'Sabitlemeyi kaldır' : 'Unpin') : (tr ? 'Sabitle' : 'Pin'), click: () => tabs.togglePin(tid) },
         { label: tab.state.muted ? (tr ? 'Sesi aç' : 'Unmute site') : (tr ? 'Sesi kapat' : 'Mute site'), click: () => tabs.toggleMute(tid) },
         { type: 'separator' },
+        { label: tr ? 'Yeni gruba ekle' : 'Add to new group', click: () => { const g = tabs.createGroup(tid); send('ui:group-rename', g); } },
+        ...(groups.length ? [{ label: tr ? 'Gruba ekle' : 'Add to group', submenu: groups.map(g => ({ label: g.name || (tr ? 'Adsız grup' : 'Unnamed group'), click: () => tabs.addToGroup(tid, g.id) })) }] : []),
+        ...(tab.state.groupId ? [{ label: tr ? 'Gruptan çıkar' : 'Remove from group', click: () => tabs.removeFromGroup(tid) }] : []),
+        { type: 'separator' },
+        { label: tr ? 'Bölünmüş ekranda aç' : 'Open in split view', enabled: tid !== snapNow.activeId, click: () => tabs.splitWith(tid) },
+        ...(snapNow.split ? [{ label: tr ? 'Bölünmüş ekranı kapat' : 'Close split view', click: () => tabs.unsplit() }, { label: tr ? 'Yerlerini değiştir' : 'Swap sides', click: () => tabs.swapSplit() }] : []),
+        { label: tr ? 'Sekmeyi şimdi uyut' : 'Put tab to sleep now', enabled: !tab.state.sleeping && tid !== snapNow.activeId, click: () => tabs.sleep(tid) },
+        { type: 'separator' },
         { label: tr ? 'Diğer sekmeleri kapat' : 'Close other tabs', click: () => tabs.closeOthers(tid) },
         { label: tr ? 'Sağdaki sekmeleri kapat' : 'Close tabs to the right', click: () => tabs.closeToRight(tid) },
         { label: tr ? 'Kapat' : 'Close', click: () => tabs.close(tid) },
         { type: 'separator' },
         { label: tr ? 'Kapatılan sekmeyi geri aç' : 'Reopen closed tab', click: () => tabs.reopenClosed() },
+      ]).popup({ window: win });
+    },
+    'groups.update': (id: unknown, patch: unknown) => tabs.updateGroup(str(id, 100), (patch ?? {}) as object),
+    'groups.menu': (id: unknown) => {
+      const gid = str(id, 100);
+      const g = tabs.groupList().find(x => x.id === gid);
+      if (!g) return;
+      const tr = settings.get('general.language') === 'tr';
+      const colorNames: Record<string, [string, string]> = { blue: ['Mavi', 'Blue'], red: ['Kırmızı', 'Red'], yellow: ['Sarı', 'Yellow'], green: ['Yeşil', 'Green'], pink: ['Pembe', 'Pink'], purple: ['Mor', 'Purple'], cyan: ['Camgöbeği', 'Cyan'], orange: ['Turuncu', 'Orange'], grey: ['Gri', 'Grey'] };
+      Menu.buildFromTemplate([
+        { label: tr ? 'Yeniden adlandır' : 'Rename', click: () => send('ui:group-rename', gid) },
+        { label: tr ? 'Renk' : 'Color', submenu: GROUP_COLORS.map(c => ({ label: colorNames[c][tr ? 0 : 1], type: 'radio' as const, checked: g.color === c, click: () => tabs.updateGroup(gid, { color: c }) })) },
+        { label: g.collapsed ? (tr ? 'Genişlet' : 'Expand') : (tr ? 'Daralt' : 'Collapse'), click: () => tabs.updateGroup(gid, { collapsed: !g.collapsed }) },
+        { label: tr ? 'Gruba yeni sekme' : 'New tab in group', click: () => tabs.create(NEWTAB_URL, { groupId: gid }) },
+        { type: 'separator' },
+        { label: tr ? 'Grubu çöz' : 'Ungroup', click: () => tabs.ungroup(gid) },
+        { label: tr ? 'Grubu kapat' : 'Close group', click: () => tabs.closeGroup(gid) },
+      ]).popup({ window: win });
+    },
+    'groups.create': (tabId: unknown, name: unknown) => tabs.createGroup(num(tabId), str(name, 60)),
+    'groups.add': (tabId: unknown, gid: unknown) => tabs.addToGroup(num(tabId), str(gid, 100)),
+    'split.open': (tabId: unknown) => tabs.splitWith(num(tabId) || undefined),
+    'split.ratio': (r: unknown) => tabs.setSplitRatio(num(r)),
+    'split.close': () => tabs.unsplit(),
+    'split.swap': () => tabs.swapSplit(),
+    'toolbar.menu': () => {
+      const tr = settings.get('general.language') === 'tr';
+      Menu.buildFromTemplate([
+        { label: tr ? 'Araç çubuğunu düzenle' : 'Customize toolbar', click: () => send('ui:customize') },
+        { label: tr ? 'Yer imleri çubuğunu göster' : 'Show bookmarks bar', type: 'checkbox', checked: settings.get<boolean>('appearance.showBookmarksBar'), click: () => runAction('ui.toggleBookmarksBar') },
+        { label: tr ? 'Dikey sekmeler' : 'Vertical tabs', type: 'checkbox', checked: settings.get('tabs.layout') === 'vertical', click: () => settings.set('tabs.layout', settings.get('tabs.layout') === 'vertical' ? 'horizontal' : 'vertical') },
       ]).popup({ window: win });
     },
     'nav.go': (input: unknown) => tabs.navigate(str(input)),
@@ -110,6 +157,11 @@ export function registerIpc(ctx: BrowserWindowContext): void {
         { label: tr ? 'Geçmiş' : 'History', accelerator: 'Ctrl+H', click: () => runAction('open.history') },
         { label: tr ? 'İndirmeler' : 'Downloads', accelerator: 'Ctrl+J', click: () => runAction('open.downloads') },
         { label: tr ? 'Yer imleri' : 'Bookmarks', accelerator: 'Ctrl+Shift+O', click: () => runAction('open.bookmarks') },
+        { label: tr ? 'Oturumlar' : 'Sessions', click: () => tabs.openInternal('sessions') },
+        { type: 'separator' },
+        { label: tr ? 'Bölünmüş ekran' : 'Split view', accelerator: 'Ctrl+Shift+S', click: () => runAction('split.toggle') },
+        { label: tr ? 'Dikey sekmeler' : 'Vertical tabs', type: 'checkbox', checked: settings.get('tabs.layout') === 'vertical', click: () => settings.set('tabs.layout', settings.get('tabs.layout') === 'vertical' ? 'horizontal' : 'vertical') },
+        { label: tr ? 'Sitelere zorla karanlık mod' : 'Force dark mode on sites', type: 'checkbox', checked: settings.get<boolean>('appearance.forceDark'), click: () => settings.set('appearance.forceDark', !settings.get<boolean>('appearance.forceDark')) },
         { type: 'separator' },
         { label: `${tr ? 'Yakınlaştır' : 'Zoom in'}  (${z}%)`, accelerator: 'Ctrl+=', click: () => runAction('zoom.in') },
         { label: tr ? 'Uzaklaştır' : 'Zoom out', accelerator: 'Ctrl+-', click: () => runAction('zoom.out') },
@@ -183,6 +235,22 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'update.download': () => updater.download(),
     'update.install': () => updater.install(),
     'app.info': () => appInfo(),
+    'bg.pool': () => ({ builtin: listBuiltin().map(b => b.id), custom: listCustom().map(c => c.id) }),
+    'sessions.list': () => sessions.list(),
+    'sessions.save': (name: unknown) => sessions.save(str(name, 80), tabs.sessionData()),
+    'sessions.restore': (id: unknown, replace: unknown) => {
+      const s = sessions.get(str(id, 100));
+      if (s) tabs.restoreSession(s.tabs, !!replace);
+    },
+    'sessions.rename': (id: unknown, name: unknown) => sessions.rename(str(id, 100), str(name, 80)),
+    'sessions.remove': (id: unknown) => sessions.remove(str(id, 100)),
+    'tiles.list': () => tiles.list(),
+    'tiles.add': (title: unknown, url: unknown) => tiles.add(str(title, 80), resolveInput(str(url)).url),
+    'tiles.update': (id: unknown, title: unknown, url: unknown) => tiles.update(str(id, 100), str(title, 80), resolveInput(str(url)).url),
+    'tiles.remove': (id: unknown) => tiles.remove(str(id, 100)),
+    'tiles.move': (id: unknown, to: unknown) => tiles.move(str(id, 100), num(to)),
+    'theme.export': () => exportTheme(win),
+    'theme.import': () => importTheme(win),
     'nav.open': (url: unknown, newTab: unknown) => {
       const u = resolveInput(str(url)).url;
       if (newTab) tabs.create(u, { afterId: tabs.active()?.id });
@@ -212,4 +280,6 @@ export function registerIpc(ctx: BrowserWindowContext): void {
   downloads.on('change', () => broadcast('downloads'));
   bookmarks.on('change', () => broadcast('bookmarks'));
   updater.on('status', s => broadcast('update', s));
+  sessions.on('change', () => broadcast('sessions'));
+  tiles.on('change', () => broadcast('tiles'));
 }

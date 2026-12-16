@@ -11,11 +11,29 @@ export interface TabState {
   pinned: boolean;
   crashed: boolean;
   zoom: number;
+  sleeping: boolean;
+  groupId: string;
+}
+
+export interface TabGroup {
+  id: string;
+  name: string;
+  color: string;
+  collapsed: boolean;
 }
 
 export interface TabsSnapshot {
   tabs: TabState[];
   activeId: number;
+  groups: TabGroup[];
+  split: { a: number; b: number; ratio: number } | null;
+}
+
+export interface SavedSession {
+  id: string;
+  name: string;
+  savedAt: number;
+  tabs: { url: string; title: string; pinned: boolean; group: string }[];
 }
 
 export interface HistoryEntry {

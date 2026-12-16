@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+</head>
+<body>
+  <div class="page">
+    <div class="page-head"><h1 data-i18n="sessions"></h1></div>
+    <form id="save" class="card" style="display:flex;gap:10px;padding:14px;margin-bottom:20px">
+      <input id="name" data-i18n-ph="sessionName" style="flex:1;padding:8px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg)" maxlength="80" />
+      <button class="btn primary" data-i18n="saveSession"></button>
+    </form>
+    <div id="list"></div>
+  </div>
+  <script src="sessions.js"></script>
+</body>
+</html>

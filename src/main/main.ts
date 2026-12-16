@@ -12,6 +12,10 @@ import { createBrowserWindow, type BrowserWindowContext } from './window';
 import { registerIpc } from './ipc';
 import { JsonStore } from './store';
 import { NEWTAB_URL } from './tabs';
+import { sessions } from './sessions';
+import { tiles } from './tiles';
+
+type SessionItem = { url: string; title?: string; pinned?: boolean; group?: string };
 
 // ---- process-level setup (must run before "ready") ---------------------------
 app.setAppUserModelId('io.github.highlvmami.zelvo');
@@ -34,16 +38,19 @@ function urlsFromArgv(argv: string[]): string[] {
 }
 
 let ctx: BrowserWindowContext | null = null;
-let sessionStore: JsonStore<{ urls: string[]; savedAt: number }> | null = null;
+let sessionStore: JsonStore<{ urls: string[]; tabs?: SessionItem[]; savedAt: number }> | null = null;
+
+function restoreItems(): SessionItem[] {
+  if (urlsFromArgv(process.argv).length || settings.get<string>('general.startup') !== 'restore') return [];
+  const d = sessionStore?.get();
+  return d?.tabs?.length ? d.tabs : (d?.urls ?? []).map(url => ({ url }));
+}
 
 function startupUrls(): string[] {
   const fromArgs = urlsFromArgv(process.argv);
   if (fromArgs.length) return fromArgs;
   const mode = settings.get<string>('general.startup');
-  if (mode === 'restore') {
-    const urls = sessionStore?.get().urls ?? [];
-    if (urls.length) return urls;
-  }
+  if (mode === 'restore' && restoreItems().length) return [];
   if (mode === 'homepage') return [settings.get<string>('general.homepage') || NEWTAB_URL];
   return [NEWTAB_URL];
 }
@@ -62,16 +69,18 @@ app.whenReady().then(() => {
   history.init();
   bookmarks.init();
   downloads.init();
+  sessions.init();
+  tiles.init();
   sessionStore = new JsonStore(path.join(app.getPath('userData'), 'session.json'), () => ({ urls: [], savedAt: 0 }), 1000);
 
   setupSession(session.defaultSession);
-  ctx = createBrowserWindow(startupUrls());
+  ctx = createBrowserWindow(startupUrls(), restoreItems());
   registerIpc(ctx);
   updater.init();
 
   const { win, tabs } = ctx;
   // Save the open tabs continuously so the session can be restored (also after a crash).
-  const saveSession = () => sessionStore?.set({ urls: tabs.urls(), savedAt: Date.now() });
+  const saveSession = () => sessionStore?.set({ urls: tabs.urls(), tabs: tabs.sessionData(), savedAt: Date.now() });
   const timer = setInterval(saveSession, 5000);
 
   win.on('close', e => {
@@ -101,6 +110,8 @@ app.on('before-quit', () => {
   history.flush();
   bookmarks.flush();
   downloads.flush();
+  sessions.flush();
+  tiles.flush();
   sessionStore?.flush();
 });
 

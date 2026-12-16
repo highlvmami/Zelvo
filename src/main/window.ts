@@ -7,6 +7,7 @@ import { settings } from './settings-service';
 import { bookmarks } from './bookmarks';
 import { downloads } from './downloads';
 import { updater } from './updater';
+import { applyForcedDark, resetForcedDark } from './appearance';
 
 interface WindowState {
   width: number;
@@ -29,7 +30,7 @@ function titleBarColors(): { color: string; symbolColor: string; height: number 
   return { color: '#00000000', symbolColor: dark ? '#E5E7EB' : '#1F2937', height: settings.get<boolean>('appearance.compact') ? 34 : 40 };
 }
 
-export function createBrowserWindow(initialUrls: string[]): BrowserWindowContext {
+export function createBrowserWindow(initialUrls: string[], restore?: { url: string; pinned?: boolean; group?: string }[]): BrowserWindowContext {
   const stateStore = new JsonStore<WindowState>(path.join(app.getPath('userData'), 'window-state.json'), () => ({ width: 1280, height: 820, maximized: false }));
   const st = stateStore.get();
   const visible = st.x !== undefined && st.y !== undefined && screen.getAllDisplays().some(d => {
@@ -118,6 +119,7 @@ export function createBrowserWindow(initialUrls: string[]): BrowserWindowContext
         break;
       }
       case 'update.install': updater.install(); break;
+      case 'split.toggle': if (tabs.snapshot().split) tabs.unsplit(); else tabs.splitWith(); break;
       case 'app.quit': win.close(); break;
       default:
         if (action.startsWith('tab.index.')) tabs.activateIndex(Number(action.slice(10)));
@@ -135,6 +137,10 @@ export function createBrowserWindow(initialUrls: string[]): BrowserWindowContext
   };
   onInput(ui);
   tabs.onContentsCreated = onInput;
+  tabs.onPageReady = wc => {
+    resetForcedDark(wc);
+    applyForcedDark(wc);
+  };
 
   win.on('app-command', (_e, cmd) => {
     if (cmd === 'browser-backward') tabs.back();
@@ -156,6 +162,7 @@ export function createBrowserWindow(initialUrls: string[]): BrowserWindowContext
   nativeTheme.on('updated', applyTheme);
   settings.on('change', (key: string) => {
     if (key === 'appearance.theme' || key === 'appearance.compact' || key === '*') applyTheme();
+    if (key.startsWith('appearance.forceDark') || key === '*') for (const wc of tabs.allContents()) applyForcedDark(wc);
   });
 
   updater.on('status', s => send('ui:update', s));
@@ -166,6 +173,7 @@ export function createBrowserWindow(initialUrls: string[]): BrowserWindowContext
   win.once('ready-to-show', () => win.show());
   win.loadFile(path.join(app.getAppPath(), 'dist', 'ui', 'index.html'));
   ui.once('did-finish-load', () => {
+    if (restore?.length) return tabs.restoreSession(restore, false);
     const urls = initialUrls.length ? initialUrls : [NEWTAB_URL];
     urls.forEach((u, i) => tabs.create(u, { active: i === 0 }));
   });

@@ -1,44 +1,81 @@
 import type { SettingsValues } from './settings';
 
-/** Builds the CSS for the background layers from settings. Used by the UI and the new tab page. */
-export function backgroundCss(s: SettingsValues): { image: string; size: string; repeat: string; position: string; filter: string; dim: number; color: string } {
-  const source = s['background.source'];
-  let image = 'none';
-  if (source === 'builtin' && s['background.builtin']) image = `url("zelvo://assets/backgrounds/${encodeURIComponent(String(s['background.builtin']))}.svg")`;
-  if (source === 'custom' && s['background.custom']) image = `url("zelvo://userbg/${encodeURIComponent(String(s['background.custom']))}")`;
-  const fit = String(s['background.fit']);
-  const size = fit === 'cover' ? 'cover' : fit === 'contain' ? 'contain' : fit === 'stretch' ? '100% 100%' : 'auto';
-  const repeat = fit === 'tile' ? 'repeat' : 'no-repeat';
-  const blur = Number(s['background.blur']) || 0;
-  const bright = Number(s['background.brightness']) || 100;
-  return {
-    image,
-    size,
-    repeat,
-    position: fit === 'tile' ? 'top left' : 'center',
-    filter: `blur(${blur}px) brightness(${bright}%)`,
-    dim: (Number(s['background.dim']) || 0) / 100,
-    color: String(s['background.color'] || '#1E293B'),
-  };
+export const VIDEO_RE = /\.(mp4|webm|ogv|m4v)$/i;
+
+export interface BgPool {
+  builtin: string[];
+  custom: string[];
 }
 
-export function applyBackground(root: HTMLElement, s: SettingsValues): void {
+const HOUR = 3_600_000;
+
+/** Picks the current background file for the source, honouring automatic rotation (B3). */
+export function pickBackground(s: SettingsValues, pool?: BgPool, seed = Math.random()): { kind: 'builtin' | 'custom' | 'none'; id: string } {
+  const source = s['background.source'];
+  if (source !== 'builtin' && source !== 'custom') return { kind: 'none', id: '' };
+  const chosen = String(source === 'builtin' ? s['background.builtin'] : s['background.custom'] || '');
+  const list = pool ? (source === 'builtin' ? pool.builtin : pool.custom) : [];
+  const mode = s['background.rotate'];
+  if (!list.length || mode === 'off' || !mode) return { kind: source, id: chosen };
+  let i = 0;
+  if (mode === 'newtab') i = Math.floor(seed * list.length);
+  else if (mode === 'hourly') i = Math.floor(Date.now() / HOUR);
+  else if (mode === 'daily') {
+    const d = new Date();
+    i = Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / (24 * HOUR));
+  }
+  return { kind: source, id: list[((i % list.length) + list.length) % list.length] };
+}
+
+function urlFor(kind: 'builtin' | 'custom' | 'none', id: string): string {
+  if (!id || kind === 'none') return '';
+  return kind === 'builtin' ? `zelvo://assets/backgrounds/${encodeURIComponent(id)}.svg` : `zelvo://userbg/${encodeURIComponent(id)}`;
+}
+
+export function applyBackground(root: HTMLElement, s: SettingsValues, pool?: BgPool, seed?: number): void {
   const img = root.querySelector<HTMLElement>('.bg-img');
   const dim = root.querySelector<HTMLElement>('.bg-dim');
   if (!img || !dim) return;
   const enabled = s['background.enabled'] !== false;
   root.style.display = enabled ? '' : 'none';
   if (!enabled) return;
-  const css = backgroundCss(s);
-  img.style.backgroundColor = css.color;
-  img.style.backgroundImage = css.image;
-  img.style.backgroundSize = css.size;
-  img.style.backgroundRepeat = css.repeat;
-  img.style.backgroundPosition = css.position;
-  img.style.filter = css.filter;
-  // scale slightly so blurred edges do not show
-  img.style.transform = Number(s['background.blur']) > 0 ? 'scale(1.06)' : '';
-  dim.style.background = `rgba(0,0,0,${css.dim})`;
+
+  const pick = pickBackground(s, pool, seed);
+  const url = urlFor(pick.kind, pick.id);
+  const isVideo = VIDEO_RE.test(pick.id);
+  const fit = String(s['background.fit']);
+  const blur = Number(s['background.blur']) || 0;
+  const bright = Number(s['background.brightness']) || 100;
+
+  img.style.backgroundColor = String(s['background.color'] || '#1E293B');
+  img.style.filter = `blur(${blur}px) brightness(${bright}%)`;
+  img.style.transform = blur > 0 ? 'scale(1.06)' : '';
+  dim.style.background = `rgba(0,0,0,${(Number(s['background.dim']) || 0) / 100})`;
+
+  let video = img.querySelector('video');
+  if (isVideo) {
+    img.style.backgroundImage = 'none';
+    if (!video) {
+      video = document.createElement('video');
+      video.autoplay = true;
+      video.loop = true;
+      video.playsInline = true;
+      video.style.cssText = 'position:absolute;inset:0;width:100%;height:100%';
+      img.appendChild(video);
+    }
+    video.muted = s['background.videoMuted'] !== false;
+    video.style.objectFit = fit === 'contain' ? 'contain' : fit === 'stretch' ? 'fill' : fit === 'center' ? 'none' : 'cover';
+    if (video.getAttribute('src') !== url) {
+      video.src = url;
+      video.play().catch(() => {});
+    }
+    return;
+  }
+  video?.remove();
+  img.style.backgroundImage = url ? `url("${url}")` : 'none';
+  img.style.backgroundSize = fit === 'cover' ? 'cover' : fit === 'contain' ? 'contain' : fit === 'stretch' ? '100% 100%' : 'auto';
+  img.style.backgroundRepeat = fit === 'tile' ? 'repeat' : 'no-repeat';
+  img.style.backgroundPosition = fit === 'tile' ? 'top left' : 'center';
 }
 
 export function applyTheme(s: SettingsValues): void {

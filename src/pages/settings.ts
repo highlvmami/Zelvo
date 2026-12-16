@@ -103,8 +103,9 @@ function render(): void {
     const rows = matches.filter(m => m.category === c.id).map(d => rowHtml(d, q)).join('');
     const extra = !q && c.id === 'background' ? backgroundWidgets() : '';
     const about = !q && c.id === 'updates' ? aboutSection() : '';
+    const themeIO = !q && c.id === 'appearance' ? `<div class="row"><div class="lbl"><div>${esc(L('exportTheme'))} / ${esc(L('importTheme'))}</div><div class="d">${lang === 'tr' ? 'Görünüm ve arka plan ayarları (kendi görselin dahil) tek dosyada.' : 'Appearance and background settings (including your own image) in one file.'}</div></div><div class="ctl"><button class="btn" data-act="theme-export">${esc(L('exportTheme'))}</button><button class="btn" data-act="theme-import">${esc(L('importTheme'))}</button></div></div>` : '';
     const reset = !q ? `<div style="margin-top:12px;text-align:right"><button class="btn ghost" data-act="reset-cat" data-cat="${c.id}">${esc(L('resetDefaults'))}</button></div>` : '';
-    return `<section class="section"><h2>${icon(c.icon, 20)} ${esc(c[lang])}</h2><div class="card">${about}${rows}${extra}</div>${reset}</section>`;
+    return `<section class="section"><h2>${icon(c.icon, 20)} ${esc(c[lang])}</h2><div class="card">${about}${rows}${extra}${themeIO}</div>${reset}</section>`;
   }).join('');
   const preview = document.getElementById('bg-preview');
   if (preview) applyBackground(preview, settings);
@@ -150,6 +151,8 @@ main.addEventListener('click', async e => {
     render();
   } else if (act === 'choose-dir') api.invoke('downloads.chooseDir');
   else if (act === 'check') api.invoke('update.check');
+  else if (act === 'theme-export') api.invoke('theme.export');
+  else if (act === 'theme-import') api.invoke('theme.import');
   else if (act === 'download') api.invoke('update.download');
   else if (act === 'install') api.invoke('update.install');
   else if (act === 'reset-cat') {

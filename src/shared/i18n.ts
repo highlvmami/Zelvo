@@ -62,6 +62,20 @@ const STRINGS = {
   permissionAsk: { tr: '{origin} şunu istiyor: {perm}', en: '{origin} wants to: {perm}' },
   allow: { tr: 'İzin ver', en: 'Allow' },
   block: { tr: 'Engelle', en: 'Block' },
+  sessions: { tr: 'Oturumlar', en: 'Sessions' },
+  saveSession: { tr: 'Bu oturumu kaydet', en: 'Save this session' },
+  sessionName: { tr: 'Oturum adı', en: 'Session name' },
+  restore: { tr: 'Geri yükle', en: 'Restore' },
+  openInNewTabs: { tr: 'Yeni sekmelerde aç', en: 'Open in new tabs' },
+  tabsCount: { tr: '{n} sekme', en: '{n} tabs' },
+  quickAccess: { tr: 'Hızlı erişim', en: 'Quick access' },
+  addTile: { tr: 'Kutu ekle', en: 'Add tile' },
+  customizeToolbar: { tr: 'Araç çubuğunu düzenle', en: 'Customize toolbar' },
+  done: { tr: 'Bitti', en: 'Done' },
+  hidden: { tr: 'Gizli öğeler (geri eklemek için sürükleyin)', en: 'Hidden items (drag back to add)' },
+  exportTheme: { tr: 'Temayı dışa aktar', en: 'Export theme' },
+  importTheme: { tr: 'Tema içe aktar', en: 'Import theme' },
+  groupName: { tr: 'Grup adı', en: 'Group name' },
 } as const;
 
 export type StringKey = keyof typeof STRINGS;
