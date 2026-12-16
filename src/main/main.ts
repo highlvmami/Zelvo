@@ -21,6 +21,8 @@ import { JsonStore } from './store';
 import { NEWTAB_URL } from './tabs';
 import { sessions } from './sessions';
 import { tiles } from './tiles';
+import { selectProfileFromArgs } from './profiles';
+import { lifecycle } from './lifecycle';
 
 type SessionItem = { url: string; title?: string; pinned?: boolean; group?: string };
 
@@ -28,6 +30,7 @@ type SessionItem = { url: string; title?: string; pinned?: boolean; group?: stri
 app.setAppUserModelId('io.github.highlvmami.zelvo');
 app.enableSandbox();
 registerSchemes();
+selectProfileFromArgs(process.argv);
 app.userAgentFallback = cleanUserAgent(app.userAgentFallback);
 
 if (!app.requestSingleInstanceLock()) {
@@ -125,7 +128,7 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => app.quit());
 
-app.on('before-quit', () => {
+function flushAll(): void {
   settings.flush();
   history.flush();
   bookmarks.flush();
@@ -137,6 +140,12 @@ app.on('before-quit', () => {
   notes.flush();
   stats.flush();
   sessionStore?.flush();
+}
+lifecycle.flushAll = flushAll;
+
+app.on('before-quit', () => {
+  downloads.pauseAllForExit();
+  flushAll();
 });
 
 // D3: clear selected browsing data when Zelvo exits.

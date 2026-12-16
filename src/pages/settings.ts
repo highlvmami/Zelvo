@@ -30,6 +30,34 @@ async function loadPrivacy(): Promise<void> {
   ]);
 }
 
+// ---- data & profiles (H1, H2, L1) ----
+interface Source { id: string; browser: string; profile: string; name: string; hasBookmarks: boolean; hasHistory: boolean }
+interface Prof { id: string; name: string; color: string }
+let sources: Source[] = [];
+let backupFiles: { file: string; tr: string; en: string; default: boolean }[] = [];
+let profs: { list: Prof[]; current: string } = { list: [], current: 'default' };
+let dataMsg: Record<string, string> = {};
+
+async function loadData(): Promise<void> {
+  [sources, backupFiles, profs] = await Promise.all([api.invoke<Source[]>('import.sources'), api.invoke<typeof backupFiles>('backup.files'), api.invoke<typeof profs>('profiles.list')]);
+}
+
+function dataWidgets(): string {
+  const tr = lang === 'tr';
+  const msg = (k: string) => (dataMsg[k] ? `<span class="msg">${esc(dataMsg[k])}</span>` : '');
+  const prof = `<div class="row col"><div class="lbl"><div>${tr ? 'Profiller' : 'Profiles'}</div><div class="d">${tr ? 'Her profilin geçmişi, yer imleri, çerezleri ve ayarları ayrıdır. Profiller kendi pencerelerinde aynı anda açılabilir.' : 'Each profile has its own history, bookmarks, cookies and settings. Profiles open side by side in their own windows.'}</div></div>
+    <div class="perms">${profs.list.map(p => `<div class="perm prof"><span class="dot" style="background:${esc(p.color)}"></span><input class="pname" data-pid="${esc(p.id)}" value="${esc(p.name)}" maxlength="40" />${p.id === profs.current ? `<span class="ok">${tr ? 'Bu pencere' : 'This window'}</span>` : `<button class="btn" data-act="prof-open" data-id="${esc(p.id)}">${tr ? 'Aç' : 'Open'}</button>`}${p.id === 'default' || p.id === profs.current ? '<span></span>' : `<button class="btn ghost" data-act="prof-rm" data-id="${esc(p.id)}">${icon('trash', 14)}</button>`}</div>`).join('')}</div>
+    <form class="lockform" data-form="prof"><input name="name" placeholder="${tr ? 'Yeni profil adı' : 'New profile name'}" maxlength="40" /><button class="btn primary">${tr ? 'Profil oluştur' : 'Create profile'}</button></form></div>`;
+  const srcRows = sources.length ? sources.map(s => `<div class="perm"><span class="o">${esc(s.browser)} · ${esc(s.name)}</span><label class="chk"><input type="checkbox" data-imp="bookmarks" data-id="${esc(s.id)}" ${s.hasBookmarks ? 'checked' : 'disabled'} /> ${tr ? 'Yer imleri' : 'Bookmarks'}</label><label class="chk"><input type="checkbox" data-imp="history" data-id="${esc(s.id)}" ${s.hasHistory ? 'checked' : 'disabled'} /> ${tr ? 'Geçmiş' : 'History'}</label><button class="btn" data-act="imp-run" data-id="${esc(s.id)}">${tr ? 'Aktar' : 'Import'}</button></div>`).join('')
+    : `<div class="d">${tr ? 'Bu bilgisayarda Chrome, Edge, Brave, Vivaldi veya Chromium verisi bulunamadı.' : 'No Chrome, Edge, Brave, Vivaldi or Chromium data was found on this PC.'}</div>`;
+  const imp = `<div class="row col"><div class="lbl"><div>${tr ? 'Başka tarayıcıdan aktar' : 'Import from another browser'}</div><div class="d">${tr ? 'Yer imleri ve son bir yılın geçmişi bilgisayardaki dosyalardan okunur. Şifreler ve çerezler aktarılmaz. Yer imleri tarayıcı adını taşıyan bir klasöre eklenir.' : 'Bookmarks and the last year of history are read from files on this PC. Passwords and cookies are not imported. Bookmarks go into a folder named after the browser.'}</div></div><div class="perms">${srcRows}</div>${msg('imp')}</div>`;
+  const html = `<div class="row"><div class="lbl"><div>${tr ? 'Yer imi dosyası (HTML)' : 'Bookmarks file (HTML)'}</div><div class="d">${tr ? 'Her tarayıcının dışa aktardığı standart biçim.' : 'The standard format every browser exports.'} ${msg('html')}</div></div><div class="ctl"><button class="btn" data-act="bm-import">${tr ? 'İçe aktar' : 'Import'}</button><button class="btn" data-act="bm-export">${tr ? 'Dışa aktar' : 'Export'}</button></div></div>`;
+  const bk = `<div class="row col"><div class="lbl"><div>${tr ? 'Yedekle ve geri yükle' : 'Back up and restore'}</div><div class="d">${tr ? 'Seçtiğin verileri tek bir .zelvobackup dosyasına kaydeder. Kilit ekranı şifresi yedeğe girmez.' : 'Saves the data you pick into one .zelvobackup file. The lock screen password is never included.'}</div></div>
+    <div class="chips">${backupFiles.map(f => `<label class="chk"><input type="checkbox" data-bk="${esc(f.file)}" ${f.default ? 'checked' : ''} /> ${esc(f[lang])}</label>`).join('')}</div>
+    <div><button class="btn primary" data-act="bk-export">${tr ? 'Yedek al' : 'Back up'}</button> <button class="btn" data-act="bk-import">${tr ? 'Yedekten geri yükle' : 'Restore from backup'}</button> ${msg('bk')}</div></div>`;
+  return prof + imp + html + bk;
+}
+
 const PERM_NAMES: Record<string, [string, string]> = {
   media: ['Kamera / mikrofon', 'Camera / microphone'], geolocation: ['Konum', 'Location'], notifications: ['Bildirimler', 'Notifications'],
   'clipboard-read': ['Pano', 'Clipboard'], midi: ['MIDI', 'MIDI'], midiSysex: ['MIDI', 'MIDI'], 'display-capture': ['Ekran paylaşımı', 'Screen sharing'], 'idle-detection': ['Boşta algılama', 'Idle detection'],
@@ -134,7 +162,7 @@ function render(): void {
     const rows = matches.filter(m => m.category === c.id).map(d => rowHtml(d, q)).join('');
     const extra = !q && c.id === 'background' ? backgroundWidgets() : '';
     const about = !q && c.id === 'updates' ? aboutSection() : '';
-    const priv = !q && c.id === 'privacy' ? privacyWidgets() : '';
+    const priv = !q && c.id === 'privacy' ? privacyWidgets() : !q && c.id === 'data' ? dataWidgets() : '';
     const themeIO = !q && c.id === 'appearance' ? `<div class="row"><div class="lbl"><div>${esc(L('exportTheme'))} / ${esc(L('importTheme'))}</div><div class="d">${lang === 'tr' ? 'Görünüm ve arka plan ayarları (kendi görselin dahil) tek dosyada.' : 'Appearance and background settings (including your own image) in one file.'}</div></div><div class="ctl"><button class="btn" data-act="theme-export">${esc(L('exportTheme'))}</button><button class="btn" data-act="theme-import">${esc(L('importTheme'))}</button></div></div>` : '';
     const reset = !q ? `<div style="margin-top:12px;text-align:right"><button class="btn ghost" data-act="reset-cat" data-cat="${c.id}">${esc(L('resetDefaults'))}</button></div>` : '';
     return `<section class="section"><h2>${icon(c.icon, 20)} ${esc(c[lang])}</h2><div class="card">${about}${rows}${extra}${themeIO}${priv}</div>${reset}</section>`;
@@ -161,6 +189,12 @@ window.addEventListener('hashchange', () => {
 main.addEventListener('submit', async e => {
   e.preventDefault();
   const form = e.target as HTMLFormElement;
+  if (form.dataset.form === 'prof') {
+    const name = String(new FormData(form).get('name') ?? '').trim();
+    await api.invoke('profiles.create', name);
+    await loadData();
+    return render();
+  }
   if (form.dataset.form !== 'lock') return;
   const fd = new FormData(form);
   const tr = lang === 'tr';
@@ -231,6 +265,34 @@ main.addEventListener('click', async e => {
     await api.invoke('permissions.remove', b.dataset.o, b.dataset.p);
   } else if (act === 'perm-clear') api.invoke('permissions.clear');
   else if (act === 'lock-now') api.invoke('lock.now');
+  else if (act === 'prof-open') api.invoke('profiles.open', t.closest<HTMLElement>('[data-id]')!.dataset.id);
+  else if (act === 'prof-rm') {
+    if (await api.invoke<boolean>('profiles.remove', t.closest<HTMLElement>('[data-id]')!.dataset.id)) await loadData();
+    render();
+  } else if (act === 'imp-run') {
+    const id = t.closest<HTMLElement>('[data-id]')!.dataset.id!;
+    const pick = (w: string) => main.querySelector<HTMLInputElement>(`[data-imp="${w}"][data-id="${CSS.escape(id)}"]`)?.checked ?? false;
+    (t.closest('button') as HTMLButtonElement).disabled = true;
+    const r = await api.invoke<{ bookmarks: number; history: number; error?: string }>('import.run', id, { bookmarks: pick('bookmarks'), history: pick('history') });
+    const tr = lang === 'tr';
+    dataMsg.imp = (tr ? `${r.bookmarks} yer imi ve ${r.history} geçmiş kaydı aktarıldı.` : `Imported ${r.bookmarks} bookmarks and ${r.history} history entries.`) + (r.error ? (tr ? ' Bazı veriler okunamadı; tarayıcıyı kapatıp yeniden deneyin.' : ' Some data could not be read; close that browser and try again.') : '');
+    render();
+  } else if (act === 'bm-import') {
+    const n = await api.invoke<number>('bookmarks.importHtml');
+    if (n >= 0) dataMsg.html = lang === 'tr' ? `${n} yer imi eklendi.` : `${n} bookmarks added.`;
+    render();
+  } else if (act === 'bm-export') {
+    if (await api.invoke<boolean>('bookmarks.exportHtml')) dataMsg.html = lang === 'tr' ? 'Kaydedildi.' : 'Saved.';
+    render();
+  } else if (act === 'bk-export') {
+    const files = [...main.querySelectorAll<HTMLInputElement>('[data-bk]')].filter(x => x.checked).map(x => x.dataset.bk);
+    if (await api.invoke<boolean>('backup.export', files)) dataMsg.bk = lang === 'tr' ? 'Yedek kaydedildi.' : 'Backup saved.';
+    render();
+  } else if (act === 'bk-import') {
+    const r = await api.invoke<{ ok: boolean; error?: string }>('backup.import');
+    if (r.error) dataMsg.bk = lang === 'tr' ? 'Bu dosya bir Zelvo yedeği değil.' : 'This file is not a Zelvo backup.';
+    render();
+  }
   else if (act === 'theme-import') api.invoke('theme.import');
   else if (act === 'download') api.invoke('update.download');
   else if (act === 'install') api.invoke('update.install');
@@ -288,6 +350,14 @@ onEvent(async (name, payload) => {
     api.invoke<Img[]>('bg.builtin'), api.invoke<Img[]>('bg.custom'), api.invoke<UpdateStatus>('update.status'), api.invoke<Record<string, string>>('app.info'),
   ]);
   await loadPrivacy();
+  await loadData();
   document.title = L('settings');
   render();
 })();
+
+main.addEventListener('change', async e => {
+  const inp = (e.target as HTMLElement).closest<HTMLInputElement>('input.pname');
+  if (!inp) return;
+  await api.invoke('profiles.rename', inp.dataset.pid, inp.value);
+  await loadData();
+});

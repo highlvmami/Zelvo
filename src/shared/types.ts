@@ -69,6 +69,12 @@ export interface DownloadInfo {
   startedAt: number;
   speed: number;
   canResume: boolean;
+  /** Data needed to resume after a restart (H3). */
+  urlChain?: string[];
+  mime?: string;
+  etag?: string;
+  lastModified?: string;
+  startTime?: number;
 }
 
 export interface Suggestion {

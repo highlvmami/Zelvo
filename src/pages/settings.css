@@ -59,3 +59,12 @@ input[type=color] { width: 44px; height: 30px; border: 1px solid var(--border); 
 .lockform .msg { color: var(--muted); font-size: 12.5px; }
 .row.flash { animation: flash 1.6s ease; }
 @keyframes flash { 0%, 40% { background: color-mix(in srgb, var(--accent) 16%, transparent); } }
+
+.perm.prof { grid-template-columns: 14px 1fr 110px 40px; }
+.perm .dot { width: 12px; height: 12px; border-radius: 50%; }
+.perm .pname { border: 1px solid transparent; background: transparent; padding: 4px 6px; border-radius: 6px; font: inherit; color: inherit; }
+.perm .pname:hover, .perm .pname:focus { border-color: var(--border); background: var(--panel); }
+.perm:not(.prof):has(.chk) { grid-template-columns: 1fr 110px 90px 80px; }
+.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 4px 0 10px; }
+.row .msg { color: var(--accent); font-size: 12.5px; margin-left: 8px; }

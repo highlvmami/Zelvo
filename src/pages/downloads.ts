@@ -35,7 +35,7 @@ function render(): void {
     const pct = d.total ? (d.received / d.total) * 100 : 0;
     const btns: string[] = [];
     if (d.state === 'progressing') btns.push(`<button class="icon-btn" data-a="pause" title="${esc(L('pause'))}">${icon('pause')}</button>`);
-    if (d.state === 'paused') btns.push(`<button class="icon-btn" data-a="resume" title="${esc(L('resume'))}">${icon('play')}</button>`);
+    if (d.state === 'paused' || (d.state === 'interrupted' && d.canResume)) btns.push(`<button class="icon-btn" data-a="resume" title="${esc(L('resume'))}">${icon('play')}</button>`);
     if (d.state === 'progressing' || d.state === 'paused') btns.push(`<button class="icon-btn" data-a="cancel" title="${esc(L('cancel'))}">${icon('close')}</button>`);
     if (d.state === 'completed') btns.push(`<button class="icon-btn" data-a="show" title="${esc(L('showInFolder'))}">${icon('folder')}</button>`);
     if (d.state === 'interrupted' || d.state === 'cancelled') btns.push(`<button class="icon-btn" data-a="retry" title="${esc(L('retry'))}">${icon('refresh')}</button>`);

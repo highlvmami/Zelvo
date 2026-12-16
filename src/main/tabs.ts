@@ -535,11 +535,13 @@ export class TabManager {
   }
 
   /** Opens an internal page, reusing an existing tab that shows it. */
-  openInternal(page: string): void {
+  openInternal(page: string, hash = ''): void {
     const target = `zelvo://${page}/`;
     const existing = this.tabs.find(x => x.state.url.startsWith(target));
-    if (existing) this.activate(existing.id);
-    else this.openInActiveOrNew(target);
+    if (existing) {
+      this.activate(existing.id);
+      if (hash) this.alive(existing)?.loadURL(target + hash);
+    } else this.openInActiveOrNew(target + hash);
   }
 
   back(id = this.activeId): void {

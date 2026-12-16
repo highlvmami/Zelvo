@@ -32,7 +32,7 @@ export function setupSession(ses: Session, opts: { ephemeral?: boolean } = {}): 
   const eph = !!opts.ephemeral;
   ses.setUserAgent(cleanUserAgent(ses.getUserAgent()));
   handleProtocol(ses);
-  downloads.attach(ses);
+  downloads.attach(ses, !eph);
 
   ses.webRequest.onBeforeRequest((details, cb) => {
     if (details.resourceType === 'mainFrame' && focus.blocks(details.url)) {

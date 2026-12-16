@@ -68,8 +68,10 @@ class BookmarkService extends EventEmitter {
   /** Import many at once (used by Chrome import in a later phase). */
   addMany(items: { url: string; title: string; folder?: string }[]): number {
     let n = 0;
+    const have = new Set(this.store.get().map(b => b.url));
     for (const it of items) {
-      if (!this.find(it.url)) {
+      if (!have.has(it.url)) {
+        have.add(it.url);
         this.store.get().push({ id: crypto.randomUUID(), url: it.url, title: it.title || it.url, folder: it.folder ?? '', createdAt: Date.now() });
         n++;
       }

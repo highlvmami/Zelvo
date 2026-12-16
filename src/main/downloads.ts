@@ -11,17 +11,48 @@ class DownloadService extends EventEmitter {
   private store!: JsonStore<DownloadInfo[]>;
   private live = new Map<string, DownloadItem>();
   private lastBytes = new Map<string, { t: number; b: number }>();
+  private mainSession: Session | null = null;
+  private resuming = new Map<string, string>();
 
   init(): void {
     this.store = new JsonStore(path.join(app.getPath('userData'), 'downloads.json'), () => []);
-    // Anything still "in progress" from a previous run was interrupted.
+    // Anything still "in progress" from a previous run was interrupted; it can continue if the partial file is there.
     this.store.update(d => {
-      for (const x of d) if (x.state === 'progressing' || x.state === 'paused') x.state = 'interrupted';
+      for (const x of d) {
+        if (x.state === 'progressing' || x.state === 'paused') x.state = 'interrupted';
+        if (x.state === 'interrupted') x.canResume = this.resumable(x);
+      }
     });
   }
 
-  attach(ses: Session): void {
+  private resumable(x: DownloadInfo): boolean {
+    try {
+      return !!x.urlChain?.length && !!x.savePath && fs.statSync(x.savePath).size > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  attach(ses: Session, main = false): void {
+    if (main) this.mainSession = ses;
     ses.on('will-download', (_e, item) => this.handle(item));
+  }
+
+  /** Keep partial files on exit so they can be resumed next time. */
+  pauseAllForExit(): void {
+    for (const [id, item] of this.live) {
+      try {
+        if (item.getState() === 'progressing') item.pause();
+      } catch {
+        /* ignore */
+      }
+      const info = this.list().find(x => x.id === id);
+      if (info) {
+        info.state = 'interrupted';
+        info.received = item.getReceivedBytes();
+      }
+    }
+    this.store?.flush();
   }
 
   private uniquePath(dir: string, name: string): string {
@@ -33,6 +64,13 @@ class DownloadService extends EventEmitter {
   }
 
   private handle(item: DownloadItem): void {
+    // A download we re-created after a restart: continue the existing entry.
+    const resumeId = this.resuming.get(item.getSavePath());
+    if (resumeId) {
+      this.resuming.delete(item.getSavePath());
+      const info = this.list().find(x => x.id === resumeId);
+      if (info) return this.track(item, info, true);
+    }
     const id = crypto.randomUUID();
     const dir = settings.get<string>('downloads.directory') || app.getPath('downloads');
     const name = item.getFilename() || 'download';
@@ -50,12 +88,30 @@ class DownloadService extends EventEmitter {
       id, url: item.getURL(), filename: name, savePath: item.getSavePath(), received: 0,
       total: item.getTotalBytes(), state: 'progressing', startedAt: Date.now(), speed: 0, canResume: false,
     };
-    this.live.set(id, item);
     this.store.update(d => d.unshift(info));
     this.emit('started', info);
+    this.track(item, info, false);
+  }
+
+  private track(item: DownloadItem, info: DownloadInfo, resumed: boolean): void {
+    const id = info.id;
+    this.live.set(id, item);
+    const remember = () => {
+      info.urlChain = item.getURLChain();
+      info.mime = item.getMimeType();
+      info.etag = item.getETag();
+      info.lastModified = item.getLastModifiedTime();
+      info.startTime = item.getStartTime();
+    };
+    remember();
+    if (resumed) {
+      info.state = 'progressing';
+      item.resume();
+    }
     this.emit('change');
 
     item.on('updated', (_e, state) => {
+      remember();
       info.savePath = item.getSavePath();
       if (info.savePath) info.filename = path.basename(info.savePath);
       info.received = item.getReceivedBytes();
@@ -108,7 +164,19 @@ class DownloadService extends EventEmitter {
 
   resume(id: string): void {
     const it = this.live.get(id);
-    if (it?.canResume()) it.resume();
+    if (it) {
+      if (it.canResume()) it.resume();
+      return;
+    }
+    // Not live: an entry from before a restart (H3).
+    const d = this.list().find(x => x.id === id);
+    if (!d || !this.mainSession || !this.resumable(d)) return;
+    const offset = fs.statSync(d.savePath).size;
+    this.resuming.set(d.savePath, d.id);
+    this.mainSession.createInterruptedDownload({
+      path: d.savePath, urlChain: d.urlChain!, mimeType: d.mime, offset, length: d.total,
+      lastModified: d.lastModified ?? "", eTag: d.etag ?? "", startTime: d.startTime ?? 0,
+    });
   }
 
   cancel(id: string): void {

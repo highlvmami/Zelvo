@@ -20,7 +20,7 @@ export interface SettingDef {
   en: { label: string; desc?: string };
 }
 
-export type CategoryId = 'search' | 'general' | 'appearance' | 'background' | 'tabs' | 'privacy' | 'downloads' | 'tools' | 'updates' | 'advanced';
+export type CategoryId = 'search' | 'general' | 'appearance' | 'background' | 'tabs' | 'privacy' | 'downloads' | 'tools' | 'data' | 'updates' | 'advanced';
 
 export const CATEGORIES: { id: CategoryId; icon: string; tr: string; en: string }[] = [
   { id: 'general', icon: 'home', tr: 'Genel', en: 'General' },
@@ -31,6 +31,7 @@ export const CATEGORIES: { id: CategoryId; icon: string; tr: string; en: string 
   { id: 'privacy', icon: 'shield', tr: 'Gizlilik ve güvenlik', en: 'Privacy & security' },
   { id: 'downloads', icon: 'download', tr: 'İndirmeler', en: 'Downloads' },
   { id: 'tools', icon: 'edit', tr: 'Araçlar', en: 'Tools' },
+  { id: 'data', icon: 'folder', tr: 'Veri ve profiller', en: 'Data & profiles' },
   { id: 'updates', icon: 'refresh', tr: 'Güncellemeler', en: 'Updates' },
   { id: 'advanced', icon: 'cpu', tr: 'Gelişmiş', en: 'Advanced' },
 ];

@@ -1,4 +1,11 @@
-import { app, clipboard, ipcMain, Menu, type IpcMainInvokeEvent } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+import { app, clipboard, dialog, ipcMain, Menu, type IpcMainInvokeEvent } from 'electron';
+import { findProfiles, importProfile } from './importer';
+import { parseBookmarkHtml, toBookmarkHtml } from '../shared/bookmarkhtml';
+import { BACKUP_FILES, exportBackup, importBackup } from './backup';
+import { lifecycle } from './lifecycle';
+import { listProfiles, currentProfile, createProfile, renameProfile, openProfile, deleteProfile } from './profiles';
 import { stats } from './stats';
 import { focus } from './focus';
 import { notes } from './notes';
@@ -195,6 +202,11 @@ export function registerIpc(ctx: BrowserWindowContext): void {
         { label: tr ? 'İndirmeler' : 'Downloads', accelerator: 'Ctrl+J', click: () => runAction('open.downloads') },
         { label: tr ? 'Yer imleri' : 'Bookmarks', accelerator: 'Ctrl+Shift+O', click: () => runAction('open.bookmarks') },
         { label: tr ? 'Oturumlar' : 'Sessions', click: () => tabs.openInternal('sessions') },
+        { label: (tr ? 'Profil: ' : 'Profile: ') + currentProfile().name, submenu: [
+          ...listProfiles().map(p => ({ label: p.name, type: 'radio' as const, checked: p.id === currentProfile().id, click: () => { if (p.id !== currentProfile().id) openProfile(p.id); } })),
+          { type: 'separator' as const },
+          { label: tr ? 'Profilleri yönet…' : 'Manage profiles…', click: () => tabs.openInternal('settings', '#data') },
+        ] },
         { label: tr ? 'Araçlar' : 'Tools', submenu: [
           { label: tr ? 'Ekran görüntüsü: görünen alan' : 'Screenshot: visible area', click: () => runAction('page.screenshot') },
           { label: tr ? 'Ekran görüntüsü: tüm sayfa' : 'Screenshot: full page', accelerator: 'Ctrl+Shift+X', click: () => runAction('page.screenshotFull') },
@@ -361,6 +373,37 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'adblock.stats': () => adblock.stats(),
     'adblock.refresh': () => adblock.refresh(true),
     'bookmarks.list': (q: unknown) => bookmarks.list(str(q, 500)),
+    'bookmarks.importHtml': async () => {
+      const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'HTML', extensions: ['html', 'htm'] }] });
+      if (r.canceled || !r.filePaths[0]) return -1;
+      return bookmarks.addMany(parseBookmarkHtml(fs.readFileSync(r.filePaths[0], 'utf8')).slice(0, 20000));
+    },
+    'bookmarks.exportHtml': async () => {
+      const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), 'zelvo-yer-imleri.html'), filters: [{ name: 'HTML', extensions: ['html'] }] });
+      if (r.canceled || !r.filePath) return false;
+      fs.writeFileSync(r.filePath, toBookmarkHtml(bookmarks.list()));
+      return true;
+    },
+    'import.sources': () => findProfiles().map(({ dir: _d, ...p }) => p),
+    'import.run': async (id: unknown, what: unknown) => {
+      const p = findProfiles().find(x => x.id === str(id, 300));
+      if (!p) return { bookmarks: 0, history: 0, error: 'missing' };
+      const w = (what ?? {}) as { bookmarks?: boolean; history?: boolean };
+      return importProfile(p, { bookmarks: !!w.bookmarks, history: !!w.history });
+    },
+    'backup.files': () => BACKUP_FILES,
+    'backup.export': (files: unknown) => exportBackup(win, Array.isArray(files) ? files.map(f => str(f, 60)) : [], lifecycle.flushAll),
+    'backup.import': () => importBackup(win, lifecycle.flushAll),
+    'profiles.list': () => ({ list: listProfiles(), current: currentProfile().id }),
+    'profiles.create': (name: unknown) => createProfile(str(name, 40)),
+    'profiles.rename': (id: unknown, name: unknown) => renameProfile(str(id, 40), str(name, 40)),
+    'profiles.open': (id: unknown) => openProfile(str(id, 40)),
+    'profiles.remove': async (id: unknown) => {
+      const p = listProfiles().find(x => x.id === str(id, 40));
+      if (!p) return false;
+      const c = await dialog.showMessageBox(win, { type: 'warning', buttons: ['Sil', 'Vazgeç'], defaultId: 1, cancelId: 1, message: `"${p.name}" profili silinsin mi?`, detail: 'Bu profilin geçmişi, yer imleri, çerezleri ve ayarları kalıcı olarak silinir.' });
+      return c.response === 0 && deleteProfile(p.id);
+    },
     'bookmarks.add': (url: unknown, title: unknown) => bookmarks.add(str(url), str(title, 500)),
     'bookmarks.update': (id: unknown, patch: unknown) => bookmarks.update(str(id, 100), (patch ?? {}) as object),
     'bookmarks.remove': (id: unknown) => bookmarks.remove(str(id, 100)),

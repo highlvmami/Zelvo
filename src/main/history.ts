@@ -109,6 +109,22 @@ class HistoryService {
     return [...byHost.values()].sort((a, b) => b.score - a.score).slice(0, limit);
   }
 
+  /** Bulk import (H1). Keeps the list sorted by visit time and skips exact duplicates. */
+  importMany(items: { url: string; title: string; visitedAt: number; visits: number }[]): number {
+    const d = this.store.get();
+    const seen = new Set(d.entries.map(e => e.url + '|' + e.visitedAt));
+    let n = 0;
+    for (const it of items) {
+      if (!/^https?:/.test(it.url) || seen.has(it.url + '|' + it.visitedAt)) continue;
+      d.entries.push({ id: d.nextId++, url: it.url, title: it.title || it.url, visitedAt: it.visitedAt, visits: Math.max(1, it.visits) });
+      n++;
+    }
+    d.entries.sort((a, b) => a.visitedAt - b.visitedAt);
+    if (d.entries.length > MAX_ENTRIES) d.entries.splice(0, d.entries.length - MAX_ENTRIES);
+    this.store.update(() => {});
+    return n;
+  }
+
   remove(id: number): void {
     this.store.update(d => {
       d.entries = d.entries.filter(e => e.id !== id);
