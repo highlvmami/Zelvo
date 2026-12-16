@@ -89,6 +89,16 @@ function inputWidgets(): string {
   return gest + keys;
 }
 
+// ---- per-site text and zoom (L6) ----
+let sitePrefsList: { host: string; pref: { zoom?: number; font?: string; size?: number } }[] = [];
+const FONT_NAMES: Record<string, [string, string]> = { sans: ['Sade', 'Sans'], serif: ['Tırnaklı', 'Serif'], readable: ['Okunaklı', 'Readable'], mono: ['Eş aralıklı', 'Monospace'] };
+function siteWidgets(): string {
+  const tr = lang === 'tr';
+  const rows = sitePrefsList.length ? sitePrefsList.map(({ host, pref }) => `<div class="perm"><span class="o">${esc(host)}</span><span>${[pref.zoom ? (tr ? 'Yakınlaştırma %' : 'Zoom ') + Math.round(pref.zoom * 100) + (tr ? '' : '%') : '', pref.font ? FONT_NAMES[pref.font]?.[tr ? 0 : 1] ?? '' : '', pref.size ? (tr ? 'yazı %' : 'text ') + pref.size + (tr ? '' : '%') : ''].filter(Boolean).map(esc).join(' · ')}</span><span></span><button class="btn ghost" data-act="site-rm" data-o="${esc(host)}">${icon('close', 14)}</button></div>`).join('')
+    : `<div class="d">${tr ? 'Henüz site bazında ayar yok.' : 'No per-site settings yet.'}</div>`;
+  return `<div class="row col"><div class="lbl"><div>${tr ? 'Site bazında ayarlar' : 'Per-site settings'}</div></div><div class="perms">${rows}</div></div>`;
+}
+
 const PERM_NAMES: Record<string, [string, string]> = {
   media: ['Kamera / mikrofon', 'Camera / microphone'], geolocation: ['Konum', 'Location'], notifications: ['Bildirimler', 'Notifications'],
   'clipboard-read': ['Pano', 'Clipboard'], midi: ['MIDI', 'MIDI'], midiSysex: ['MIDI', 'MIDI'], 'display-capture': ['Ekran paylaşımı', 'Screen sharing'], 'idle-detection': ['Boşta algılama', 'Idle detection'],
@@ -194,9 +204,10 @@ function render(): void {
     const extra = !q && c.id === 'background' ? backgroundWidgets() : '';
     const about = !q && c.id === 'updates' ? aboutSection() : '';
     const priv = !q && c.id === 'privacy' ? privacyWidgets() : !q && c.id === 'data' ? dataWidgets() : !q && c.id === 'input' ? inputWidgets() : '';
+    const sitesW = !q && c.id === 'appearance' ? siteWidgets() : '';
     const themeIO = !q && c.id === 'appearance' ? `<div class="row"><div class="lbl"><div>${esc(L('exportTheme'))} / ${esc(L('importTheme'))}</div><div class="d">${lang === 'tr' ? 'Görünüm ve arka plan ayarları (kendi görselin dahil) tek dosyada.' : 'Appearance and background settings (including your own image) in one file.'}</div></div><div class="ctl"><button class="btn" data-act="theme-export">${esc(L('exportTheme'))}</button><button class="btn" data-act="theme-import">${esc(L('importTheme'))}</button></div></div>` : '';
     const reset = !q ? `<div style="margin-top:12px;text-align:right"><button class="btn ghost" data-act="reset-cat" data-cat="${c.id}">${esc(L('resetDefaults'))}</button></div>` : '';
-    return `<section class="section"><h2>${icon(c.icon, 20)} ${esc(c[lang])}</h2><div class="card">${about}${rows}${extra}${themeIO}${priv}</div>${reset}</section>`;
+    return `<section class="section"><h2>${icon(c.icon, 20)} ${esc(c[lang])}</h2><div class="card">${about}${rows}${extra}${sitesW}${themeIO}${priv}</div>${reset}</section>`;
   }).join('');
   const preview = document.getElementById('bg-preview');
   if (preview) applyBackground(preview, settings);
@@ -296,7 +307,11 @@ main.addEventListener('click', async e => {
     await api.invoke('permissions.remove', b.dataset.o, b.dataset.p);
   } else if (act === 'perm-clear') api.invoke('permissions.clear');
   else if (act === 'lock-now') api.invoke('lock.now');
-  else if (act === 'key-rec') {
+  else if (act === 'site-rm') {
+    await api.invoke('sites.remove', t.closest<HTMLElement>('[data-o]')!.dataset.o);
+    sitePrefsList = await api.invoke('sites.list');
+    render();
+  } else if (act === 'key-rec') {
     recording = t.closest<HTMLElement>('[data-a]')!.dataset.a!;
     await api.invoke('keymap.record', true);
     render();
@@ -395,6 +410,7 @@ onEvent(async (name, payload) => {
   await loadPrivacy();
   await loadData();
   await loadKeymap();
+  sitePrefsList = await api.invoke('sites.list');
   document.title = L('settings');
   render();
 })();

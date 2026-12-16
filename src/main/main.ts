@@ -24,6 +24,7 @@ import { tiles } from './tiles';
 import { selectProfileFromArgs } from './profiles';
 import { lifecycle } from './lifecycle';
 import { keymap } from './keymap';
+import { sitePrefs } from './siteprefs';
 
 type SessionItem = { url: string; title?: string; pinned?: boolean; group?: string };
 
@@ -91,6 +92,7 @@ app.whenReady().then(() => {
   notes.init();
   stats.init();
   keymap.init();
+  sitePrefs.init();
   sessionStore = new JsonStore(path.join(app.getPath('userData'), 'session.json'), () => ({ urls: [], savedAt: 0 }), 1000);
 
   setupSession(session.defaultSession);
@@ -142,6 +144,7 @@ function flushAll(): void {
   notes.flush();
   stats.flush();
   keymap.flush();
+  sitePrefs.flush();
   sessionStore?.flush();
 }
 lifecycle.flushAll = flushAll;

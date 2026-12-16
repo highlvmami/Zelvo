@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app, clipboard, dialog, ipcMain, Menu, type IpcMainInvokeEvent } from 'electron';
 import { keymap } from './keymap';
+import { sitePrefs } from './siteprefs';
 import { DEFAULT_SHORTCUTS } from './shortcuts';
 import { ACTION_LABELS, DEFAULT_GESTURES } from '../shared/actions';
 import { recordingKeys } from './window';
@@ -400,6 +401,8 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'keymap.reset': (action: unknown) => keymap.resetShortcut(str(action, 60)),
     'keymap.setGesture': (code: unknown, action: unknown) => keymap.setGesture(str(code, 6), str(action, 60)),
     'keymap.resetAll': () => keymap.resetAll(),
+    'sites.list': () => sitePrefs.list(),
+    'sites.remove': (host: unknown) => sitePrefs.remove(str(host, 300)),
     'backup.files': () => BACKUP_FILES,
     'backup.export': (files: unknown) => exportBackup(win, Array.isArray(files) ? files.map(f => str(f, 60)) : [], lifecycle.flushAll),
     'backup.import': () => importBackup(win, lifecycle.flushAll),

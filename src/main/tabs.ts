@@ -4,6 +4,7 @@ import { app, BrowserWindow, Menu, WebContentsView, clipboard, shell, type WebCo
 import { history } from './history';
 import { fulltext } from './fulltext';
 import { stats } from './stats';
+import { sitePrefs, FONTS, SIZES } from './siteprefs';
 import { applyMedia, togglePip } from './pagetools';
 import { session } from 'electron';
 import { settings } from './settings-service';
@@ -134,6 +135,7 @@ export class TabManager {
     });
     wc.on('dom-ready', () => {
       this.onPageReady?.(wc);
+      if (!s.private) sitePrefs.applyText(wc);
       if (s.speed !== 1 || s.volume !== 1) applyMedia(wc, s.speed, s.volume);
     });
     wc.on('page-title-updated', (_e, title) => {
@@ -153,6 +155,8 @@ export class TabManager {
         history.record(url, wc.getTitle());
         stats.page(url);
       }
+      if (/^https?:/.test(url)) s.zoom = (settings.get<boolean>('sites.rememberZoom') && !s.private && sitePrefs.get(url).zoom) || Number(settings.get<string>('sites.defaultZoom')) / 100 || 1;
+      else s.zoom = 1;
       this.applyZoom(tab);
       sync();
     });
@@ -567,6 +571,27 @@ export class TabManager {
     this.alive(this.get(id))?.stop();
   }
 
+  // ---- per-site text (L6) ------------------------------------------------------
+  private siteTextMenu(tab: Tab): Electron.MenuItemConstructorOptions {
+    const tr = settings.get('general.language') === 'tr';
+    const wc = this.alive(tab)!;
+    const p = sitePrefs.get(tab.state.url);
+    const host = new URL(tab.state.url).hostname.replace(/^www\./, '');
+    const apply = (patch: { font?: string; size?: number }) => {
+      sitePrefs.set(tab.state.url, patch);
+      sitePrefs.applyText(wc);
+    };
+    return {
+      label: tr ? `Bu sitede yazı (${host})` : `Text on this site (${host})`,
+      submenu: [
+        { label: tr ? 'Sitenin yazı tipi' : "Site's own font", type: 'radio', checked: !p.font, click: () => apply({ font: '' }) },
+        ...FONTS.map(f => ({ label: f[tr ? 'tr' : 'en'], type: 'radio' as const, checked: p.font === f.id, click: () => apply({ font: f.id }) })),
+        { type: 'separator' },
+        ...SIZES.map(n => ({ label: (tr ? 'Yazı boyutu %' : 'Text size ') + n + (tr ? '' : '%'), type: 'radio' as const, checked: (p.size ?? 100) === n, click: () => apply({ size: n }) })),
+      ],
+    };
+  }
+
   // ---- zoom & find ----------------------------------------------------------
 
   private applyZoom(tab: Tab): void {
@@ -582,6 +607,7 @@ export class TabManager {
       const next = dir > 0 ? ZOOM_STEPS.find(z => z > cur + 0.001) : [...ZOOM_STEPS].reverse().find(z => z < cur - 0.001);
       tab.state.zoom = next ?? cur;
     }
+    if (settings.get<boolean>('sites.rememberZoom') && !tab.state.private) sitePrefs.set(tab.state.url, { zoom: Math.abs(tab.state.zoom - (Number(settings.get<string>('sites.defaultZoom')) / 100 || 1)) < 0.001 ? 1 : tab.state.zoom });
     this.applyZoom(tab);
     this.emit();
   }
@@ -897,6 +923,7 @@ export class TabManager {
         ] },
         { label: tr ? 'Okuma modu' : 'Reader mode', accelerator: 'Alt+R', click: () => this.onAction?.('page.reader') },
         { label: tr ? 'Telefona gönder (QR kod)' : 'Send to phone (QR code)', click: () => this.onAction?.('page.qr') },
+        ...(tab.state.private ? [] : [this.siteTextMenu(tab)]),
         { type: 'separator' },
       );
     }
