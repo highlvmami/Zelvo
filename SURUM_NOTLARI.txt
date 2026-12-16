@@ -1,6 +1,10 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v1.0.1 — Yeni logo (17.12.2026)
+-----------------------------------------------
+- Uygulama, kurulum dosyası ve simgeler "Path" logosuna geçti.
+
 v1.0.0 — Aşama 7 tamam: Cihazlar ve ek özellikler (17.12.2026)
 -----------------------------------------------
 Yeni
