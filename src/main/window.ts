@@ -1,0 +1,177 @@
+import path from 'node:path';
+import { app, BrowserWindow, Menu, nativeTheme, screen, type WebContents } from 'electron';
+import { JsonStore } from './store';
+import { TabManager, NEWTAB_URL, PRELOAD_INTERNAL } from './tabs';
+import { ShortcutMap } from './shortcuts';
+import { settings } from './settings-service';
+import { bookmarks } from './bookmarks';
+import { downloads } from './downloads';
+import { updater } from './updater';
+
+interface WindowState {
+  width: number;
+  height: number;
+  x?: number;
+  y?: number;
+  maximized: boolean;
+}
+
+export interface BrowserWindowContext {
+  win: BrowserWindow;
+  tabs: TabManager;
+  runAction: (action: string) => void;
+}
+
+const shortcuts = new ShortcutMap();
+
+function titleBarColors(): { color: string; symbolColor: string; height: number } {
+  const dark = nativeTheme.shouldUseDarkColors;
+  return { color: '#00000000', symbolColor: dark ? '#E5E7EB' : '#1F2937', height: settings.get<boolean>('appearance.compact') ? 34 : 40 };
+}
+
+export function createBrowserWindow(initialUrls: string[]): BrowserWindowContext {
+  const stateStore = new JsonStore<WindowState>(path.join(app.getPath('userData'), 'window-state.json'), () => ({ width: 1280, height: 820, maximized: false }));
+  const st = stateStore.get();
+  const visible = st.x !== undefined && st.y !== undefined && screen.getAllDisplays().some(d => {
+    const b = d.workArea;
+    return st.x! >= b.x - 50 && st.y! >= b.y - 50 && st.x! < b.x + b.width && st.y! < b.y + b.height;
+  });
+
+  const win = new BrowserWindow({
+    width: st.width,
+    height: st.height,
+    x: visible ? st.x : undefined,
+    y: visible ? st.y : undefined,
+    minWidth: 480,
+    minHeight: 360,
+    show: false,
+    title: 'Zelvo',
+    icon: path.join(app.getAppPath(), 'build', 'icon.png'),
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#16181D' : '#F3F4F6',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: titleBarColors(),
+    webPreferences: {
+      preload: path.join(app.getAppPath(), 'dist', 'preload', 'ui.js'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      spellcheck: false,
+    },
+  });
+  Menu.setApplicationMenu(null);
+  if (st.maximized) win.maximize();
+
+  const saveState = () => {
+    if (win.isDestroyed() || win.isMinimized()) return;
+    const maximized = win.isMaximized();
+    const b = maximized ? stateStore.get() : { ...win.getBounds(), maximized };
+    stateStore.set({ width: b.width, height: b.height, x: b.x, y: b.y, maximized });
+  };
+  win.on('resize', saveState);
+  win.on('move', saveState);
+  win.on('close', () => stateStore.flush());
+
+  const ui = win.webContents;
+  const send = (channel: string, ...args: unknown[]) => {
+    if (!ui.isDestroyed()) ui.send(channel, ...args);
+  };
+
+  const tabs = new TabManager(win, PRELOAD_INTERNAL(app.getAppPath()), () => send('ui:tabs', tabs.snapshot()));
+
+  const runAction = (action: string): void => {
+    const wc = tabs.activeContents();
+    switch (action) {
+      case 'tab.new': tabs.create(NEWTAB_URL); send('ui:focus-address'); break;
+      case 'tab.close': if (tabs.active()) tabs.close(tabs.active()!.id); break;
+      case 'tab.reopen': tabs.reopenClosed(); break;
+      case 'tab.next': tabs.activateRelative(1); break;
+      case 'tab.prev': tabs.activateRelative(-1); break;
+      case 'tab.duplicate': if (tabs.active()) tabs.duplicate(tabs.active()!.id); break;
+      case 'nav.back': tabs.back(); break;
+      case 'nav.forward': tabs.forward(); break;
+      case 'nav.reload': tabs.reload(); break;
+      case 'nav.hardReload': tabs.reload(undefined, true); break;
+      case 'nav.home': tabs.navigate(settings.get<string>('general.homepage') || NEWTAB_URL); break;
+      case 'nav.stop': tabs.stop(); break;
+      case 'ui.focusAddress': ui.focus(); send('ui:focus-address'); break;
+      case 'ui.find': ui.focus(); send('ui:find'); break;
+      case 'ui.toggleBookmarksBar': settings.set('appearance.showBookmarksBar', !settings.get<boolean>('appearance.showBookmarksBar')); break;
+      case 'zoom.in': tabs.zoom(1); break;
+      case 'zoom.out': tabs.zoom(-1); break;
+      case 'zoom.reset': tabs.zoom(0); break;
+      case 'page.print': wc?.print(); break;
+      case 'page.save': if (wc) wc.downloadURL(wc.getURL()); break;
+      case 'app.devtools': if (wc && settings.get<boolean>('advanced.devtools')) wc.toggleDevTools(); break;
+      case 'app.devtoolsUI': ui.toggleDevTools(); break;
+      case 'app.fullscreen': win.setFullScreen(!win.isFullScreen()); break;
+      case 'open.history': tabs.openInternal('history'); break;
+      case 'open.downloads': tabs.openInternal('downloads'); break;
+      case 'open.bookmarks': tabs.openInternal('bookmarks'); break;
+      case 'open.settings': tabs.openInternal('settings'); break;
+      case 'open.about': tabs.openInActiveOrNew('zelvo://settings/#updates'); break;
+      case 'bookmark.toggle': {
+        const url = wc?.getURL();
+        if (url && !url.startsWith('zelvo://')) {
+          if (bookmarks.find(url)) bookmarks.removeByUrl(url);
+          else bookmarks.add(url, wc!.getTitle());
+        }
+        break;
+      }
+      case 'update.install': updater.install(); break;
+      case 'app.quit': win.close(); break;
+      default:
+        if (action.startsWith('tab.index.')) tabs.activateIndex(Number(action.slice(10)));
+    }
+  };
+
+  const onInput = (contents: WebContents) => {
+    contents.on('before-input-event', (e, input) => {
+      if (input.type !== 'keyDown') return;
+      const action = shortcuts.match(input);
+      if (!action) return;
+      e.preventDefault();
+      runAction(action);
+    });
+  };
+  onInput(ui);
+  tabs.onContentsCreated = onInput;
+
+  win.on('app-command', (_e, cmd) => {
+    if (cmd === 'browser-backward') tabs.back();
+    if (cmd === 'browser-forward') tabs.forward();
+  });
+
+  win.on('enter-full-screen', () => send('ui:window-fullscreen', true));
+  win.on('leave-full-screen', () => send('ui:window-fullscreen', false));
+
+  const applyTheme = () => {
+    nativeTheme.themeSource = settings.get<'system' | 'light' | 'dark'>('appearance.theme');
+    try {
+      win.setTitleBarOverlay(titleBarColors());
+    } catch {
+      /* not supported */
+    }
+  };
+  applyTheme();
+  nativeTheme.on('updated', applyTheme);
+  settings.on('change', (key: string) => {
+    if (key === 'appearance.theme' || key === 'appearance.compact' || key === '*') applyTheme();
+  });
+
+  updater.on('status', s => send('ui:update', s));
+  downloads.on('change', () => send('ui:downloads', downloads.activeCount()));
+  downloads.on('started', () => send('ui:download-started'));
+  bookmarks.on('change', () => send('ui:bookmarks'));
+
+  win.once('ready-to-show', () => win.show());
+  win.loadFile(path.join(app.getAppPath(), 'dist', 'ui', 'index.html'));
+  ui.once('did-finish-load', () => {
+    const urls = initialUrls.length ? initialUrls : [NEWTAB_URL];
+    urls.forEach((u, i) => tabs.create(u, { active: i === 0 }));
+  });
+  // The UI document must never navigate away.
+  ui.on('will-navigate', e => e.preventDefault());
+  ui.setWindowOpenHandler(() => ({ action: 'deny' }));
+
+  return { win, tabs, runAction };
+}

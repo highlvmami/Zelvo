@@ -1,0 +1,112 @@
+import path from 'node:path';
+import { app } from 'electron';
+import { JsonStore } from './store';
+import { settings } from './settings-service';
+import type { HistoryEntry } from '../shared/types';
+
+interface HistoryData {
+  nextId: number;
+  entries: HistoryEntry[];
+}
+
+const MAX_ENTRIES = 100_000;
+const DAY = 86_400_000;
+
+class HistoryService {
+  private store!: JsonStore<HistoryData>;
+
+  init(): void {
+    this.store = new JsonStore(path.join(app.getPath('userData'), 'history.json'), () => ({ nextId: 1, entries: [] }), 1500);
+    this.prune();
+  }
+
+  private prune(): void {
+    const days = settings.get<number>('privacy.historyDays') || 90;
+    const limit = Date.now() - days * DAY;
+    this.store.update(d => {
+      d.entries = d.entries.filter(e => e.visitedAt >= limit).slice(-MAX_ENTRIES);
+    });
+  }
+
+  record(url: string, title: string): void {
+    if (!settings.get<boolean>('privacy.saveHistory')) return;
+    if (!/^https?:|^file:/.test(url)) return;
+    this.store.update(d => {
+      const last = d.entries[d.entries.length - 1];
+      if (last && last.url === url) {
+        last.visitedAt = Date.now();
+        if (title) last.title = title;
+        return;
+      }
+      const prevVisits = d.entries.reduce((n, e) => (e.url === url ? Math.max(n, e.visits) : n), 0);
+      d.entries.push({ id: d.nextId++, url, title: title || url, visitedAt: Date.now(), visits: prevVisits + 1 });
+      if (d.entries.length > MAX_ENTRIES) d.entries.splice(0, d.entries.length - MAX_ENTRIES);
+    });
+  }
+
+  updateTitle(url: string, title: string): void {
+    const d = this.store.get();
+    for (let i = d.entries.length - 1; i >= Math.max(0, d.entries.length - 20); i--) {
+      if (d.entries[i].url === url) {
+        d.entries[i].title = title;
+        this.store.update(() => {});
+        return;
+      }
+    }
+  }
+
+  list(query = '', offset = 0, limit = 200): HistoryEntry[] {
+    const q = query.trim().toLowerCase();
+    const out: HistoryEntry[] = [];
+    const entries = this.store.get().entries;
+    let skipped = 0;
+    for (let i = entries.length - 1; i >= 0 && out.length < limit; i--) {
+      const e = entries[i];
+      if (q && !e.title.toLowerCase().includes(q) && !e.url.toLowerCase().includes(q)) continue;
+      if (skipped++ < offset) continue;
+      out.push(e);
+    }
+    return out;
+  }
+
+  /** Ranked matches for the address bar: frecency (visits weighted by recency). */
+  suggest(query: string, limit = 6): HistoryEntry[] {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const best = new Map<string, { e: HistoryEntry; score: number }>();
+    const now = Date.now();
+    for (const e of this.store.get().entries) {
+      const url = e.url.toLowerCase();
+      const title = e.title.toLowerCase();
+      const bare = url.replace(/^https?:\/\/(www\.)?/, '');
+      let match = 0;
+      if (bare.startsWith(q)) match = 3;
+      else if (url.includes(q)) match = 1.5;
+      else if (title.includes(q)) match = 1;
+      if (!match) continue;
+      const ageDays = (now - e.visitedAt) / DAY;
+      const score = match * (1 + Math.log2(1 + e.visits)) * (1 / (1 + ageDays / 7));
+      const prev = best.get(e.url);
+      if (!prev || prev.score < score) best.set(e.url, { e, score });
+    }
+    return [...best.values()].sort((a, b) => b.score - a.score).slice(0, limit).map(x => x.e);
+  }
+
+  remove(id: number): void {
+    this.store.update(d => {
+      d.entries = d.entries.filter(e => e.id !== id);
+    });
+  }
+
+  clear(sinceMs?: number): void {
+    this.store.update(d => {
+      d.entries = sinceMs ? d.entries.filter(e => e.visitedAt < sinceMs) : [];
+    });
+  }
+
+  flush(): void {
+    this.store?.flush();
+  }
+}
+
+export const history = new HistoryService();

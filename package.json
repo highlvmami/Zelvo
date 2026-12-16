@@ -1,0 +1,84 @@
+{
+  "name": "zelvo",
+  "productName": "Zelvo",
+  "version": "0.1.0",
+  "description": "Zelvo — fast, private and deeply customizable desktop web browser.",
+  "main": "dist/main/main.js",
+  "author": "Muhammet Oruçoğlu",
+  "license": "MIT",
+  "homepage": "https://github.com/highlvmami/Zelvo",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/highlvmami/Zelvo.git"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:prod": "node scripts/build.mjs --prod",
+    "typecheck": "tsc --noEmit",
+    "start": "npm run build && electron .",
+    "test": "node --test \"tests/*.test.ts\"",
+    "icons": "node scripts/icons.mjs",
+    "dist": "npm run build:prod && electron-builder --win --x64",
+    "release": "npm run build:prod && electron-builder --win --x64 --publish always"
+  },
+  "build": {
+    "appId": "io.github.highlvmami.zelvo",
+    "productName": "Zelvo",
+    "copyright": "Copyright © 2026 Muhammet Oruçoğlu",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**",
+      "assets/**",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "build/installer.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "createDesktopShortcut": true,
+      "shortcutName": "Zelvo",
+      "artifactName": "Zelvo-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "highlvmami",
+        "repo": "Zelvo",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "png-to-ico": "^3.0.2",
+    "sharp": "^0.35.6",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "electron@45.7.0": true,
+    "sharp@0.35.6": true
+  }
+}

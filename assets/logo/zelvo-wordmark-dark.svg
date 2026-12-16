@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 256" width="760" height="256">
+<g>
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5B5FEF"/>
+      <stop offset="1" stop-color="#14B8A6"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E0F7F4"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="64" fill="url(#g1)"/>
+  <path d="M70 76 H178 Q190 76 182 86 L84 172 Q76 180 88 180 H186" fill="none" stroke="url(#g2)" stroke-width="28" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="186" cy="180" r="6" fill="#5B5FEF" opacity=".35"/>
+</g>
+<text x="290" y="170" font-family="Segoe UI, Inter, Arial, sans-serif" font-weight="700" font-size="140" letter-spacing="-4" fill="#F8FAFC">Zelvo</text></svg>

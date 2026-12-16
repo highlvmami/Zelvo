@@ -1,0 +1,215 @@
+import { app, ipcMain, Menu, type IpcMainInvokeEvent } from 'electron';
+import type { BrowserWindowContext } from './window';
+import { settings } from './settings-service';
+import { history } from './history';
+import { bookmarks } from './bookmarks';
+import { downloads } from './downloads';
+import { updater } from './updater';
+import { addCustom, listBuiltin, listCustom, removeCustom } from './backgrounds';
+import { SETTINGS, CATEGORIES } from '../shared/settings';
+import type { Rect, Suggestion } from '../shared/types';
+import { resolveInput, googleSearchUrl } from '../shared/url';
+import { NEWTAB_URL } from './tabs';
+
+type Handler = (...args: any[]) => unknown;
+
+function str(v: unknown, max = 4096): string {
+  return typeof v === 'string' ? v.slice(0, max) : '';
+}
+
+function num(v: unknown): number {
+  return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+}
+
+export function registerIpc(ctx: BrowserWindowContext): void {
+  const { win, tabs, runAction } = ctx;
+  const ui = win.webContents;
+
+  const appInfo = () => ({
+    version: app.getVersion(),
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+    v8: process.versions.v8,
+    platform: `${process.platform} ${process.arch}`,
+    packaged: app.isPackaged,
+  });
+
+  // ---------------------------------------------------------------- UI (browser chrome) API
+  const uiApi: Record<string, Handler> = {
+    'ready': () => ({ settings: settings.all(), tabs: tabs.snapshot(), app: appInfo(), update: updater.status, downloads: downloads.activeCount() }),
+    'tabs.new': (url?: unknown) => tabs.create(str(url) || NEWTAB_URL),
+    'tabs.close': (id: unknown) => tabs.close(num(id)),
+    'tabs.activate': (id: unknown) => tabs.activate(num(id)),
+    'tabs.move': (id: unknown, index: unknown) => tabs.move(num(id), num(index)),
+    'tabs.mute': (id: unknown) => tabs.toggleMute(num(id)),
+    'tabs.menu': (id: unknown) => {
+      const tid = num(id);
+      const tab = tabs.get(tid);
+      if (!tab) return;
+      const tr = settings.get('general.language') === 'tr';
+      Menu.buildFromTemplate([
+        { label: tr ? 'Yeni sekme' : 'New tab', click: () => tabs.create(NEWTAB_URL, { afterId: tid }) },
+        { label: tr ? 'Yeniden yükle' : 'Reload', click: () => tabs.reload(tid) },
+        { label: tr ? 'Çoğalt' : 'Duplicate', click: () => tabs.duplicate(tid) },
+        { label: tab.state.pinned ? (tr ? 'Sabitlemeyi kaldır' : 'Unpin') : (tr ? 'Sabitle' : 'Pin'), click: () => tabs.togglePin(tid) },
+        { label: tab.state.muted ? (tr ? 'Sesi aç' : 'Unmute site') : (tr ? 'Sesi kapat' : 'Mute site'), click: () => tabs.toggleMute(tid) },
+        { type: 'separator' },
+        { label: tr ? 'Diğer sekmeleri kapat' : 'Close other tabs', click: () => tabs.closeOthers(tid) },
+        { label: tr ? 'Sağdaki sekmeleri kapat' : 'Close tabs to the right', click: () => tabs.closeToRight(tid) },
+        { label: tr ? 'Kapat' : 'Close', click: () => tabs.close(tid) },
+        { type: 'separator' },
+        { label: tr ? 'Kapatılan sekmeyi geri aç' : 'Reopen closed tab', click: () => tabs.reopenClosed() },
+      ]).popup({ window: win });
+    },
+    'nav.go': (input: unknown) => tabs.navigate(str(input)),
+    'nav.goNewTab': (input: unknown) => tabs.create(resolveInput(str(input)).url, { afterId: tabs.active()?.id }),
+    'nav.back': () => tabs.back(),
+    'nav.forward': () => tabs.forward(),
+    'nav.reload': () => tabs.reload(),
+    'nav.stop': () => tabs.stop(),
+    'action': (name: unknown) => runAction(str(name, 100)),
+    'layout.bounds': (r: Rect) => tabs.setBounds({ x: num(r?.x), y: num(r?.y), width: num(r?.width), height: num(r?.height) }),
+    'layout.freeze': () => tabs.freeze(),
+    'layout.unfreeze': () => tabs.unfreeze(),
+    'suggest': (q: unknown): Suggestion[] => {
+      const query = str(q, 500).trim();
+      if (!query) return [];
+      const out: Suggestion[] = [];
+      const resolved = resolveInput(query);
+      if (resolved.kind === 'url') out.push({ type: 'url', url: resolved.url, title: resolved.url });
+      out.push({ type: 'search', url: googleSearchUrl(query), title: query });
+      const seen = new Set(out.map(s => s.url));
+      const lq = query.toLowerCase();
+      for (const b of bookmarks.list(query).slice(0, 3)) {
+        if (!seen.has(b.url)) { seen.add(b.url); out.push({ type: 'bookmark', url: b.url, title: b.title }); }
+      }
+      for (const h of history.suggest(lq, 6)) {
+        if (!seen.has(h.url)) { seen.add(h.url); out.push({ type: 'history', url: h.url, title: h.title }); }
+      }
+      // A strong history match beats the plain search row.
+      return out.slice(0, 8);
+    },
+    'bookmarks.bar': () => bookmarks.list().slice(0, 60),
+    'bookmarks.isBookmarked': (url: unknown) => !!bookmarks.find(str(url)),
+    'bookmarks.open': (url: unknown, newTab: unknown) => {
+      const u = str(url);
+      if (!/^(https?|file|zelvo):/.test(u)) return;
+      if (newTab) tabs.create(u, { active: false, afterId: tabs.active()?.id });
+      else tabs.navigate(u);
+    },
+    'find': (text: unknown, forward: unknown, next: unknown) => tabs.find(str(text, 1000), forward !== false, !!next),
+    'find.stop': () => tabs.stopFind(),
+    'menu.main': (x: unknown, y: unknown) => {
+      const tr = settings.get('general.language') === 'tr';
+      const z = Math.round((tabs.active()?.state.zoom ?? 1) * 100);
+      Menu.buildFromTemplate([
+        { label: tr ? 'Yeni sekme' : 'New tab', accelerator: 'Ctrl+T', click: () => runAction('tab.new') },
+        { label: tr ? 'Kapatılan sekmeyi geri aç' : 'Reopen closed tab', accelerator: 'Ctrl+Shift+T', click: () => runAction('tab.reopen') },
+        { type: 'separator' },
+        { label: tr ? 'Geçmiş' : 'History', accelerator: 'Ctrl+H', click: () => runAction('open.history') },
+        { label: tr ? 'İndirmeler' : 'Downloads', accelerator: 'Ctrl+J', click: () => runAction('open.downloads') },
+        { label: tr ? 'Yer imleri' : 'Bookmarks', accelerator: 'Ctrl+Shift+O', click: () => runAction('open.bookmarks') },
+        { type: 'separator' },
+        { label: `${tr ? 'Yakınlaştır' : 'Zoom in'}  (${z}%)`, accelerator: 'Ctrl+=', click: () => runAction('zoom.in') },
+        { label: tr ? 'Uzaklaştır' : 'Zoom out', accelerator: 'Ctrl+-', click: () => runAction('zoom.out') },
+        { label: tr ? 'Gerçek boyut' : 'Actual size', accelerator: 'Ctrl+0', click: () => runAction('zoom.reset') },
+        { label: tr ? 'Tam ekran' : 'Full screen', accelerator: 'F11', click: () => runAction('app.fullscreen') },
+        { type: 'separator' },
+        { label: tr ? 'Sayfada bul…' : 'Find in page…', accelerator: 'Ctrl+F', click: () => runAction('ui.find') },
+        { label: tr ? 'Yazdır…' : 'Print…', accelerator: 'Ctrl+P', click: () => runAction('page.print') },
+        { label: tr ? 'Sayfayı farklı kaydet…' : 'Save page as…', accelerator: 'Ctrl+S', click: () => runAction('page.save') },
+        { label: tr ? 'Geliştirici araçları' : 'Developer tools', accelerator: 'F12', enabled: settings.get<boolean>('advanced.devtools'), click: () => runAction('app.devtools') },
+        { type: 'separator' },
+        { label: tr ? 'Ayarlar' : 'Settings', accelerator: 'Ctrl+,', click: () => runAction('open.settings') },
+        { label: tr ? 'Zelvo hakkında' : 'About Zelvo', click: () => runAction('open.about') },
+        { type: 'separator' },
+        { label: tr ? 'Çıkış' : 'Exit', accelerator: 'Ctrl+Shift+Q', click: () => runAction('app.quit') },
+      ]).popup({ window: win, x: Math.round(num(x)), y: Math.round(num(y)) });
+    },
+    'settings.set': (key: unknown, value: unknown) => settings.set(str(key, 100), value),
+  };
+
+  ipcMain.handle('ui', (e: IpcMainInvokeEvent, method: string, ...args: unknown[]) => {
+    if (e.sender !== ui) throw new Error('forbidden');
+    const fn = uiApi[method];
+    if (!fn) throw new Error('unknown method ' + method);
+    return fn(...args);
+  });
+
+  // ---------------------------------------------------------------- Internal pages API (zelvo://)
+  const internalApi: Record<string, Handler> = {
+    'settings.all': () => settings.all(),
+    'settings.schema': () => ({ settings: SETTINGS, categories: CATEGORIES }),
+    'settings.set': (key: unknown, value: unknown) => settings.set(str(key, 100), value),
+    'settings.reset': (key?: unknown) => settings.reset(typeof key === 'string' ? key : undefined),
+    'bg.builtin': () => listBuiltin(),
+    'bg.custom': () => listCustom(),
+    'bg.add': async () => {
+      const added = await addCustom(win);
+      if (added.length) {
+        settings.set('background.custom', added[0]);
+        settings.set('background.source', 'custom');
+      }
+      return added;
+    },
+    'bg.remove': (id: unknown) => {
+      removeCustom(str(id, 200));
+      if (settings.get('background.custom') === id) settings.set('background.custom', '');
+    },
+    'history.list': (q: unknown, offset: unknown) => history.list(str(q, 500), num(offset)),
+    'history.remove': (id: unknown) => history.remove(num(id)),
+    'history.clear': (sinceMs: unknown) => history.clear(num(sinceMs) || undefined),
+    'bookmarks.list': (q: unknown) => bookmarks.list(str(q, 500)),
+    'bookmarks.add': (url: unknown, title: unknown) => bookmarks.add(str(url), str(title, 500)),
+    'bookmarks.update': (id: unknown, patch: unknown) => bookmarks.update(str(id, 100), (patch ?? {}) as object),
+    'bookmarks.remove': (id: unknown) => bookmarks.remove(str(id, 100)),
+    'bookmarks.move': (id: unknown, idx: unknown) => bookmarks.move(str(id, 100), num(idx)),
+    'downloads.list': () => downloads.list(),
+    'downloads.pause': (id: unknown) => downloads.pause(str(id, 100)),
+    'downloads.resume': (id: unknown) => downloads.resume(str(id, 100)),
+    'downloads.cancel': (id: unknown) => downloads.cancel(str(id, 100)),
+    'downloads.open': (id: unknown) => downloads.open(str(id, 100)),
+    'downloads.show': (id: unknown) => downloads.showInFolder(str(id, 100)),
+    'downloads.remove': (id: unknown) => downloads.remove(str(id, 100)),
+    'downloads.clear': () => downloads.clearFinished(),
+    'downloads.chooseDir': async () => {
+      const dir = await downloads.chooseDirectory(win);
+      if (dir) settings.set('downloads.directory', dir);
+      return dir;
+    },
+    'update.status': () => updater.status,
+    'update.check': () => updater.check(),
+    'update.download': () => updater.download(),
+    'update.install': () => updater.install(),
+    'app.info': () => appInfo(),
+    'nav.open': (url: unknown, newTab: unknown) => {
+      const u = resolveInput(str(url)).url;
+      if (newTab) tabs.create(u, { afterId: tabs.active()?.id });
+      else tabs.navigate(u);
+    },
+  };
+
+  ipcMain.handle('internal', (e: IpcMainInvokeEvent, method: string, ...args: unknown[]) => {
+    const frameUrl = e.senderFrame?.url ?? '';
+    // Only top-level internal pages hosted in one of our tabs may use this API.
+    if (!frameUrl.startsWith('zelvo://') || e.senderFrame !== e.sender.mainFrame || !tabs.allContents().includes(e.sender)) {
+      throw new Error('forbidden');
+    }
+    const fn = internalApi[method];
+    if (!fn) throw new Error('unknown method ' + method);
+    return fn(...args);
+  });
+
+  // Push events to the UI and to open internal pages.
+  const broadcast = (name: string, payload?: unknown) => {
+    if (!ui.isDestroyed()) ui.send('ui:event', name, payload);
+    for (const wc of tabs.allContents()) {
+      if (!wc.isDestroyed() && wc.getURL().startsWith('zelvo://')) wc.send('internal:event', name, payload);
+    }
+  };
+  settings.on('change', (_k, _v, all) => broadcast('settings', all));
+  downloads.on('change', () => broadcast('downloads'));
+  bookmarks.on('change', () => broadcast('bookmarks'));
+  updater.on('status', s => broadcast('update', s));
+}

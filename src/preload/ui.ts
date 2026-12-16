@@ -1,0 +1,11 @@
+import { contextBridge, ipcRenderer } from 'electron';
+
+const CHANNELS = ['ui:tabs', 'ui:event', 'ui:focus-address', 'ui:find', 'ui:find-result', 'ui:fullscreen', 'ui:window-fullscreen', 'ui:update', 'ui:downloads', 'ui:download-started', 'ui:bookmarks'];
+
+contextBridge.exposeInMainWorld('zelvoUI', {
+  invoke: (method: string, ...args: unknown[]) => ipcRenderer.invoke('ui', method, ...args),
+  on: (channel: string, cb: (...args: unknown[]) => void) => {
+    if (!CHANNELS.includes(channel)) return;
+    ipcRenderer.on(channel, (_e, ...args) => cb(...args));
+  },
+});
