@@ -1,6 +1,18 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v0.7.0 — Aşama 7 (ilk bölüm): Ek araçlar (17.12.2026)
+-----------------------------------------------
+Yeni (Menü > Araçlar)
+- Zamanlayıcı, alarm ve pomodoro; süre dolunca bildirim.
+- RSS okuyucu (RSS 2.0 ve Atom).
+- Sayfayı çevrimdışı okumaya kaydetme.
+- Geliştirici araçları: JSON görüntüleyici, renk seçici, sayfada cetvel.
+- Sayfaya yapışkan not: not o sayfaya tekrar girince geri gelir.
+Sınırlamalar
+- Zamanlayıcı ve alarm yalnızca Zelvo açıkken çalışır.
+- Yapışkan notlar gizli sekmelerde kullanılmaz; tek sayfalık sitelerde adres sayfa yenilenmeden değişirse not yenilemede görünür.
+
 v0.6.0 — Aşama 6: Büyük özellikler (17.12.2026)
 -----------------------------------------------
 Yeni

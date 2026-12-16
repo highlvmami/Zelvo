@@ -40,7 +40,7 @@ Arama her zaman doğrudan Google'ın kendi sayfasında yapılır.
 
 Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [veri ve profiller](docs/screenshots/data-profiles.png) · [fare hareketleri](docs/screenshots/gestures.png) · [QR ile telefona gönderme](docs/screenshots/qr.png) · [odak modu](docs/screenshots/focus.png) · [çevrimdışı mini oyun](docs/screenshots/offline-game.png)
 
-### Özellikler (şu an çalışanlar — v0.6)
+### Özellikler (şu an çalışanlar — v0.7)
 
 **Gezinme**
 - Sekmeler: sürükleyerek sıralama, sabitleme, sesi kapatma, çoğaltma, kapatılanı geri açma (Ctrl+Shift+T), orta tıkla kapatma
@@ -64,6 +64,10 @@ Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [ver
 - Otomasyon kaydedici: tıklama ve yazıları kaydedip yeniden oynatma (şifre ve kart alanları kaydedilmez)
 - Kendi eklenti biçimimiz: yalnızca bildirdiği sitelerde, yalıtılmış çalışır ([örnek](examples/uzantilar/sayfa-sayaci))
 - Sayfadan istemediğin öğeleri tıklayarak gizleme
+
+**Ek araçlar**
+- Zamanlayıcı, alarm, pomodoro · RSS okuyucu · çevrimdışı okuma için sayfa kaydetme
+- Yapışkan notlar · JSON görüntüleyici, renk seçici, cetvel
 
 **Veri ve detaylar**
 - Chrome, Edge, Brave, Vivaldi ve Chromium'dan yer imi ve geçmiş aktarma; HTML yer imi dosyası içe/dışa aktarma (şifreler aktarılmaz)
@@ -194,7 +198,7 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 
 See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png), [setup wizard](docs/screenshots/welcome.png), [data and profiles](docs/screenshots/data-profiles.png), [gestures](docs/screenshots/gestures.png)).
 
-### Features (working today — v0.6)
+### Features (working today — v0.7)
 
 **Browsing**
 - Tabs: drag to reorder, pin, mute, duplicate, reopen closed tab (Ctrl+Shift+T), middle-click to close
@@ -218,6 +222,10 @@ See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/scr
 - Automation recorder: record clicks and typing and replay them (password and card fields are never recorded)
 - Our own extension format: runs isolated, only on the sites it declares ([example](examples/uzantilar/sayfa-sayaci))
 - Hide unwanted page elements with a click
+
+**Extra tools**
+- Timers, alarms, pomodoro · RSS reader · save pages for offline reading
+- Sticky notes · JSON viewer, colour picker, ruler
 
 **Data & details**
 - Import bookmarks and history from Chrome, Edge, Brave, Vivaldi and Chromium; import/export HTML bookmark files (passwords are not imported)
