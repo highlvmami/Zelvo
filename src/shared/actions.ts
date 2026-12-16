@@ -32,6 +32,8 @@ export const ACTION_LABELS: Record<string, [string, string]> = {
   'open.kit': ['Geliştirici araçları', 'Developer tools'],
   'page.sticky': ['Sayfaya yapışkan not ekle', 'Add a sticky note'],
   'page.ruler': ['Cetvel', 'Ruler'],
+  'open.passwords': ['Şifreler', 'Passwords'],
+  'page.fillPassword': ['Şifreyi doldur', 'Fill password'],
   'open.board': ['Araştırma panosu', 'Research board'],
   'open.watch': ['Sayfa takipçisi', 'Page watcher'],
   'page.hideElement': ['Sayfadan öğe gizle', 'Hide a page element'],

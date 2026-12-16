@@ -17,6 +17,7 @@ import { recorder } from './recorder';
 import { timers } from './timers';
 import { offline } from './offline';
 import { stickies } from './stickies';
+import { vault } from './vault';
 import { settings } from './settings-service';
 import { bookmarks } from './bookmarks';
 import { downloads } from './downloads';
@@ -192,6 +193,18 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'page.ruler': {
         const wc = tabs.activeContents();
         if (wc && /^(https?|file):/.test(wc.getURL())) stickies.ruler(wc, tr());
+        break;
+      }
+      case 'open.passwords': tabs.openInternal('passwords'); break;
+      case 'page.fillPassword': {
+        const wc = tabs.activeContents();
+        if (!wc) break;
+        vault.fill(wc).then(r => {
+          if (r === 'locked') {
+            tabs.openInternal('passwords');
+            toast(tr() ? 'Önce şifre kasasının kilidini aç.' : 'Unlock the password vault first.');
+          } else if (r === 'none') toast(tr() ? 'Bu site için kayıt ya da giriş alanı yok.' : 'No entry or login field for this site.');
+        });
         break;
       }
       case 'open.macros': tabs.openInternal('macros'); break;

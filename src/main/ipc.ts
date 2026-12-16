@@ -12,6 +12,7 @@ import { recorder } from './recorder';
 import { extensions } from './extensions';
 import { offline } from './offline';
 import { rss } from './rss';
+import { vault } from './vault';
 import { timers } from './timers';
 import { boardToMarkdown } from '../shared/boardexport';
 import { DEFAULT_SHORTCUTS } from './shortcuts';
@@ -234,10 +235,12 @@ export function registerIpc(ctx: BrowserWindowContext): void {
           { label: tr ? 'Araştırma panosu' : 'Research board', click: () => runAction('open.board') },
           { label: recorder.recording ? (tr ? 'Kaydı bitir' : 'Stop recording') : (tr ? 'Kaydı başlat' : 'Start recording'), click: () => runAction('macro.record') },
           { label: tr ? 'Otomasyonlar' : 'Automations', click: () => runAction('open.macros') },
+          { label: tr ? 'Şifreler' : 'Passwords', click: () => runAction('open.passwords') },
           { label: tr ? 'Geliştirici araçları' : 'Developer tools', click: () => runAction('open.kit') },
           { label: tr ? 'Çevrimdışı okumaya kaydet' : 'Save for offline reading', click: () => runAction('page.saveOffline') },
           { label: tr ? 'Sayfaya yapışkan not ekle' : 'Add a sticky note', click: () => runAction('page.sticky') },
           { label: tr ? 'Cetvel' : 'Ruler', click: () => runAction('page.ruler') },
+          { label: tr ? 'Şifreyi doldur' : 'Fill password', click: () => runAction('page.fillPassword') },
           { label: tr ? 'Çevrimdışı sayfalar' : 'Offline pages', click: () => runAction('open.offline') },
           { label: tr ? 'RSS okuyucu' : 'RSS reader', click: () => runAction('open.rss') },
           { label: tr ? 'Zamanlayıcı ve alarm' : 'Timers and alarms', click: () => runAction('open.timers') },
@@ -428,6 +431,19 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'logs.open': () => shell.openPath(logDir()),
     'default.status': () => isDefaultBrowser(),
     'default.make': () => makeDefault(),
+    'vault.state': () => vault.state(),
+    'vault.create': (m: unknown) => vault.create(str(m, 200)),
+    'vault.unlock': (m: unknown) => vault.unlock(str(m, 200)),
+    'vault.lock': () => vault.lock(),
+    'vault.list': () => vault.list(),
+    'vault.password': (id: unknown) => vault.password(str(id, 100)),
+    'vault.put': (e: unknown) => {
+      const o = (e ?? {}) as Record<string, unknown>;
+      return vault.put({ id: str(o.id, 100), site: str(o.site, 300), username: str(o.username, 300), password: str(o.password, 500), note: str(o.note, 2000) });
+    },
+    'vault.remove': (id: unknown) => vault.remove(str(id, 100)),
+    'vault.copy': (id: unknown) => vault.copy(str(id, 100)),
+    'vault.generate': () => vault.generate(),
     'rss.sources': () => rss.sources(),
     'rss.add': (url: unknown) => rss.add(str(url)),
     'rss.remove': (url: unknown) => rss.remove(str(url)),
@@ -577,4 +593,5 @@ export function registerIpc(ctx: BrowserWindowContext): void {
   recorder.on('change', () => broadcast('macros'));
   timers.on('change', () => broadcast('timers'));
   offline.on('change', () => broadcast('offline'));
+  vault.on('change', () => broadcast('vault'));
 }
