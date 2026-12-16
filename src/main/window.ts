@@ -13,6 +13,7 @@ import { keymap } from './keymap';
 import { installGestures } from './gestures';
 import { elementHider } from './elementhider';
 import { watcher } from './watcher';
+import { recorder } from './recorder';
 import { settings } from './settings-service';
 import { bookmarks } from './bookmarks';
 import { downloads } from './downloads';
@@ -169,6 +170,18 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'tab.reopen': tabs.reopenClosed(); break;
       case 'open.watch': tabs.openInternal('watch'); break;
       case 'open.board': tabs.openInternal('board'); break;
+      case 'open.macros': tabs.openInternal('macros'); break;
+      case 'macro.record': {
+        if (recorder.recording) {
+          const n = recorder.stop();
+          toast(n ? (tr() ? `Kayıt tamam: ${n} adım. Araçlar › Otomasyonlar.` : `Recorded ${n} steps. Tools › Automations.`) : (tr() ? 'Kaydedilecek bir adım olmadı.' : 'Nothing was recorded.'));
+          break;
+        }
+        const wc = tabs.activeContents();
+        if (!wc || tabs.active()!.state.private || !recorder.start(wc)) return toast(tr() ? 'Bu sayfada kayıt yapılamıyor.' : 'This page cannot be recorded.');
+        send('ui:toast', { text: tr() ? 'Kayıt sürüyor: tıklamaların ve yazdıkların kaydediliyor (şifreler hariç).' : 'Recording your clicks and typing (not passwords).', action: { label: tr() ? 'Bitir' : 'Stop', id: 'macro.record' }, sticky: true });
+        break;
+      }
       case 'page.watch': {
         const t = tabs.active();
         if (!t || t.state.private || !watcher.add(t.state.url, t.state.title)) return toast(tr() ? 'Bu sayfa takip edilemiyor.' : 'This page cannot be watched.');

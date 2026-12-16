@@ -8,6 +8,7 @@ import { sitePrefs } from './siteprefs';
 import { elementHider } from './elementhider';
 import { watcher } from './watcher';
 import { boards } from './board';
+import { recorder } from './recorder';
 import { boardToMarkdown } from '../shared/boardexport';
 import { DEFAULT_SHORTCUTS } from './shortcuts';
 import { ACTION_LABELS, DEFAULT_GESTURES } from '../shared/actions';
@@ -227,6 +228,8 @@ export function registerIpc(ctx: BrowserWindowContext): void {
           { label: tr ? 'Bu sayfayı takip et' : 'Watch this page', click: () => runAction('page.watch') },
           { label: tr ? 'Sayfa takipçisi' : 'Page watcher', click: () => runAction('open.watch') },
           { label: tr ? 'Araştırma panosu' : 'Research board', click: () => runAction('open.board') },
+          { label: recorder.recording ? (tr ? 'Kaydı bitir' : 'Stop recording') : (tr ? 'Kaydı başlat' : 'Start recording'), click: () => runAction('macro.record') },
+          { label: tr ? 'Otomasyonlar' : 'Automations', click: () => runAction('open.macros') },
           { type: 'separator' },
           { label: tr ? 'Medya' : 'Media', enabled: !!tabs.active(), submenu: tabs.active() ? tabs.mediaMenu(tabs.active()!.id) : [] },
           { type: 'separator' },
@@ -414,6 +417,17 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'logs.open': () => shell.openPath(logDir()),
     'default.status': () => isDefaultBrowser(),
     'default.make': () => makeDefault(),
+    'macro.list': () => recorder.list(),
+    'macro.rename': (id: unknown, name: unknown) => recorder.rename(str(id, 100), str(name, 80)),
+    'macro.remove': (id: unknown) => recorder.remove(str(id, 100)),
+    'macro.run': async (id: unknown) => {
+      const tr = settings.get('general.language') === 'tr';
+      tabs.create('about:blank', { active: true });
+      const wc = tabs.activeContents();
+      if (!wc) return;
+      const failed = await recorder.run(str(id, 100), wc);
+      if (!ui.isDestroyed()) ui.send('ui:toast', failed === 0 ? (tr ? 'Otomasyon tamamlandı.' : 'Automation finished.') : (tr ? `Otomasyon ${failed}. adımda durdu.` : `Automation stopped at step ${failed}.`));
+    },
     'board.list': () => boards.list(),
     'board.create': (name: unknown) => boards.create(str(name, 60)),
     'board.rename': (id: unknown, name: unknown) => boards.rename(str(id, 100), str(name, 60)),
@@ -531,4 +545,5 @@ export function registerIpc(ctx: BrowserWindowContext): void {
   notes.on('change', (id: string) => broadcast('notes', id));
   watcher.on('change', () => broadcast('watch'));
   boards.on('change', () => broadcast('board'));
+  recorder.on('change', () => broadcast('macros'));
 }

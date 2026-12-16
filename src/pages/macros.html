@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    .m { padding: 12px 18px; margin-bottom: 10px; }
+    .top { display: flex; align-items: center; gap: 10px; }
+    .top input { flex: 1; min-width: 0; border: 1px solid transparent; background: transparent; color: inherit; font: inherit; font-weight: 600; padding: 4px 6px; border-radius: 6px; }
+    .top input:hover, .top input:focus { border-color: var(--border); }
+    ol { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+    li { word-break: break-all; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="page-head"><h1 id="h"></h1></div>
+    <p class="k" id="info"></p>
+    <div id="list"></div>
+  </div>
+  <script src="macros.js"></script>
+</body>
+</html>

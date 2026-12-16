@@ -23,6 +23,8 @@ export const ACTION_LABELS: Record<string, [string, string]> = {
   'page.screenshotFull': ['Tüm sayfanın ekran görüntüsü', 'Full page screenshot'],
   'page.reader': ['Okuma modu', 'Reader mode'],
   'page.watch': ['Bu sayfayı takip et', 'Watch this page'],
+  'macro.record': ['Otomasyon kaydını başlat/bitir', 'Start/stop recording'],
+  'open.macros': ['Otomasyonlar', 'Automations'],
   'open.board': ['Araştırma panosu', 'Research board'],
   'open.watch': ['Sayfa takipçisi', 'Page watcher'],
   'page.hideElement': ['Sayfadan öğe gizle', 'Hide a page element'],
