@@ -7,6 +7,8 @@ import { keymap } from './keymap';
 import { sitePrefs } from './siteprefs';
 import { elementHider } from './elementhider';
 import { watcher } from './watcher';
+import { boards } from './board';
+import { boardToMarkdown } from '../shared/boardexport';
 import { DEFAULT_SHORTCUTS } from './shortcuts';
 import { ACTION_LABELS, DEFAULT_GESTURES } from '../shared/actions';
 import { recordingKeys } from './window';
@@ -224,6 +226,7 @@ export function registerIpc(ctx: BrowserWindowContext): void {
           { label: tr ? 'Sayfadan öğe gizle…' : 'Hide a page element…', click: () => runAction('page.hideElement') },
           { label: tr ? 'Bu sayfayı takip et' : 'Watch this page', click: () => runAction('page.watch') },
           { label: tr ? 'Sayfa takipçisi' : 'Page watcher', click: () => runAction('open.watch') },
+          { label: tr ? 'Araştırma panosu' : 'Research board', click: () => runAction('open.board') },
           { type: 'separator' },
           { label: tr ? 'Medya' : 'Media', enabled: !!tabs.active(), submenu: tabs.active() ? tabs.mediaMenu(tabs.active()!.id) : [] },
           { type: 'separator' },
@@ -411,6 +414,21 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'logs.open': () => shell.openPath(logDir()),
     'default.status': () => isDefaultBrowser(),
     'default.make': () => makeDefault(),
+    'board.list': () => boards.list(),
+    'board.create': (name: unknown) => boards.create(str(name, 60)),
+    'board.rename': (id: unknown, name: unknown) => boards.rename(str(id, 100), str(name, 60)),
+    'board.remove': (id: unknown) => boards.remove(str(id, 100)),
+    'board.addCard': (id: unknown, card: unknown) => boards.addCard(str(id, 100), (card ?? {}) as object),
+    'board.updateCard': (id: unknown, card: unknown, patch: unknown) => boards.updateCard(str(id, 100), str(card, 100), (patch ?? {}) as object),
+    'board.removeCard': (id: unknown, card: unknown) => boards.removeCard(str(id, 100), str(card, 100)),
+    'board.export': async (id: unknown) => {
+      const b = boards.list().find(x => x.id === str(id, 100));
+      if (!b) return false;
+      const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), b.name.replace(/[\\/:*?"<>|]/g, '-') + '.md'), filters: [{ name: 'Markdown', extensions: ['md'] }] });
+      if (r.canceled || !r.filePath) return false;
+      fs.writeFileSync(r.filePath, boardToMarkdown(b.name, b.cards));
+      return true;
+    },
     'watch.list': () => watcher.list(),
     'watch.add': (url: unknown) => watcher.add(str(url), ''),
     'watch.remove': (id: unknown) => watcher.remove(str(id, 100)),
@@ -512,4 +530,5 @@ export function registerIpc(ctx: BrowserWindowContext): void {
   permissions.onChange = () => broadcast('permissions');
   notes.on('change', (id: string) => broadcast('notes', id));
   watcher.on('change', () => broadcast('watch'));
+  boards.on('change', () => broadcast('board'));
 }

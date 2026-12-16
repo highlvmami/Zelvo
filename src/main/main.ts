@@ -28,6 +28,7 @@ import { keymap } from './keymap';
 import { sitePrefs } from './siteprefs';
 import { elementHider } from './elementhider';
 import { watcher } from './watcher';
+import { boards } from './board';
 
 type SessionItem = { url: string; title?: string; pinned?: boolean; group?: string };
 
@@ -106,6 +107,7 @@ app.whenReady().then(() => {
   sitePrefs.init();
   elementHider.init();
   watcher.init();
+  boards.init();
   sessionStore = new JsonStore(path.join(app.getPath('userData'), 'session.json'), () => ({ urls: [], savedAt: 0 }), 1000);
 
   setupSession(session.defaultSession);
@@ -163,6 +165,7 @@ function flushAll(): void {
   sitePrefs.flush();
   elementHider.flush();
   watcher.flush();
+  boards.flush();
   sessionStore?.flush();
 }
 lifecycle.flushAll = flushAll;

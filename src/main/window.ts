@@ -168,6 +168,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'tab.close': if (tabs.active()) tabs.close(tabs.active()!.id); break;
       case 'tab.reopen': tabs.reopenClosed(); break;
       case 'open.watch': tabs.openInternal('watch'); break;
+      case 'open.board': tabs.openInternal('board'); break;
       case 'page.watch': {
         const t = tabs.active();
         if (!t || t.state.private || !watcher.add(t.state.url, t.state.title)) return toast(tr() ? 'Bu sayfa takip edilemiyor.' : 'This page cannot be watched.');

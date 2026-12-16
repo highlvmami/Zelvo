@@ -6,6 +6,7 @@ import { fulltext } from './fulltext';
 import { stats } from './stats';
 import { sitePrefs, FONTS, SIZES } from './siteprefs';
 import { elementHider } from './elementhider';
+import { boards } from './board';
 import { applyMedia, togglePip } from './pagetools';
 import { session } from 'electron';
 import { settings } from './settings-service';
@@ -887,6 +888,7 @@ export class TabManager {
       items.push(
         { label: tr ? 'Kopyala' : 'Copy', role: 'copy' },
         { label: (tr ? 'Google\'da ara: "' : 'Search Google for "') + (q.length > 30 ? q.slice(0, 30) + '…' : q) + '"', click: () => this.create(r.kind === 'url' ? r.url : resolveInput(q, filtersFromSettings(settings.all())).url, { afterId: tab.id }) },
+        { label: tr ? 'Araştırma panosuna ekle' : 'Add to research board', click: () => boards.addCard('', { text: p.selectionText.trim(), url: wc.getURL(), title: wc.getTitle() }) },
         { type: 'separator' },
       );
     }
@@ -926,6 +928,7 @@ export class TabManager {
         { label: tr ? 'Okuma modu' : 'Reader mode', accelerator: 'Alt+R', click: () => this.onAction?.('page.reader') },
         { label: tr ? 'Telefona gönder (QR kod)' : 'Send to phone (QR code)', click: () => this.onAction?.('page.qr') },
         ...(tab.state.private ? [] : [this.siteTextMenu(tab), { label: tr ? 'Bu sitede öğe gizle…' : 'Hide an element on this site…', click: () => this.onAction?.('page.hideElement') }, { label: tr ? 'Bu sayfayı takip et' : 'Watch this page', click: () => this.onAction?.('page.watch') }]),
+        { label: tr ? 'Araştırma panosuna ekle' : 'Add to research board', click: () => boards.addCard('', { url: wc.getURL(), title: wc.getTitle() }) },
         { type: 'separator' },
       );
     }
