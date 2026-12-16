@@ -53,6 +53,11 @@ export class TabManager {
 
   constructor(private win: BrowserWindow, private preloadPath: string, private onChange: () => void) {
     setInterval(() => this.sleepIdle(), 60_000).unref();
+    setInterval(() => this.enforceMemory(), 20_000).unref();
+    this.limitNetwork();
+    settings.on('change', (key: string) => {
+      if (key === 'tabs.netLimit' || key === '*') this.limitNetwork();
+    });
   }
 
   get lang(): Lang {
@@ -141,6 +146,7 @@ export class TabManager {
     wc.on('dom-ready', () => {
       this.onPageReady?.(wc);
       if (!s.private) sitePrefs.applyText(wc);
+      this.throttle(wc);
       elementHider.apply(wc);
       if (!s.private) stickies.apply(wc, settings.get('general.language') === 'tr');
       if (!s.private) extensions.apply(wc);
@@ -393,6 +399,42 @@ export class TabManager {
       if (tab.state.sleeping || tab.lastActive > limit) continue;
       if (tab.state.pinned && !pinnedToo) continue;
       this.sleep(tab.id);
+    }
+  }
+
+  /** M9: one background tab per round, oldest first, while the whole app is over the limit. */
+  private enforceMemory(): void {
+    const limit = settings.get<number>('tabs.memoryLimit');
+    if (!limit) return;
+    const used = app.getAppMetrics().reduce((sum, p) => sum + p.memory.workingSetSize, 0) / 1024;
+    if (used <= limit) return;
+    const oldest = this.tabs
+      .filter(t => !t.state.sleeping && !t.state.pinned && !t.state.audible && !this.isVisible(t) && !t.state.url.startsWith('zelvo://'))
+      .sort((a, b) => a.lastActive - b.lastActive)[0];
+    if (oldest) this.sleep(oldest.id);
+  }
+
+  private limitNetwork(): void {
+    for (const t of this.tabs) {
+      const wc = this.alive(t);
+      if (wc) this.throttle(wc);
+    }
+  }
+
+  /** Chromium's own network emulation, per tab (session-wide emulation does not throttle). */
+  private throttle(wc: WebContents): void {
+    const bytes = settings.get<number>('tabs.netLimit') * 1024;
+    try {
+      if (!wc.debugger.isAttached()) {
+        if (!bytes) return;
+        wc.debugger.attach('1.3');
+      }
+      if (!bytes) return void wc.debugger.detach();
+      void wc.debugger.sendCommand('Network.enable').then(() =>
+        wc.debugger.sendCommand('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: bytes, uploadThroughput: bytes }),
+      ).catch(() => {});
+    } catch {
+      /* developer tools may already hold the debugger */
     }
   }
 
@@ -922,6 +964,8 @@ export class TabManager {
       );
     }
     if (p.mediaType === 'video' || p.mediaType === 'audio') {
+      // Only plain files; streamed (blob:/MSE) and DRM media is left alone.
+      if (/^https?:/.test(p.srcURL)) items.push({ label: p.mediaType === 'video' ? (tr ? 'Videoyu indir' : 'Download video') : (tr ? 'Sesi indir' : 'Download audio'), click: () => wc.downloadURL(p.srcURL) });
       items.push(...this.mediaMenu(tab.id), { type: 'separator' });
     }
     if (!p.isEditable && /^https?:/.test(wc.getURL())) {

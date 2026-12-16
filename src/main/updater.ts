@@ -17,6 +17,10 @@ class Updater extends EventEmitter {
   }
 
   init(): void {
+    if (process.env.PORTABLE_EXECUTABLE_DIR) {
+      this.set({ state: 'dev', message: 'Portable copy: download new versions from the releases page.' });
+      return;
+    }
     if (!app.isPackaged) {
       this.set({ state: 'dev', message: 'Development build: updates are disabled.' });
       return;
@@ -38,7 +42,7 @@ class Updater extends EventEmitter {
   }
 
   async check(): Promise<UpdateStatus> {
-    if (!app.isPackaged) return this.status;
+    if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_DIR) return this.status;
     try {
       await autoUpdater.checkForUpdates();
     } catch (e) {

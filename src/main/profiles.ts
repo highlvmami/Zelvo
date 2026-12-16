@@ -35,6 +35,9 @@ function save(list: Profile[]): void {
 
 /** Must run before anything reads app.getPath('userData'). */
 export function selectProfileFromArgs(argv: string[]): void {
+  // M10: the portable build keeps everything next to the exe.
+  const portable = process.env.PORTABLE_EXECUTABLE_DIR;
+  if (portable) app.setPath('userData', path.join(portable, 'ZelvoVeri'));
   root = app.getPath('userData');
   const arg = argv.find(a => a.startsWith('--profile='))?.slice(10) ?? 'default';
   if (arg !== 'default' && /^[a-z0-9-]{1,40}$/.test(arg) && listProfiles().some(p => p.id === arg)) {
