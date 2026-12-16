@@ -30,6 +30,7 @@ import { elementHider } from './elementhider';
 import { watcher } from './watcher';
 import { boards } from './board';
 import { recorder } from './recorder';
+import { extensions } from './extensions';
 
 type SessionItem = { url: string; title?: string; pinned?: boolean; group?: string };
 
@@ -110,6 +111,7 @@ app.whenReady().then(() => {
   watcher.init();
   boards.init();
   recorder.init();
+  extensions.init();
   sessionStore = new JsonStore(path.join(app.getPath('userData'), 'session.json'), () => ({ urls: [], savedAt: 0 }), 1000);
 
   setupSession(session.defaultSession);
@@ -169,6 +171,7 @@ function flushAll(): void {
   watcher.flush();
   boards.flush();
   recorder.flush();
+  extensions.flush();
   sessionStore?.flush();
 }
 lifecycle.flushAll = flushAll;

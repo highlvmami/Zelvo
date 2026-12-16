@@ -1,0 +1,8 @@
+{
+  "name": "Kelime sayacı",
+  "version": "1.0.0",
+  "description": "Wikipedia makalelerinin köşesinde kelime sayısını gösterir.",
+  "matches": ["https://*.wikipedia.org/wiki/*"],
+  "js": ["sayac.js"],
+  "css": ["sayac.css"]
+}

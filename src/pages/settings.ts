@@ -107,6 +107,16 @@ function hiddenWidgets(): string {
   return `<div class="row col"><div class="lbl"><div>${tr ? 'Gizlenen öğeler' : 'Hidden elements'}</div></div><div class="perms">${rows}</div></div>`;
 }
 
+interface Ext { id: string; name: string; version: string; description: string; matches: string[]; js: string[]; enabled: boolean }
+let exts: Ext[] = [];
+let extMsg = '';
+function extWidgets(): string {
+  const tr = lang === 'tr';
+  const rows = exts.length ? exts.map(e => `<div class="perm"><span class="o" title="${esc(e.matches.join('\n'))}"><b>${esc(e.name)}</b> ${esc(e.version)}<br><span class="d">${esc(e.description || e.matches.join(', '))}</span></span><span>${e.js.length ? (tr ? 'betik + stil' : 'script + style') : (tr ? 'yalnız stil' : 'style only')}</span><label class="chk"><input type="checkbox" data-ext="${esc(e.id)}" ${e.enabled ? 'checked' : ''}/> ${tr ? 'Açık' : 'On'}</label><button class="btn ghost" data-act="ext-rm" data-o="${esc(e.id)}">${icon('trash', 14)}</button></div>`).join('')
+    : `<div class="d">${tr ? 'Kurulu eklenti yok.' : 'No extensions installed.'}</div>`;
+  return `<div class="row col"><div class="lbl"><div>${tr ? 'Zelvo eklentileri' : 'Zelvo extensions'}</div><div class="d">${tr ? 'İçinde zelvo-extension.json olan bir klasörden kurulur ve yalnızca orada yazan sitelerde çalışır. Chrome eklentileri desteklenmez. Gizli sekmelerde çalışmaz.' : 'Installed from a folder containing zelvo-extension.json; runs only on the sites listed there. Chrome extensions are not supported. Never runs in private tabs.'}</div></div><div class="perms">${rows}</div><div><button class="btn" data-act="ext-add">${tr ? 'Klasörden kur…' : 'Install from folder…'}</button> <span class="msg">${esc(extMsg)}</span></div></div>`;
+}
+
 let isDefault = false;
 function defaultWidgets(): string {
   const tr = lang === 'tr';
@@ -222,7 +232,7 @@ function render(): void {
     const rows = matches.filter(m => m.category === c.id).map(d => rowHtml(d, q)).join('');
     const extra = !q && c.id === 'background' ? backgroundWidgets() : '';
     const about = !q && c.id === 'updates' ? aboutSection() : '';
-    const priv = !q && c.id === 'privacy' ? privacyWidgets() : !q && c.id === 'data' ? dataWidgets() : !q && c.id === 'input' ? inputWidgets() : !q && c.id === 'advanced' ? advancedWidgets() : !q && c.id === 'general' ? defaultWidgets() : !q && c.id === 'tools' ? hiddenWidgets() : '';
+    const priv = !q && c.id === 'privacy' ? privacyWidgets() : !q && c.id === 'data' ? dataWidgets() : !q && c.id === 'input' ? inputWidgets() : !q && c.id === 'advanced' ? advancedWidgets() : !q && c.id === 'general' ? defaultWidgets() : !q && c.id === 'tools' ? extWidgets() + hiddenWidgets() : '';
     const sitesW = !q && c.id === 'appearance' ? siteWidgets() : '';
     const themeIO = !q && c.id === 'appearance' ? `<div class="row"><div class="lbl"><div>${esc(L('exportTheme'))} / ${esc(L('importTheme'))}</div><div class="d">${lang === 'tr' ? 'Görünüm ve arka plan ayarları (kendi görselin dahil) tek dosyada.' : 'Appearance and background settings (including your own image) in one file.'}</div></div><div class="ctl"><button class="btn" data-act="theme-export">${esc(L('exportTheme'))}</button><button class="btn" data-act="theme-import">${esc(L('importTheme'))}</button></div></div>` : '';
     const reset = !q ? `<div style="margin-top:12px;text-align:right"><button class="btn ghost" data-act="reset-cat" data-cat="${c.id}">${esc(L('resetDefaults'))}</button></div>` : '';
@@ -328,7 +338,16 @@ main.addEventListener('click', async e => {
   else if (act === 'lock-now') api.invoke('lock.now');
   else if (act === 'logs-open') api.invoke('logs.open');
   else if (act === 'make-default') api.invoke('default.make');
-  else if (act === 'hidden-rm') {
+  else if (act === 'ext-add') {
+    const r = await api.invoke<{ ok: boolean; error?: string }>('ext.install');
+    extMsg = r.error ? (lang === 'tr' ? 'Bu klasörde geçerli bir eklenti yok.' : 'No valid extension in that folder.') : '';
+    exts = await api.invoke('ext.list');
+    render();
+  } else if (act === 'ext-rm') {
+    await api.invoke('ext.remove', t.closest<HTMLElement>('[data-o]')!.dataset.o);
+    exts = await api.invoke('ext.list');
+    render();
+  } else if (act === 'hidden-rm') {
     await api.invoke('hidden.remove', t.closest<HTMLElement>('[data-o]')!.dataset.o);
     hiddenList = await api.invoke('hidden.list');
     render();
@@ -438,6 +457,7 @@ onEvent(async (name, payload) => {
   sitePrefsList = await api.invoke('sites.list');
   isDefault = await api.invoke<boolean>('default.status');
   hiddenList = await api.invoke('hidden.list');
+  exts = await api.invoke('ext.list');
   document.title = L('settings');
   render();
 })();
@@ -488,4 +508,11 @@ window.addEventListener('blur', () => {
 window.addEventListener('focus', async () => {
   isDefault = await api.invoke<boolean>('default.status');
   if (activeCat === 'general') render();
+});
+
+main.addEventListener('change', async e => {
+  const box = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-ext]');
+  if (!box) return;
+  await api.invoke('ext.toggle', box.dataset.ext, box.checked);
+  exts = await api.invoke('ext.list');
 });

@@ -9,6 +9,7 @@ import { elementHider } from './elementhider';
 import { watcher } from './watcher';
 import { boards } from './board';
 import { recorder } from './recorder';
+import { extensions } from './extensions';
 import { boardToMarkdown } from '../shared/boardexport';
 import { DEFAULT_SHORTCUTS } from './shortcuts';
 import { ACTION_LABELS, DEFAULT_GESTURES } from '../shared/actions';
@@ -417,6 +418,10 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'logs.open': () => shell.openPath(logDir()),
     'default.status': () => isDefaultBrowser(),
     'default.make': () => makeDefault(),
+    'ext.list': () => extensions.list(),
+    'ext.install': () => extensions.install(win),
+    'ext.toggle': (id: unknown, on: unknown) => extensions.toggle(str(id, 40), on === true),
+    'ext.remove': (id: unknown) => extensions.remove(str(id, 40)),
     'macro.list': () => recorder.list(),
     'macro.rename': (id: unknown, name: unknown) => recorder.rename(str(id, 100), str(name, 80)),
     'macro.remove': (id: unknown) => recorder.remove(str(id, 100)),

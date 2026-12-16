@@ -7,6 +7,7 @@ import { stats } from './stats';
 import { sitePrefs, FONTS, SIZES } from './siteprefs';
 import { elementHider } from './elementhider';
 import { boards } from './board';
+import { extensions } from './extensions';
 import { applyMedia, togglePip } from './pagetools';
 import { session } from 'electron';
 import { settings } from './settings-service';
@@ -139,6 +140,7 @@ export class TabManager {
       this.onPageReady?.(wc);
       if (!s.private) sitePrefs.applyText(wc);
       elementHider.apply(wc);
+      if (!s.private) extensions.apply(wc);
       if (s.speed !== 1 || s.volume !== 1) applyMedia(wc, s.speed, s.volume);
     });
     wc.on('page-title-updated', (_e, title) => {
