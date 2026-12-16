@@ -14,7 +14,38 @@ let builtin: Img[] = [];
 let custom: Img[] = [];
 let update: UpdateStatus = { state: 'idle' };
 let info: Record<string, string | boolean> = {};
-let activeCat: CategoryId = (location.hash.slice(1) as CategoryId) || 'general';
+let activeCat: CategoryId = (location.hash.slice(1).split('/')[0] as CategoryId) || 'general';
+let focusKey = decodeURIComponent(location.hash.split('/')[1] ?? '');
+interface Perm { origin: string; permission: string; allow: boolean }
+let perms: Perm[] = [];
+let lockInfo = { hasPassword: false, active: false };
+let adStats = { ads: 0, trackers: 0, updated: 0 };
+let pageCount = 0;
+let lockMsg = '';
+
+async function loadPrivacy(): Promise<void> {
+  [perms, lockInfo, adStats, pageCount] = await Promise.all([
+    api.invoke<Perm[]>('permissions.list'), api.invoke<typeof lockInfo>('lock.status'),
+    api.invoke<typeof adStats>('adblock.stats'), api.invoke<number>('fulltext.count'),
+  ]);
+}
+
+const PERM_NAMES: Record<string, [string, string]> = {
+  media: ['Kamera / mikrofon', 'Camera / microphone'], geolocation: ['Konum', 'Location'], notifications: ['Bildirimler', 'Notifications'],
+  'clipboard-read': ['Pano', 'Clipboard'], midi: ['MIDI', 'MIDI'], midiSysex: ['MIDI', 'MIDI'], 'display-capture': ['Ekran paylaşımı', 'Screen sharing'], 'idle-detection': ['Boşta algılama', 'Idle detection'],
+};
+
+function privacyWidgets(): string {
+  const tr = lang === 'tr';
+  const date = adStats.updated ? new Date(adStats.updated).toLocaleString(lang) : (tr ? 'henüz indirilmedi (yerleşik kısa liste kullanılıyor)' : 'not downloaded yet (using the built-in short list)');
+  const ad = `<div class="row"><div class="lbl"><div>${tr ? 'Filtre listeleri' : 'Filter lists'}</div><div class="d">EasyList: ${adStats.ads.toLocaleString(lang)} · EasyPrivacy: ${adStats.trackers.toLocaleString(lang)} ${tr ? 'kural' : 'rules'} · ${esc(date)}</div></div><div class="ctl"><button class="btn" data-act="ad-refresh">${tr ? 'Şimdi güncelle' : 'Update now'}</button></div></div>`;
+  const ft = `<div class="row"><div class="lbl"><div>${tr ? 'Sayfa metni dizini' : 'Page text index'}</div><div class="d">${pageCount.toLocaleString(lang)} ${tr ? 'sayfa dizinlendi. Geçmiş sayfasında “Sayfa içeriğinde ara” ile kullanılır.' : 'pages indexed. Used by “Search page content” on the History page.'}</div></div><div class="ctl"><button class="btn danger" data-act="ft-clear">${tr ? 'Dizini temizle' : 'Clear index'}</button></div></div>`;
+  const permRows = perms.length ? perms.map(p => `<div class="perm"><span class="o">${esc(p.origin)}</span><span>${esc(PERM_NAMES[p.permission]?.[tr ? 0 : 1] ?? p.permission)}</span><span class="${p.allow ? 'ok' : 'no'}">${p.allow ? (tr ? 'İzin verildi' : 'Allowed') : (tr ? 'Engellendi' : 'Blocked')}</span><button class="btn ghost" data-act="perm-rm" data-o="${esc(p.origin)}" data-p="${esc(p.permission)}">${icon('close', 14)}</button></div>`).join('') : `<div class="d">${tr ? 'Kayıtlı site izni yok.' : 'No saved site permissions.'}</div>`;
+  const pm = `<div class="row col"><div class="lbl"><div>${tr ? 'Site izinleri' : 'Site permissions'}</div></div><div class="perms">${permRows}</div>${perms.length ? `<div><button class="btn danger" data-act="perm-clear">${tr ? 'Tümünü sıfırla' : 'Reset all'}</button></div>` : ''}</div>`;
+  const lk = `<div class="row col"><div class="lbl"><div>${tr ? 'Kilit ekranı şifresi' : 'Lock screen password'}</div><div class="d">${lockInfo.hasPassword ? (tr ? 'Şifre belirlendi. Değiştirmek için önce mevcut şifreyi girin; yeni şifreyi boş bırakırsanız kilit kaldırılır.' : 'A password is set. Enter the current one to change it; leave the new one empty to remove the lock.') : (tr ? 'Kilit ekranını kullanmak için bir şifre belirleyin (en az 4 karakter). Şifre değil, yalnızca tuzlanmış scrypt özeti saklanır.' : 'Set a password to use the lock screen (at least 4 characters). Only a salted scrypt hash is stored.')}</div></div>
+    <form class="lockform" data-form="lock">${lockInfo.hasPassword ? `<input type="password" name="cur" placeholder="${tr ? 'Mevcut şifre' : 'Current password'}" autocomplete="off" />` : ''}<input type="password" name="next" placeholder="${tr ? 'Yeni şifre' : 'New password'}" autocomplete="off" /><input type="password" name="again" placeholder="${tr ? 'Yeni şifre (tekrar)' : 'Repeat new password'}" autocomplete="off" /><button class="btn primary">${tr ? 'Kaydet' : 'Save'}</button>${lockInfo.active ? `<button type="button" class="btn" data-act="lock-now">${tr ? 'Şimdi kilitle' : 'Lock now'}</button>` : ''}<span class="msg">${esc(lockMsg)}</span></form></div>`;
+  return ad + ft + pm + lk;
+}
 
 function highlight(text: string, q: string): string {
   const safe = esc(text);
@@ -103,13 +134,47 @@ function render(): void {
     const rows = matches.filter(m => m.category === c.id).map(d => rowHtml(d, q)).join('');
     const extra = !q && c.id === 'background' ? backgroundWidgets() : '';
     const about = !q && c.id === 'updates' ? aboutSection() : '';
+    const priv = !q && c.id === 'privacy' ? privacyWidgets() : '';
     const themeIO = !q && c.id === 'appearance' ? `<div class="row"><div class="lbl"><div>${esc(L('exportTheme'))} / ${esc(L('importTheme'))}</div><div class="d">${lang === 'tr' ? 'Görünüm ve arka plan ayarları (kendi görselin dahil) tek dosyada.' : 'Appearance and background settings (including your own image) in one file.'}</div></div><div class="ctl"><button class="btn" data-act="theme-export">${esc(L('exportTheme'))}</button><button class="btn" data-act="theme-import">${esc(L('importTheme'))}</button></div></div>` : '';
     const reset = !q ? `<div style="margin-top:12px;text-align:right"><button class="btn ghost" data-act="reset-cat" data-cat="${c.id}">${esc(L('resetDefaults'))}</button></div>` : '';
-    return `<section class="section"><h2>${icon(c.icon, 20)} ${esc(c[lang])}</h2><div class="card">${about}${rows}${extra}${themeIO}</div>${reset}</section>`;
+    return `<section class="section"><h2>${icon(c.icon, 20)} ${esc(c[lang])}</h2><div class="card">${about}${rows}${extra}${themeIO}${priv}</div>${reset}</section>`;
   }).join('');
   const preview = document.getElementById('bg-preview');
   if (preview) applyBackground(preview, settings);
+  if (focusKey) {
+    const row = main.querySelector<HTMLElement>(`[data-row="${CSS.escape(focusKey)}"]`);
+    focusKey = '';
+    if (row) {
+      row.scrollIntoView({ block: 'center' });
+      row.classList.add('flash');
+    }
+  }
 }
+
+window.addEventListener('hashchange', () => {
+  activeCat = (location.hash.slice(1).split('/')[0] as CategoryId) || 'general';
+  focusKey = decodeURIComponent(location.hash.split('/')[1] ?? '');
+  qInput.value = '';
+  render();
+});
+
+main.addEventListener('submit', async e => {
+  e.preventDefault();
+  const form = e.target as HTMLFormElement;
+  if (form.dataset.form !== 'lock') return;
+  const fd = new FormData(form);
+  const tr = lang === 'tr';
+  const next = String(fd.get('next') ?? '');
+  if (next !== String(fd.get('again') ?? '')) lockMsg = tr ? 'Yeni şifreler aynı değil.' : 'New passwords do not match.';
+  else {
+    const r = await api.invoke<{ ok: boolean; error?: string }>('lock.setPassword', String(fd.get('cur') ?? ''), next);
+    lockMsg = r.ok ? (next ? (tr ? 'Şifre kaydedildi.' : 'Password saved.') : (tr ? 'Kilit kaldırıldı.' : 'Lock removed.'))
+      : r.error === 'wrong' ? (tr ? 'Mevcut şifre yanlış.' : 'Current password is wrong.') : (tr ? 'Şifre en az 4 karakter olmalı.' : 'Use at least 4 characters.');
+    if (r.ok && next && !settings['privacy.lockEnabled']) await api.invoke('settings.set', 'privacy.lockEnabled', true);
+  }
+  await loadPrivacy();
+  render();
+});
 
 // ---- interactions -----------------------------------------------------------
 main.addEventListener('input', e => {
@@ -152,6 +217,20 @@ main.addEventListener('click', async e => {
   } else if (act === 'choose-dir') api.invoke('downloads.chooseDir');
   else if (act === 'check') api.invoke('update.check');
   else if (act === 'theme-export') api.invoke('theme.export');
+  else if (act === 'ad-refresh') {
+    (t.closest('button') as HTMLButtonElement).disabled = true;
+    await api.invoke('adblock.refresh');
+    await loadPrivacy();
+    render();
+  } else if (act === 'ft-clear') {
+    await api.invoke('fulltext.clear');
+    await loadPrivacy();
+    render();
+  } else if (act === 'perm-rm') {
+    const b = t.closest<HTMLElement>('[data-o]')!;
+    await api.invoke('permissions.remove', b.dataset.o, b.dataset.p);
+  } else if (act === 'perm-clear') api.invoke('permissions.clear');
+  else if (act === 'lock-now') api.invoke('lock.now');
   else if (act === 'theme-import') api.invoke('theme.import');
   else if (act === 'download') api.invoke('update.download');
   else if (act === 'install') api.invoke('update.install');
@@ -192,7 +271,11 @@ document.addEventListener('pointerup', () => {
     main.scrollTop = top;
   }
 });
-onEvent((name, payload) => {
+onEvent(async (name, payload) => {
+  if (name === 'permissions') {
+    await loadPrivacy();
+    if (activeCat === 'privacy') render();
+  }
   if (name === 'update') {
     update = payload as UpdateStatus;
     if (activeCat === 'updates') render();
@@ -204,6 +287,7 @@ onEvent((name, payload) => {
   [builtin, custom, update, info] = await Promise.all([
     api.invoke<Img[]>('bg.builtin'), api.invoke<Img[]>('bg.custom'), api.invoke<UpdateStatus>('update.status'), api.invoke<Record<string, string>>('app.info'),
   ]);
+  await loadPrivacy();
   document.title = L('settings');
   render();
 })();

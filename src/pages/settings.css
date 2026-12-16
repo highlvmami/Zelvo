@@ -47,3 +47,15 @@ input[type=color] { width: 44px; height: 30px; border: 1px solid var(--border); 
 .about img { width: 64px; height: 64px; }
 .about .v { color: var(--muted); font-size: 12.5px; }
 .no-results { text-align: center; color: var(--muted); padding: 60px; }
+
+.row.col { flex-direction: column; align-items: stretch; gap: 10px; }
+.perms { display: flex; flex-direction: column; gap: 2px; }
+.perms .d { color: var(--muted); font-size: 12.5px; }
+.perm { display: grid; grid-template-columns: 1fr 160px 110px 32px; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
+.perm .o { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.perm .ok { color: #16a34a; } .perm .no { color: var(--danger); }
+.lockform { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lockform input { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; background: transparent; color: var(--text); min-width: 170px; }
+.lockform .msg { color: var(--muted); font-size: 12.5px; }
+.row.flash { animation: flash 1.6s ease; }
+@keyframes flash { 0%, 40% { background: color-mix(in srgb, var(--accent) 16%, transparent); } }

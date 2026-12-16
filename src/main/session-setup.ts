@@ -3,6 +3,8 @@ import { settings } from './settings-service';
 import { downloads } from './downloads';
 import { handleProtocol } from './protocol';
 import { originOf } from '../shared/url';
+import { permissions } from './permissions';
+import { adblock } from './adblock';
 
 /** A plain Chrome user agent: some sites (e.g. Google sign-in) refuse embedded-browser UAs. */
 export function cleanUserAgent(ua: string): string {
@@ -23,13 +25,18 @@ const PERM_LABEL: Record<string, { tr: string; en: string }> = {
   'idle-detection': { tr: 'boşta olduğunu algılamak', en: 'detect when you are idle' },
 };
 
-// Decisions remembered for this run. Persistent per-site permissions arrive with D4.
-const decisions = new Map<string, boolean>();
+let webviewGuard = false;
 
-export function setupSession(ses: Session): void {
+export function setupSession(ses: Session, opts: { ephemeral?: boolean } = {}): void {
+  const eph = !!opts.ephemeral;
   ses.setUserAgent(cleanUserAgent(ses.getUserAgent()));
   handleProtocol(ses);
   downloads.attach(ses);
+
+  ses.webRequest.onBeforeRequest((details, cb) => {
+    const page = details.webContents && !details.webContents.isDestroyed() ? details.webContents.getURL() : '';
+    cb({ cancel: adblock.check(details.url, page, details.resourceType, details.webContentsId) });
+  });
 
   ses.webRequest.onBeforeSendHeaders((details, cb) => {
     const h = details.requestHeaders;
@@ -41,15 +48,15 @@ export function setupSession(ses: Session): void {
   ses.setPermissionCheckHandler((_wc, permission, origin) => {
     if (ALWAYS_ALLOW.has(permission)) return true;
     if (origin.startsWith('zelvo://')) return true;
-    return decisions.get(origin + '|' + permission) === true;
+    return permissions.get(origin, permission, eph) === true;
   });
 
   ses.setPermissionRequestHandler(async (wc, permission, callback, details) => {
     if (ALWAYS_ALLOW.has(permission)) return callback(true);
     const origin = originOf(details.requestingUrl || wc.getURL());
     if (!ASKABLE.has(permission) || !settings.get<boolean>('privacy.askPermissions') || !origin) return callback(false);
-    const key = origin + '|' + permission;
-    if (decisions.has(key)) return callback(decisions.get(key)!);
+    const known = permissions.get(origin, permission, eph);
+    if (known !== undefined) return callback(known);
     const lang = settings.get<string>('general.language') === 'en' ? 'en' : 'tr';
     const label = PERM_LABEL[permission]?.[lang] ?? permission;
     const win = BrowserWindow.fromWebContents(wc) ?? BrowserWindow.getAllWindows()[0];
@@ -60,17 +67,22 @@ export function setupSession(ses: Session): void {
       cancelId: 1,
       title: 'Zelvo',
       message: lang === 'tr' ? `${origin} şunu istiyor: ${label}` : `${origin} wants to ${label}`,
-      checkboxLabel: lang === 'tr' ? 'Bu oturum boyunca hatırla' : 'Remember for this session',
+      checkboxLabel: eph || !settings.get<boolean>('privacy.rememberPermissions')
+        ? (lang === 'tr' ? 'Bu oturum boyunca hatırla' : 'Remember for this session')
+        : (lang === 'tr' ? 'Bu site için hatırla' : 'Remember for this site'),
       checkboxChecked: true,
     };
     const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
     const allow = r.response === 0;
-    if (r.checkboxChecked) decisions.set(key, allow);
+    if (r.checkboxChecked) permissions.set(origin, permission, allow, eph);
     callback(allow);
   });
 
   // Never let pages attach <webview> or similar privileged guests.
-  app.on('web-contents-created', (_e, contents) => {
-    contents.on('will-attach-webview', e => e.preventDefault());
-  });
+  if (!webviewGuard) {
+    webviewGuard = true;
+    app.on('web-contents-created', (_e, contents) => {
+      contents.on('will-attach-webview', e => e.preventDefault());
+    });
+  }
 }

@@ -1,4 +1,6 @@
 import path from 'node:path';
+import { adblock } from './adblock';
+import { lock } from './lock';
 import { app, BrowserWindow, Menu, nativeTheme, screen, type WebContents } from 'electron';
 import { JsonStore } from './store';
 import { TabManager, NEWTAB_URL, PRELOAD_INTERNAL } from './tabs';
@@ -79,10 +81,19 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
 
   const tabs = new TabManager(win, PRELOAD_INTERNAL(app.getAppPath()), () => send('ui:tabs', tabs.snapshot()));
 
+  adblock.onBlocked = id => tabs.countBlocked(id);
+  lock.attach({ setLocked: on => tabs.setLocked(on), send: on => send('ui:lock', on) });
+  win.webContents.on('did-finish-load', () => send('ui:lock', lock.locked));
+
   const runAction = (action: string): void => {
+    if (lock.locked && action !== 'app.quit' && action !== 'app.devtoolsUI') return;
     const wc = tabs.activeContents();
     switch (action) {
-      case 'tab.new': tabs.create(NEWTAB_URL); send('ui:focus-address'); break;
+      case 'tab.new': tabs.create(NEWTAB_URL, { private: false }); send('ui:focus-address'); break;
+      case 'tab.newPrivate': if (settings.get<boolean>('tabs.private')) { tabs.create(NEWTAB_URL, { private: true }); send('ui:focus-address'); } break;
+      case 'ui.command': if (settings.get<boolean>('general.commandBar')) { ui.focus(); send('ui:command'); } break;
+      case 'app.lock': lock.lockNow(); break;
+      case 'adblock.toggleSite': { const u = tabs.active()?.state.url ?? ''; if (/^https?:/.test(u)) { adblock.toggleSite(new URL(u).hostname); tabs.reload(); } break; }
       case 'tab.close': if (tabs.active()) tabs.close(tabs.active()!.id); break;
       case 'tab.reopen': tabs.reopenClosed(); break;
       case 'tab.next': tabs.activateRelative(1); break;

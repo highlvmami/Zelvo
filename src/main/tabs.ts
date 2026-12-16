@@ -2,6 +2,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { BrowserWindow, Menu, WebContentsView, clipboard, shell, type WebContents, type ContextMenuParams, type NavigationEntry } from 'electron';
 import { history } from './history';
+import { fulltext } from './fulltext';
+import { session } from 'electron';
 import { settings } from './settings-service';
 import { t } from '../shared/i18n';
 import type { Lang } from '../shared/settings';
@@ -10,6 +12,7 @@ import { isInternal, resolveInput } from '../shared/url';
 import { filtersFromSettings } from '../shared/search';
 
 export const NEWTAB_URL = 'zelvo://newtab/';
+export const PRIVATE_PARTITION = 'zelvo-private';
 const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5];
 export const GROUP_COLORS = ['blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange', 'grey'];
 const SPLIT_GAP = 6;
@@ -32,6 +35,7 @@ export class TabManager {
   private bounds: Rect = { x: 0, y: 80, width: 800, height: 600 };
   private htmlFullscreen = false;
   private frozen = false;
+  private locked = false;
   private attached = new Set<WebContentsView>();
   private closedStack: string[] = [];
   onContentsCreated?: (wc: WebContents) => void;
@@ -47,9 +51,10 @@ export class TabManager {
 
   // ---- lifecycle ---------------------------------------------------------
 
-  private makeView(): WebContentsView {
+  private makeView(priv = false): WebContentsView {
     const view = new WebContentsView({
       webPreferences: {
+        ...(priv ? { partition: PRIVATE_PARTITION } : {}),
         preload: this.preloadPath,
         sandbox: true,
         contextIsolation: true,
@@ -64,10 +69,11 @@ export class TabManager {
     return view;
   }
 
-  create(url = NEWTAB_URL, opts: { active?: boolean; afterId?: number; groupId?: string; sleeping?: boolean; title?: string } = {}): number {
-    const view = this.makeView();
-    const id = nextTabId++;
+  create(url = NEWTAB_URL, opts: { active?: boolean; afterId?: number; groupId?: string; sleeping?: boolean; title?: string; private?: boolean } = {}): number {
     const opener = this.get(opts.afterId ?? -1);
+    const priv = (opts.private ?? opener?.state.private ?? false) && settings.get<boolean>('tabs.private');
+    const view = this.makeView(priv);
+    const id = nextTabId++;
     const tab: Tab = {
       id,
       view,
@@ -75,7 +81,7 @@ export class TabManager {
       state: {
         id, title: t(this.lang, 'newTab'), url, favicon: '', loading: false, canGoBack: false,
         canGoForward: false, audible: false, muted: false, pinned: false, crashed: false, zoom: 1,
-        sleeping: false, groupId: opts.groupId ?? opener?.state.groupId ?? '',
+        sleeping: false, groupId: priv ? '' : opts.groupId ?? opener?.state.groupId ?? '', private: priv, blocked: 0,
       },
     };
 
@@ -119,11 +125,12 @@ export class TabManager {
     wc.on('did-stop-loading', () => {
       s.loading = false;
       sync();
+      if (!s.private) setTimeout(() => !wc.isDestroyed() && fulltext.capture(wc), 1500);
     });
     wc.on('dom-ready', () => this.onPageReady?.(wc));
     wc.on('page-title-updated', (_e, title) => {
       s.title = title;
-      if (!isInternal(s.url)) history.updateTitle(wc.getURL(), title);
+      if (!isInternal(s.url) && !s.private) history.updateTitle(wc.getURL(), title);
       this.emit();
     });
     wc.on('page-favicon-updated', (_e, icons) => {
@@ -133,13 +140,14 @@ export class TabManager {
     wc.on('did-navigate', (_e, url) => {
       s.favicon = '';
       if (isInternal(url)) s.title = this.internalTitle(url);
-      history.record(url, wc.getTitle());
+      s.blocked = 0;
+      if (!s.private) history.record(url, wc.getTitle());
       this.applyZoom(tab);
       sync();
     });
     wc.on('did-navigate-in-page', (_e, url, isMainFrame) => {
       if (!isMainFrame) return;
-      history.record(url, wc.getTitle());
+      if (!s.private) history.record(url, wc.getTitle());
       sync();
     });
     wc.on('audio-state-changed', sync);
@@ -208,7 +216,7 @@ export class TabManager {
     if (idx < 0) return;
     const [tab] = this.tabs.splice(idx, 1);
     const url = tab.state.sleeping ? tab.state.url : tab.view.webContents.getURL();
-    if (url && url !== NEWTAB_URL) {
+    if (url && url !== NEWTAB_URL && !tab.state.private) {
       this.closedStack.push(url);
       if (this.closedStack.length > 25) this.closedStack.shift();
     }
@@ -216,6 +224,7 @@ export class TabManager {
     this.detach(tab.view);
     this.alive(tab)?.close();
     this.pruneGroups();
+    if (tab.state.private && !this.tabs.some(x => x.state.private)) this.clearPrivate();
     if (!this.tabs.length) {
       this.create(NEWTAB_URL);
       return;
@@ -227,6 +236,18 @@ export class TabManager {
       this.layout();
       this.emit();
     }
+  }
+
+  /** Forget everything the private session stored once its last tab is gone. */
+  clearPrivate(): void {
+    const ses = session.fromPartition(PRIVATE_PARTITION);
+    ses.clearStorageData().catch(() => {});
+    ses.clearCache().catch(() => {});
+    ses.clearAuthCache().catch(() => {});
+  }
+
+  hasPrivate(): boolean {
+    return this.tabs.some(x => x.state.private);
   }
 
   closeOthers(id: number): void {
@@ -327,7 +348,7 @@ export class TabManager {
   }
 
   private wake(tab: Tab): void {
-    tab.view = this.makeView();
+    tab.view = this.makeView(tab.state.private);
     tab.state.sleeping = false;
     this.wire(tab);
     const wc = tab.view.webContents;
@@ -595,7 +616,7 @@ export class TabManager {
   }
 
   layout(): void {
-    const visible = this.frozen ? [] : this.visibleTabs();
+    const visible = this.frozen || this.locked ? [] : this.visibleTabs();
     const want = new Set(visible.map(x => x.view));
     for (const v of [...this.attached]) if (!want.has(v)) this.detach(v);
     for (const v of want) {
@@ -623,7 +644,7 @@ export class TabManager {
    * Returns a snapshot of the content area so the UI can show it underneath the popup.
    */
   async freeze(): Promise<{ x: number; y: number; width: number; height: number; data: string }[]> {
-    if (!this.active() || this.frozen) return [];
+    if (!this.active() || this.frozen || this.locked) return [];
     const shots: { x: number; y: number; width: number; height: number; data: string }[] = [];
     for (const tab of this.visibleTabs()) {
       try {
@@ -637,6 +658,14 @@ export class TabManager {
     this.frozen = true;
     this.layout();
     return shots;
+  }
+
+  /** D5: hides every page while the lock screen is shown. */
+  setLocked(on: boolean): void {
+    this.locked = on;
+    if (on) for (const tab of this.tabs) this.alive(tab)?.setAudioMuted(true);
+    else for (const tab of this.tabs) this.alive(tab)?.setAudioMuted(tab.state.muted);
+    this.layout();
   }
 
   unfreeze(): void {
@@ -657,12 +686,12 @@ export class TabManager {
   }
 
   urls(): string[] {
-    return this.tabs.map(x => x.state.url).filter(u => u && !u.startsWith('zelvo://error'));
+    return this.tabs.filter(x => !x.state.private).map(x => x.state.url).filter(u => u && !u.startsWith('zelvo://error'));
   }
 
   /** Serializable layout for session saving (A5). */
   sessionData(): { url: string; title: string; pinned: boolean; group: string }[] {
-    return this.tabs.filter(x => x.state.url && !x.state.url.startsWith('zelvo://error')).map(x => ({
+    return this.tabs.filter(x => !x.state.private && x.state.url && !x.state.url.startsWith('zelvo://error')).map(x => ({
       url: x.state.url, title: x.state.title, pinned: x.state.pinned,
       group: x.state.groupId ? JSON.stringify(this.groups.find(g => g.id === x.state.groupId) ?? {}) : '',
     }));
@@ -704,6 +733,14 @@ export class TabManager {
 
   allContents(): WebContents[] {
     return this.tabs.map(x => this.alive(x)).filter((x): x is WebContents => !!x);
+  }
+
+  private blockTimer: NodeJS.Timeout | null = null;
+  countBlocked(webContentsId: number): void {
+    const tab = this.tabs.find(x => !x.state.sleeping && !x.view.webContents.isDestroyed() && x.view.webContents.id === webContentsId);
+    if (!tab) return;
+    tab.state.blocked++;
+    if (!this.blockTimer) this.blockTimer = setTimeout(() => { this.blockTimer = null; this.emit(); }, 400);
   }
 
   private emitTimer: NodeJS.Timeout | null = null;

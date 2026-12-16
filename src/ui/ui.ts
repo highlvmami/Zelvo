@@ -3,6 +3,7 @@ import { t, type StringKey } from '../shared/i18n';
 import { applyBackground, applyTheme } from '../shared/background';
 import type { Lang, SettingsValues } from '../shared/settings';
 import type { Bookmark, Suggestion, TabGroup, TabsSnapshot, TabState, UpdateStatus } from '../shared/types';
+import { setupOverlays } from './overlays';
 
 interface UIBridge {
   invoke<T = unknown>(method: string, ...args: unknown[]): Promise<T>;
@@ -187,6 +188,7 @@ function tabEl(tab: TabState, existing: Map<string, HTMLElement>): HTMLElement {
   const inSplit = !!snap.split && (snap.split.a === tab.id || snap.split.b === tab.id);
   el.classList.toggle('active', tab.id === snap.activeId);
   el.classList.toggle('pinned', tab.pinned);
+  el.classList.toggle('private', tab.private);
   el.classList.toggle('sleeping', tab.sleeping);
   el.classList.toggle('in-split', inSplit);
   el.classList.toggle('grouped', !!group);
@@ -391,6 +393,16 @@ async function renderToolbar(): Promise<void> {
   star.classList.toggle('on', bookmarked);
   star.title = L(bookmarked ? 'removeBookmark' : 'bookmarkThis');
   $('crashed').hidden = !tab?.crashed;
+  document.body.classList.toggle('private-tab', !!tab?.private);
+  if (tab?.private && !secure) site.innerHTML = icon('incognito', 15);
+  const shield = $('btn-shield');
+  const blocking = settings['privacy.adblock'] !== false || settings['privacy.trackers'] !== false;
+  shield.hidden = !blocking || !/^https?:/.test(url);
+  const count = tab?.blocked ?? 0;
+  shield.querySelector('svg')?.remove();
+  shield.insertAdjacentHTML('afterbegin', icon('shield', 15));
+  $('shield-count').textContent = settings['privacy.adblockBadge'] !== false && count ? (count > 99 ? '99+' : String(count)) : '';
+  shield.title = lang === 'tr' ? `Engelleyici: bu sayfada ${count} istek engellendi` : `Blocker: ${count} requests blocked on this page`;
   document.title = tab?.title ? `${tab.title} — Zelvo` : 'Zelvo';
 }
 
@@ -399,6 +411,10 @@ $('btn-back').addEventListener('click', () => api.invoke('nav.back'));
 $('btn-forward').addEventListener('click', () => api.invoke('nav.forward'));
 $('btn-reload').addEventListener('click', () => api.invoke(activeTab()?.loading ? 'nav.stop' : 'nav.reload'));
 $('btn-home').addEventListener('click', () => api.invoke('action', 'nav.home'));
+$('btn-shield').addEventListener('click', () => {
+  const r = $('btn-shield').getBoundingClientRect();
+  api.invoke('adblock.menu', r.left, r.bottom + 4);
+});
 $('btn-filter').addEventListener('click', () => {
   const r = $('btn-filter').getBoundingClientRect();
   api.invoke('search.menu', r.left, r.bottom + 4);
@@ -630,3 +646,8 @@ window.addEventListener('keydown', e => {
   renderBookmarksBar();
   sendBounds();
 })();
+
+// ---------------------------------------------------------------- command bar & lock screen
+const overlays = setupOverlays(api, () => lang, () => { freeze(); }, unfreeze);
+api.on('ui:command', () => overlays.openCommand());
+api.on('ui:lock', (on: boolean) => overlays.setLocked(on));

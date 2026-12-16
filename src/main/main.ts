@@ -8,6 +8,11 @@ import { bookmarks } from './bookmarks';
 import { downloads } from './downloads';
 import { updater } from './updater';
 import { setupSession, cleanUserAgent } from './session-setup';
+import { fulltext } from './fulltext';
+import { permissions } from './permissions';
+import { adblock } from './adblock';
+import { lock } from './lock';
+import { PRIVATE_PARTITION } from './tabs';
 import { createBrowserWindow, type BrowserWindowContext } from './window';
 import { registerIpc } from './ipc';
 import { JsonStore } from './store';
@@ -65,22 +70,32 @@ app.on('second-instance', (_e, argv) => {
   else tabs.create(NEWTAB_URL);
 });
 
+let quitting = false;
+
 app.whenReady().then(() => {
   history.init();
   bookmarks.init();
   downloads.init();
   sessions.init();
   tiles.init();
+  fulltext.init();
+  permissions.init();
+  adblock.init();
+  lock.init();
   sessionStore = new JsonStore(path.join(app.getPath('userData'), 'session.json'), () => ({ urls: [], savedAt: 0 }), 1000);
 
   setupSession(session.defaultSession);
+  setupSession(session.fromPartition(PRIVATE_PARTITION), { ephemeral: true });
   ctx = createBrowserWindow(startupUrls(), restoreItems());
   registerIpc(ctx);
   updater.init();
 
   const { win, tabs } = ctx;
   // Save the open tabs continuously so the session can be restored (also after a crash).
-  const saveSession = () => sessionStore?.set({ urls: tabs.urls(), tabs: tabs.sessionData(), savedAt: Date.now() });
+  const saveSession = () => {
+    const clearTabs = settings.get<boolean>('privacy.clearOnExit') && settings.get<boolean>('privacy.clearSession') && quitting;
+    sessionStore?.set(clearTabs ? { urls: [], tabs: [], savedAt: Date.now() } : { urls: tabs.urls(), tabs: tabs.sessionData(), savedAt: Date.now() });
+  };
   const timer = setInterval(saveSession, 5000);
 
   win.on('close', e => {
@@ -95,6 +110,7 @@ app.whenReady().then(() => {
       });
       if (choice === 1) return e.preventDefault();
     }
+    quitting = true;
     saveSession();
     clearInterval(timer);
   });
@@ -112,7 +128,31 @@ app.on('before-quit', () => {
   downloads.flush();
   sessions.flush();
   tiles.flush();
+  fulltext.flush();
+  permissions.flush();
   sessionStore?.flush();
+});
+
+// D3: clear selected browsing data when Zelvo exits.
+let cleared = false;
+app.on('will-quit', e => {
+  if (cleared || !settings.get<boolean>('privacy.clearOnExit')) return;
+  e.preventDefault();
+  cleared = true;
+  const ses = session.defaultSession;
+  const jobs: Promise<unknown>[] = [];
+  if (settings.get<boolean>('privacy.clearHistory')) {
+    history.clear();
+    fulltext.clear();
+  }
+  if (settings.get<boolean>('privacy.clearDownloads')) downloads.clearFinished();
+  if (settings.get<boolean>('privacy.clearCookies')) jobs.push(ses.clearStorageData(), ses.clearAuthCache());
+  if (settings.get<boolean>('privacy.clearCache')) jobs.push(ses.clearCache(), ses.clearCodeCaches({}));
+  history.flush();
+  fulltext.flush();
+  downloads.flush();
+  Promise.allSettled(jobs).finally(() => app.quit());
+  setTimeout(() => app.exit(0), 5000).unref();
 });
 
 // Electron security recommendation: refuse to create any additional BrowserWindow from pages.

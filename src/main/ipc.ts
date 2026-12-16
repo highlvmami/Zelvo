@@ -1,4 +1,8 @@
 import { app, clipboard, ipcMain, Menu, type IpcMainInvokeEvent } from 'electron';
+import { fulltext } from './fulltext';
+import { permissions } from './permissions';
+import { adblock } from './adblock';
+import { lock } from './lock';
 import type { BrowserWindowContext } from './window';
 import { settings } from './settings-service';
 import { history } from './history';
@@ -6,7 +10,7 @@ import { bookmarks } from './bookmarks';
 import { downloads } from './downloads';
 import { updater } from './updater';
 import { addCustom, listBuiltin, listCustom, removeCustom } from './backgrounds';
-import { SETTINGS, CATEGORIES } from '../shared/settings';
+import { SETTINGS, CATEGORIES, searchSettings, type Lang } from '../shared/settings';
 import type { Rect, Suggestion } from '../shared/types';
 import { resolveInput, googleSearchUrl } from '../shared/url';
 import { filtersFromSettings } from '../shared/search';
@@ -178,6 +182,8 @@ export function registerIpc(ctx: BrowserWindowContext): void {
       const z = Math.round((tabs.active()?.state.zoom ?? 1) * 100);
       Menu.buildFromTemplate([
         { label: tr ? 'Yeni sekme' : 'New tab', accelerator: 'Ctrl+T', click: () => runAction('tab.new') },
+        { label: tr ? 'Yeni gizli sekme' : 'New private tab', accelerator: 'Ctrl+Shift+N', visible: settings.get<boolean>('tabs.private'), click: () => runAction('tab.newPrivate') },
+        { label: tr ? 'Komut çubuğu' : 'Command bar', accelerator: 'Ctrl+K', visible: settings.get<boolean>('general.commandBar'), click: () => runAction('ui.command') },
         { label: tr ? 'Kapatılan sekmeyi geri aç' : 'Reopen closed tab', accelerator: 'Ctrl+Shift+T', click: () => runAction('tab.reopen') },
         { type: 'separator' },
         { label: tr ? 'Geçmiş' : 'History', accelerator: 'Ctrl+H', click: () => runAction('open.history') },
@@ -202,14 +208,55 @@ export function registerIpc(ctx: BrowserWindowContext): void {
         { label: tr ? 'Ayarlar' : 'Settings', accelerator: 'Ctrl+,', click: () => runAction('open.settings') },
         { label: tr ? 'Zelvo hakkında' : 'About Zelvo', click: () => runAction('open.about') },
         { type: 'separator' },
+        { label: tr ? 'Zelvo\'yu kilitle' : 'Lock Zelvo', accelerator: 'Ctrl+Shift+L', visible: lock.active(), click: () => runAction('app.lock') },
         { label: tr ? 'Çıkış' : 'Exit', accelerator: 'Ctrl+Shift+Q', click: () => runAction('app.quit') },
       ]).popup({ window: win, x: Math.round(num(x)), y: Math.round(num(y)) });
     },
     'settings.set': (key: unknown, value: unknown) => settings.set(str(key, 100), value),
+    'lock.unlock': (pw: unknown) => lock.unlock(str(pw, 1000)),
+    'command.search': (q: unknown) => {
+      const query = str(q, 300).trim();
+      const lq = query.toLocaleLowerCase('tr');
+      const lang = settings.get<Lang>('general.language');
+      const tabsHit = tabs.snapshot().tabs.filter(x => !lq || x.title.toLocaleLowerCase('tr').includes(lq) || x.url.toLowerCase().includes(lq)).slice(0, 8)
+        .map(x => ({ id: x.id, title: x.title, url: x.url, private: x.private }));
+      if (!query) return { tabs: tabsHit, items: [], pages: [], settings: [] };
+      const items: Suggestion[] = [];
+      const seen = new Set<string>();
+      for (const b of bookmarks.list(query).slice(0, 5)) if (!seen.has(b.url)) { seen.add(b.url); items.push({ type: 'bookmark', url: b.url, title: b.title }); }
+      for (const h of history.suggest(lq, 6)) if (!seen.has(h.url)) { seen.add(h.url); items.push({ type: 'history', url: h.url, title: h.title }); }
+      const pages = query.length >= 3 ? fulltext.search(query, 6).filter(p => !seen.has(p.url)) : [];
+      const sets = query.length >= 2 ? searchSettings(query, lang).slice(0, 5).map(d => ({ key: d.key, label: d[lang].label, category: d.category })) : [];
+      return { tabs: tabsHit, items, pages, settings: sets };
+    },
+    'nav.open': (url: unknown, newTab: unknown) => {
+      const u = str(url);
+      if (!/^(https?|file|zelvo):/.test(u)) return;
+      if (newTab) tabs.create(u, { afterId: tabs.active()?.id });
+      else tabs.navigate(u);
+    },
+    'adblock.menu': (x: unknown, y: unknown) => {
+      const tr = settings.get('general.language') === 'tr';
+      const t = tabs.active();
+      const host = t && /^https?:/.test(t.state.url) ? new URL(t.state.url).hostname : '';
+      const on = settings.get<boolean>('privacy.adblock') || settings.get<boolean>('privacy.trackers');
+      const siteOff = host ? adblock.isSiteAllowed(host) : false;
+      Menu.buildFromTemplate([
+        { label: tr ? `Bu sayfada ${t?.state.blocked ?? 0} istek engellendi` : `${t?.state.blocked ?? 0} requests blocked on this page`, enabled: false },
+        { type: 'separator' },
+        { label: tr ? 'Bu sitede engelleyici açık' : 'Blocking on for this site', type: 'checkbox', checked: on && !siteOff, enabled: on && !!host, click: () => runAction('adblock.toggleSite') },
+        { label: tr ? 'Reklamları engelle' : 'Block ads', type: 'checkbox', checked: settings.get<boolean>('privacy.adblock'), click: () => settings.set('privacy.adblock', !settings.get<boolean>('privacy.adblock')) },
+        { label: tr ? 'İzleyicileri engelle' : 'Block trackers', type: 'checkbox', checked: settings.get<boolean>('privacy.trackers'), click: () => settings.set('privacy.trackers', !settings.get<boolean>('privacy.trackers')) },
+        { type: 'separator' },
+        { label: tr ? 'Gizlilik ayarları…' : 'Privacy settings…', click: () => tabs.openInActiveOrNew('zelvo://settings/#privacy') },
+      ]).popup({ window: win, x: Math.round(num(x)), y: Math.round(num(y)) });
+    },
   };
 
+  const LOCKED_OK = new Set(['ready', 'lock.unlock', 'layout.bounds', 'layout.unfreeze', 'settings.set']);
   ipcMain.handle('ui', (e: IpcMainInvokeEvent, method: string, ...args: unknown[]) => {
     if (e.sender !== ui) throw new Error('forbidden');
+    if (lock.locked && !LOCKED_OK.has(method)) return null;
     const fn = uiApi[method];
     if (!fn) throw new Error('unknown method ' + method);
     return fn(...args);
@@ -237,7 +284,21 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     },
     'history.list': (q: unknown, offset: unknown) => history.list(str(q, 500), num(offset)),
     'history.remove': (id: unknown) => history.remove(num(id)),
-    'history.clear': (sinceMs: unknown) => history.clear(num(sinceMs) || undefined),
+    'history.clear': (sinceMs: unknown) => {
+      history.clear(num(sinceMs) || undefined);
+      if (!num(sinceMs)) fulltext.clear();
+    },
+    'history.fulltext': (q: unknown) => fulltext.search(str(q, 500), 50),
+    'fulltext.count': () => fulltext.count(),
+    'fulltext.clear': () => fulltext.clear(),
+    'lock.status': () => ({ hasPassword: lock.hasPassword(), active: lock.active() }),
+    'lock.setPassword': (cur: unknown, next: unknown) => lock.setPassword(str(cur, 1000), str(next, 1000)),
+    'lock.now': () => runAction('app.lock'),
+    'permissions.list': () => permissions.list(),
+    'permissions.remove': (origin: unknown, perm: unknown) => permissions.remove(str(origin, 500), typeof perm === 'string' ? perm : undefined),
+    'permissions.clear': () => permissions.clear(),
+    'adblock.stats': () => adblock.stats(),
+    'adblock.refresh': () => adblock.refresh(true),
     'bookmarks.list': (q: unknown) => bookmarks.list(str(q, 500)),
     'bookmarks.add': (url: unknown, title: unknown) => bookmarks.add(str(url), str(title, 500)),
     'bookmarks.update': (id: unknown, patch: unknown) => bookmarks.update(str(id, 100), (patch ?? {}) as object),
@@ -308,4 +369,5 @@ export function registerIpc(ctx: BrowserWindowContext): void {
   updater.on('status', s => broadcast('update', s));
   sessions.on('change', () => broadcast('sessions'));
   tiles.on('change', () => broadcast('tiles'));
+  permissions.onChange = () => broadcast('permissions');
 }

@@ -66,7 +66,7 @@ Veriler kullanıcının `%APPDATA%\Zelvo` klasöründe JSON dosyalarında tutulu
 - A1 Dikey sekmeler · A2 Renkli sekme grupları · A3 Kullanılmayan sekmeleri uyutma · A4 Bölünmüş ekran · A5 Oturum kaydetme/geri yükleme (adlandırılmış oturumlar)
 - B1 Tema ve vurgu rengi (tamamlama) · B2 Video ve GIF arka plan · B3 Arka planı otomatik değiştirme · B5 Hızlı erişim kutuları · B6 Arayüzü sürükleyerek düzenleme · B7 Sitelere zorla karanlık mod · B8 Tema dışa/içe aktarma
 
-### Aşama 3 — Arama, gizlilik ve güvenlik (v0.3.0)
+### Aşama 3 — Arama, gizlilik ve güvenlik (v0.3.0) ✅
 - C1 Filtre modları (Ders, Kod, Alışveriş; tarih ve dosya türü — Google operatörleri) · C2 Site kara listesi · C3 Geçmişteki sayfaların metninde yerel arama (kendi ters dizinimiz + BM25 sıralama) · C4 Ctrl+K komut çubuğu · C5 Adres çubuğunda hesap makinesi ve birim çevirme
 - D1 Reklam ve takipçi engelleyici (ücretsiz açık filtre listeleri) · D2 Gizli sekme · D3 Kapanışta otomatik temizlik · D4 Site bazında kamera/konum/bildirim izinleri · D5 Şifreli kilit ekranı
 

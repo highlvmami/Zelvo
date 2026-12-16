@@ -31,8 +31,10 @@ Arama her zaman doğrudan Google'ın kendi sayfasında yapılır.
 | ![Yeni sekme](docs/screenshots/newtab.png) | ![Ayarlar](docs/screenshots/settings.png) |
 | **Sekme grupları ve bölünmüş ekran** | **Dikey sekmeler** |
 | ![Gruplar ve bölünmüş ekran](docs/screenshots/split-groups.png) | ![Dikey sekmeler](docs/screenshots/vertical-tabs.png) |
+| **Ctrl+K komut çubuğu, arama filtresi ve engelleyici** | **Kilit ekranı** |
+| ![Komut çubuğu](docs/screenshots/command-bar.png) | ![Kilit ekranı](docs/screenshots/lock.png) |
 
-### Özellikler (şu an çalışanlar — v0.2)
+### Özellikler (şu an çalışanlar — v0.3)
 
 **Gezinme**
 - Sekmeler: sürükleyerek sıralama, sabitleme, sesi kapatma, çoğaltma, kapatılanı geri açma (Ctrl+Shift+T), orta tıkla kapatma
@@ -41,6 +43,14 @@ Arama her zaman doğrudan Google'ın kendi sayfasında yapılır.
 - Geçmiş sayfası: güne göre gruplama, arama, tek tek veya tümden silme, saklama süresi ayarı
 - İndirmeler: duraklat / sürdür / iptal, hız ve ilerleme, görev çubuğunda ilerleme, klasörde göster
 - Sayfada bul, yakınlaştırma, yazdırma, sayfa kaydetme, sağ tık menüsü, fare geri/ileri tuşları, tam ekran
+
+**Arama**
+- Arama doğrudan Google'ın kendi sayfasında yapılır; sonuçlar kazınmaz, Google gizlenmez
+- Filtre modları (adres çubuğundaki huni simgesi): Ders, Kod, Alışveriş; tarih aralığı ve dosya türü (PDF, Word, PowerPoint, Excel). Yalnızca Google'ın kendi operatörleri kullanılır
+- Site kara listesi: istemediğin siteler sonuçlardan çıkarılır (`-site:`), menüden "Bu siteyi kara listeye ekle"
+- Adres çubuğunda hesap makinesi ve birim çevirme (`12*7+3`, `5 km to mi`, `100 c to f`, `2 gb to mb`); tıklayınca sonuç kopyalanır
+- Geçmişte **sayfa içeriğine göre** arama: ziyaret edilen sayfaların metni yalnızca bu bilgisayarda dizinlenir (BM25 sıralama)
+- Ctrl+K komut çubuğu: açık sekmeler, komutlar, yer imleri, geçmiş, sayfa içerikleri ve ayarlar arasında tek yerden arama
 
 **Sekme yönetimi**
 - Dikey sekmeler (genişlik ayarlı) veya yatay sekmeler
@@ -63,6 +73,11 @@ Arama her zaman doğrudan Google'ın kendi sayfasında yapılır.
 
 **Güvenlik ve gizlilik**
 - Chromium sandbox, `contextIsolation`, sitelere Node.js erişimi yok, sıkı içerik güvenlik politikası
+- Reklam ve izleyici engelleyici: ücretsiz EasyList ve EasyPrivacy listeleri (günlük otomatik güncelleme), adres çubuğunda engellenen istek sayısı, site bazında kapatma
+- Gizli sekmeler (Ctrl+Shift+N): geçmiş, çerez, önbellek ve oturum kaydı tutmaz; son gizli sekme kapanınca hepsi silinir
+- Çıkışta seçilen verileri temizleme: geçmiş, çerezler, önbellek, indirme listesi, açık sekmeler
+- Kalıcı site izinleri (kamera, mikrofon, konum, bildirim…) ve ayarlardan yönetme / sıfırlama
+- Şifreli kilit ekranı: açılışta, Ctrl+Shift+L ile, Windows kilitlenince veya boşta kalınca kilitlenir; şifre yerine tuzlanmış scrypt özeti saklanır
 - Kamera, mikrofon, konum ve bildirim için izin sorma (kapatılabilir)
 - "Beni izleme" ve Global Privacy Control sinyalleri
 
@@ -117,7 +132,7 @@ Ayrıntılı tasarım ve sınırlamalar: [PLAN.md](PLAN.md).
 |---|---|---|
 | 1 | Zorunlu temeller, ayarlar, arka plan, güncelleme | ✅ Tamam (v0.1) |
 | 2 | Dikey sekmeler, sekme grupları, uyutma, bölünmüş ekran, oturumlar · video/GIF arka plan, otomatik değişim, hızlı erişim, sürükle-düzenle, zorla karanlık mod, tema aktarma | ✅ Tamam (v0.2) |
-| 3 | Google filtre modları, site kara listesi, geçmiş metninde yerel arama, Ctrl+K komut çubuğu, hesap makinesi/birim çevirme · reklam engelleyici, gizli sekme, kapanışta temizlik, site izinleri, kilit ekranı | 🗓️ Planlanan |
+| 3 | Google filtre modları, site kara listesi, geçmiş metninde yerel arama, Ctrl+K komut çubuğu, hesap makinesi/birim çevirme · reklam engelleyici, gizli sekme, kapanışta temizlik, site izinleri, kilit ekranı | ✅ Tamam (v0.3) |
 | 4 | Yan panel, ekran görüntüsü ve işaretleme, okuma modu, odak modu, QR ile gönderme · küçük pencerede video, sekme sesi, video hızı · kaynak göstergesi, çevrimdışı oyun, istatistikler | 🗓️ Planlanan |
 | 5 | Chrome'dan aktarma, yedekleme, gelişmiş indirme yöneticisi, fare hareketleri ve özel kısayollar · profiller, kurulum sihirbazı, açılış animasyonu, varsayılan tarayıcı, site bazında yakınlaştırma, çökme kurtarma | 🗓️ Planlanan |
 | 6 | Otomasyon kaydedici, sayfa takipçisi, eklenti sistemi, site düzenleyici, araştırma panosu | 🗓️ Planlanan |
@@ -140,9 +155,9 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 
 ### Screenshots
 
-See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png)).
+See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png)).
 
-### Features (working today — v0.2)
+### Features (working today — v0.3)
 
 **Browsing**
 - Tabs: drag to reorder, pin, mute, duplicate, reopen closed tab (Ctrl+Shift+T), middle-click to close
@@ -151,6 +166,14 @@ See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/scr
 - History page grouped by day, with search, delete and a retention setting
 - Downloads with pause / resume / cancel, speed and progress, taskbar progress, show in folder
 - Find in page, zoom, print, save page, context menus, mouse back/forward buttons, full screen
+
+**Search**
+- Searches run directly on Google's own results page; results are never scraped and Google is never hidden
+- Filter modes (funnel icon in the address bar): Study, Code, Shopping; date range and file type (PDF, Word, PowerPoint, Excel), using only Google's own operators
+- Site blacklist: unwanted sites are removed from results (`-site:`), plus "Blacklist this site" in the menu
+- Calculator and unit conversion in the address bar (`12*7+3`, `5 km to mi`, `100 c to f`, `2 gb to mb`); click to copy
+- Search history **by page content**: the text of visited pages is indexed on this computer only (BM25 ranking)
+- Ctrl+K command bar: one search across open tabs, commands, bookmarks, history, page contents and settings
 
 **Tab management**
 - Vertical (adjustable width) or horizontal tabs
@@ -173,6 +196,11 @@ See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/scr
 
 **Security & privacy**
 - Chromium sandbox, `contextIsolation`, no Node.js access for websites, strict Content Security Policy on internal pages
+- Ad and tracker blocker using the free EasyList and EasyPrivacy lists (updated daily), blocked-request count in the address bar, per-site off switch
+- Private tabs (Ctrl+Shift+N): no history, cookies, cache or session entries; everything is wiped when the last private tab closes
+- Clear selected data on exit: history, cookies, cache, download list, open tabs
+- Persistent per-site permissions (camera, microphone, location, notifications…), manageable in settings
+- Password lock screen: at start, with Ctrl+Shift+L, when Windows locks or after idle time; only a salted scrypt hash is stored
 - Permission prompts for camera, microphone, location and notifications (can be turned off)
 - Do Not Track and Global Privacy Control signals
 
@@ -196,7 +224,7 @@ See the diagram above and [PLAN.md](PLAN.md) (design, limitations and the full p
 
 ### Roadmap
 
-Phases 1 and 2 are done. Phases 3–7 are **planned** (see the table above): Google filter modes, local full-text history search, command bar, ad blocker, private tabs, lock screen, side panel, screenshots, reader mode, focus mode, media controls, Chrome import, backups, mouse gestures, profiles, setup wizard, automation recorder, page watcher, extension system, element hider, research board, phone-to-PC sending, encrypted sync, PDF annotation, password manager, RSS, offline pages, developer tools, timers, notes, resource limits and a portable build.
+Phases 1–3 are done. Phases 4–7 are **planned** (see the table above): side panel, screenshots, reader mode, focus mode, media controls, Chrome import, backups, mouse gestures, profiles, setup wizard, automation recorder, page watcher, extension system, element hider, research board, phone-to-PC sending, encrypted sync, PDF annotation, password manager, RSS, offline pages, developer tools, timers, notes, resource limits and a portable build.
 
 ### Contributing
 

@@ -13,6 +13,8 @@ export interface TabState {
   zoom: number;
   sleeping: boolean;
   groupId: string;
+  private: boolean;
+  blocked: number;
 }
 
 export interface TabGroup {

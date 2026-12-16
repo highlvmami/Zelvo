@@ -219,3 +219,46 @@ body.customizing #toolbar [data-item] * { pointer-events: none; }
 #filter-label { font-size: 11px; font-weight: 600; color: var(--accent); margin-left: -6px; }
 #filter-label:empty { display: none; }
 .sug.calc .t { font-weight: 600; font-size: 15px; }
+
+/* ---- private tabs ---- */
+.tab.private { --private: #8b5cf6; }
+.tab.private .fav { color: var(--private); }
+.tab.private::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px; border-radius: 2px; background: var(--private); }
+body.private-tab #omnibox { border-color: color-mix(in srgb, #8b5cf6 55%, transparent); }
+body.private-tab #site-icon { color: #8b5cf6; }
+
+/* ---- shield ---- */
+#btn-shield { position: relative; width: auto; min-width: 26px; padding: 0 4px; gap: 2px; display: inline-flex; align-items: center; color: var(--muted); }
+#shield-count { font-size: 10.5px; font-weight: 700; color: var(--accent); }
+#shield-count:empty { display: none; }
+
+/* ---- command bar ---- */
+#cmdbar { position: fixed; inset: 0; z-index: 30; display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; background: rgba(0,0,0,.18); }
+#cmdbar[hidden] { display: none; }
+#cmdbar .box { width: min(640px, 92vw); background: rgb(var(--panel)); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,.3); overflow: hidden; }
+#cmdbar .in { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+#cmdbar input { flex: 1; border: 0; outline: none; background: none; color: var(--text); font-size: 16px; user-select: text; }
+#cmdbar .list { max-height: 56vh; overflow: auto; padding: 6px; }
+#cmdbar .head { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 10px 4px; }
+#cmdbar .crow { display: flex; align-items: center; gap: 12px; padding: 7px 10px; border-radius: 9px; }
+#cmdbar .crow .ic { color: var(--muted); flex: none; }
+#cmdbar .crow.sel { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+#cmdbar .crow.sel .ic { color: var(--accent); }
+#cmdbar .txt { min-width: 0; flex: 1; }
+#cmdbar .t, #cmdbar .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cmdbar .s { font-size: 12px; color: var(--muted); }
+#cmdbar .empty { padding: 18px; text-align: center; color: var(--muted); }
+
+/* ---- lock screen ---- */
+#lockscreen { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgb(var(--bg) / .82); backdrop-filter: blur(24px); -webkit-app-region: drag; }
+#lockscreen[hidden] { display: none; }
+#lockscreen .lockbox { -webkit-app-region: no-drag; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 34px 40px; border-radius: 22px; background: rgb(var(--panel)); border: 1px solid var(--border); box-shadow: 0 30px 80px rgba(0,0,0,.25); min-width: 320px; }
+#lockscreen .logo { width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, #5b5fef, #14b8a6); }
+#lockscreen h1 { margin: 0; font-size: 19px; font-weight: 650; }
+#lockscreen form { display: flex; gap: 8px; }
+#lockscreen input { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: transparent; color: var(--text); outline: none; min-width: 200px; user-select: text; }
+#lockscreen input:focus { border-color: var(--accent); }
+#lockscreen .msg { min-height: 18px; color: var(--danger, #dc2626); font-size: 13px; }
+#lockscreen.shake .lockbox { animation: shake .35s; }
+@keyframes shake { 25% { transform: translateX(-8px); } 50% { transform: translateX(8px); } 75% { transform: translateX(-4px); } }
+body.locked #chrome, body.locked #body { visibility: hidden; }

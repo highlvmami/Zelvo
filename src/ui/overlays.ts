@@ -1,0 +1,201 @@
+// Command bar (C4) and lock screen (D5) overlays for the window UI.
+import { icon } from '../shared/icons';
+import type { Lang } from '../shared/settings';
+import type { Suggestion } from '../shared/types';
+
+interface UIBridge {
+  invoke<T = unknown>(method: string, ...args: unknown[]): Promise<T>;
+}
+
+interface CmdResult {
+  tabs: { id: number; title: string; url: string; private: boolean }[];
+  items: Suggestion[];
+  pages: { url: string; title: string; snippet: string }[];
+  settings: { key: string; label: string; category: string }[];
+}
+
+interface Row {
+  kind: 'action' | 'tab' | 'url' | 'page' | 'setting' | 'search';
+  icon: string;
+  title: string;
+  sub: string;
+  run: (newTab: boolean) => void;
+}
+
+const COMMANDS: { id: string; icon: string; tr: string; en: string; keys?: string }[] = [
+  { id: 'tab.new', icon: 'plus', tr: 'Yeni sekme', en: 'New tab', keys: 'Ctrl+T' },
+  { id: 'tab.newPrivate', icon: 'incognito', tr: 'Yeni gizli sekme', en: 'New private tab', keys: 'Ctrl+Shift+N' },
+  { id: 'tab.reopen', icon: 'reload', tr: 'Kapatılan sekmeyi yeniden aç', en: 'Reopen closed tab', keys: 'Ctrl+Shift+T' },
+  { id: 'tab.duplicate', icon: 'tabs', tr: 'Sekmeyi çoğalt', en: 'Duplicate tab', keys: 'Ctrl+Shift+K' },
+  { id: 'tab.close', icon: 'close', tr: 'Sekmeyi kapat', en: 'Close tab', keys: 'Ctrl+W' },
+  { id: 'split.toggle', icon: 'tabs', tr: 'Bölünmüş ekranı aç/kapat', en: 'Toggle split view', keys: 'Ctrl+Shift+S' },
+  { id: 'bookmark.toggle', icon: 'star', tr: 'Bu sayfayı yer imlerine ekle/çıkar', en: 'Bookmark this page', keys: 'Ctrl+D' },
+  { id: 'ui.toggleBookmarksBar', icon: 'star', tr: 'Yer imleri çubuğunu göster/gizle', en: 'Toggle bookmarks bar', keys: 'Ctrl+Shift+B' },
+  { id: 'ui.find', icon: 'search', tr: 'Sayfada bul', en: 'Find in page', keys: 'Ctrl+F' },
+  { id: 'open.history', icon: 'clock', tr: 'Geçmiş', en: 'History', keys: 'Ctrl+H' },
+  { id: 'open.bookmarks', icon: 'star', tr: 'Yer imleri', en: 'Bookmarks', keys: 'Ctrl+Shift+O' },
+  { id: 'open.downloads', icon: 'download', tr: 'İndirmeler', en: 'Downloads', keys: 'Ctrl+J' },
+  { id: 'open.settings', icon: 'menu', tr: 'Ayarlar', en: 'Settings', keys: 'Ctrl+,' },
+  { id: 'open.about', icon: 'info', tr: 'Güncellemeleri denetle', en: 'Check for updates' },
+  { id: 'zoom.in', icon: 'plus', tr: 'Yakınlaştır', en: 'Zoom in', keys: 'Ctrl+=' },
+  { id: 'zoom.out', icon: 'search', tr: 'Uzaklaştır', en: 'Zoom out', keys: 'Ctrl+-' },
+  { id: 'zoom.reset', icon: 'search', tr: 'Yakınlaştırmayı sıfırla', en: 'Reset zoom', keys: 'Ctrl+0' },
+  { id: 'page.print', icon: 'file', tr: 'Yazdır', en: 'Print', keys: 'Ctrl+P' },
+  { id: 'page.save', icon: 'download', tr: 'Sayfayı kaydet', en: 'Save page', keys: 'Ctrl+S' },
+  { id: 'nav.hardReload', icon: 'reload', tr: 'Önbelleği atlayarak yenile', en: 'Hard reload', keys: 'Ctrl+Shift+R' },
+  { id: 'app.fullscreen', icon: 'tabs', tr: 'Tam ekran', en: 'Full screen', keys: 'F11' },
+  { id: 'adblock.toggleSite', icon: 'shield', tr: 'Bu sitede engelleyiciyi aç/kapat', en: 'Toggle blocker on this site' },
+  { id: 'app.lock', icon: 'lock', tr: 'Zelvo\'yu kilitle', en: 'Lock Zelvo', keys: 'Ctrl+Shift+L' },
+  { id: 'app.quit', icon: 'close', tr: 'Çıkış', en: 'Exit', keys: 'Ctrl+Shift+Q' },
+];
+
+function esc(s: string): string {
+  return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+}
+
+function fold(s: string): string {
+  return s.toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c');
+}
+
+export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => void, unfreeze: () => void): { openCommand: () => void; setLocked: (on: boolean) => void } {
+  // ---------------------------------------------------------------- command bar
+  const root = document.getElementById('cmdbar')!;
+  const input = root.querySelector<HTMLInputElement>('input')!;
+  const list = root.querySelector<HTMLElement>('.list')!;
+  root.querySelector('.ic-k')!.innerHTML = icon('search', 18);
+  let rows: Row[] = [];
+  let sel = 0;
+  let seq = 0;
+  let open = false;
+
+  const close = () => {
+    if (!open) return;
+    open = false;
+    root.hidden = true;
+    unfreeze();
+  };
+
+  const draw = () => {
+    if (!rows.length) {
+      list.innerHTML = `<div class="empty">${getLang() === 'tr' ? 'Sonuç yok' : 'No results'}</div>`;
+      return;
+    }
+    let lastKind = '';
+    const tr = getLang() === 'tr';
+    const heads: Record<Row['kind'], string> = {
+      search: tr ? 'Ara' : 'Search', tab: tr ? 'Açık sekmeler' : 'Open tabs', action: tr ? 'Komutlar' : 'Commands',
+      url: tr ? 'Yer imleri ve geçmiş' : 'Bookmarks and history', page: tr ? 'Sayfa içeriğinde' : 'In page content', setting: tr ? 'Ayarlar' : 'Settings',
+    };
+    list.innerHTML = rows.map((r, i) => {
+      const head = r.kind !== lastKind ? `<div class="head">${esc(heads[r.kind])}</div>` : '';
+      lastKind = r.kind;
+      return `${head}<div class="crow${i === sel ? ' sel' : ''}" data-i="${i}">${icon(r.icon)}<div class="txt"><div class="t">${esc(r.title)}</div>${r.sub ? `<div class="s">${esc(r.sub)}</div>` : ''}</div></div>`;
+    }).join('');
+    list.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
+  };
+
+  const update = async () => {
+    const q = input.value.trim();
+    const my = ++seq;
+    const lang = getLang();
+    const res = await api.invoke<CmdResult>('command.search', q);
+    if (my !== seq || !res) return;
+    const fq = fold(q);
+    const out: Row[] = [];
+    if (q) {
+      out.push({ kind: 'search', icon: 'search', title: q, sub: lang === 'tr' ? 'Google\'da ara veya adrese git' : 'Search Google or go to address', run: nt => api.invoke(nt ? 'nav.goNewTab' : 'nav.go', q) });
+    }
+    for (const t of res.tabs) {
+      out.push({ kind: 'tab', icon: t.private ? 'incognito' : 'tabs', title: t.title || t.url, sub: t.url, run: () => api.invoke('tabs.activate', t.id) });
+    }
+    const cmds = COMMANDS.filter(c => !fq || fold(c[lang]).includes(fq) || c.id.includes(fq)).slice(0, q ? 6 : COMMANDS.length);
+    for (const c of cmds) out.push({ kind: 'action', icon: c.icon, title: c[lang], sub: c.keys ?? '', run: () => api.invoke('action', c.id) });
+    for (const it of res.items) {
+      out.push({ kind: 'url', icon: it.type === 'bookmark' ? 'star' : 'clock', title: it.title, sub: it.url, run: nt => api.invoke('nav.open', it.url, nt) });
+    }
+    for (const p of res.pages) {
+      out.push({ kind: 'page', icon: 'file', title: p.title, sub: p.snippet, run: nt => api.invoke('nav.open', p.url, nt) });
+    }
+    for (const s of res.settings) {
+      out.push({ kind: 'setting', icon: 'menu', title: s.label, sub: s.key, run: () => api.invoke('nav.open', `zelvo://settings/#${s.category}/${encodeURIComponent(s.key)}`, true) });
+    }
+    rows = out;
+    sel = 0;
+    draw();
+  };
+
+  const runRow = (i: number, newTab: boolean) => {
+    const r = rows[i];
+    if (!r) return;
+    close();
+    r.run(newTab);
+  };
+
+  input.addEventListener('input', update);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(rows.length - 1, sel + 1); draw(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); draw(); }
+    else if (e.key === 'Enter') { e.preventDefault(); runRow(sel, e.ctrlKey || e.altKey); }
+    else if (e.key === 'Escape') { e.preventDefault(); close(); }
+    else if (e.key === 'k' && e.ctrlKey) { e.preventDefault(); close(); }
+  });
+  input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input) close(); }, 100));
+  list.addEventListener('mousedown', e => {
+    const row = (e.target as HTMLElement).closest<HTMLElement>('.crow');
+    if (!row) return;
+    e.preventDefault();
+    runRow(Number(row.dataset.i), e.ctrlKey || e.button === 1);
+  });
+  root.addEventListener('mousedown', e => {
+    if (e.target === root) close();
+  });
+
+  const openCommand = () => {
+    if (open) {
+      input.select();
+      return;
+    }
+    open = true;
+    freeze();
+    root.hidden = false;
+    input.value = '';
+    input.placeholder = getLang() === 'tr' ? 'Sekme, yer imi, geçmiş, ayar veya komut ara…' : 'Search tabs, bookmarks, history, settings or commands…';
+    input.focus();
+    update();
+  };
+
+  // ---------------------------------------------------------------- lock screen
+  const lockEl = document.getElementById('lockscreen')!;
+  const form = lockEl.querySelector('form')!;
+  const pw = lockEl.querySelector<HTMLInputElement>('input')!;
+  const msg = lockEl.querySelector<HTMLElement>('.msg')!;
+  lockEl.querySelector('.logo')!.innerHTML = icon('lock', 34);
+
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const tr = getLang() === 'tr';
+    const r = await api.invoke<{ ok: boolean; wait?: number }>('lock.unlock', pw.value);
+    pw.value = '';
+    if (r?.ok) return;
+    msg.textContent = r?.wait ? (tr ? `Çok fazla deneme. ${r.wait} sn bekleyin.` : `Too many attempts. Wait ${r.wait} s.`) : (tr ? 'Şifre yanlış.' : 'Wrong password.');
+    lockEl.classList.remove('shake');
+    void lockEl.offsetWidth;
+    lockEl.classList.add('shake');
+  });
+
+  const setLocked = (on: boolean) => {
+    document.body.classList.toggle('locked', on);
+    lockEl.hidden = !on;
+    const tr = getLang() === 'tr';
+    lockEl.querySelector('h1')!.textContent = tr ? 'Zelvo kilitli' : 'Zelvo is locked';
+    pw.placeholder = tr ? 'Şifre' : 'Password';
+    lockEl.querySelector('button')!.textContent = tr ? 'Kilidi aç' : 'Unlock';
+    msg.textContent = '';
+    if (on) {
+      close();
+      setTimeout(() => pw.focus(), 50);
+    }
+  };
+
+  return { openCommand, setLocked };
+}

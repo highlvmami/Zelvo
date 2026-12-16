@@ -30,6 +30,9 @@ export const DEFAULT_SHORTCUTS: Record<string, string[]> = {
   'ui.toggleBookmarksBar': ['Ctrl+Shift+B'],
   'app.quit': ['Ctrl+Shift+Q'],
   'split.toggle': ['Ctrl+Shift+S'],
+  'tab.newPrivate': ['Ctrl+Shift+N'],
+  'ui.command': ['Ctrl+K'],
+  'app.lock': ['Ctrl+Shift+L'],
 };
 
 const KEY_ALIASES: Record<string, string> = {

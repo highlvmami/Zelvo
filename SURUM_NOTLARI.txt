@@ -1,6 +1,40 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v0.3.0 — Aşama 3: Arama ve gizlilik (16.12.2026)
+------------------------------------------------
+Yeni
+- C1 Arama filtre modları (adres çubuğundaki huni): Ders, Kod, Alışveriş; tarih (son 1 saat … son 1 yıl) ve dosya türü
+  (PDF, Word, PowerPoint, Excel, metin). Ders ve kod modlarının site listeleri ayarlardan değiştirilebilir.
+  Arama yine Google'ın kendi sayfasında yapılır; yalnızca site:, filetype:, tbm ve tbs gibi Google'ın kendi seçenekleri eklenir.
+- C2 Site kara listesi: listedeki siteler sonuçlardan -site: ile çıkarılır; huni menüsünde "Bu siteyi kara listeye ekle".
+- C3 Geçmişte tam metin arama: ziyaret edilen sayfaların görünür metni (ilk 8000 karakter, en fazla 2500 sayfa) yalnızca
+  bu bilgisayarda dizinlenir; Geçmiş sayfasında "Sayfa içeriğinde ara" ve komut çubuğunda kullanılır. Kapatılabilir,
+  dizin ayarlardan temizlenebilir. Gizli sekmeler dizinlenmez.
+- C4 Ctrl+K komut çubuğu: açık sekmeler, 24 komut, yer imleri, geçmiş, sayfa içerikleri ve ayarlar. Enter açar,
+  Ctrl+Enter yeni sekmede açar. Bir ayara tıklayınca ayarlar sayfası o satırı vurgulayarak açılır.
+- C5 Adres çubuğunda hesap makinesi (+ - * / ^ %, !, parantez, sqrt, sin, cos, log, pi…) ve birim çevirme
+  (uzunluk, ağırlık, hacim, sıcaklık, hız, veri, süre, alan). Sonuca tıklayınca panoya kopyalanır.
+- D1 Reklam ve izleyici engelleyici: ücretsiz EasyList ve EasyPrivacy listeleri easylist.to adresinden günde en fazla
+  bir kez indirilir; liste inene kadar yerleşik kısa liste çalışır. Adres çubuğundaki kalkanda engellenen istek sayısı,
+  site bazında kapatma ve ayarlara kısayol. Anahtar ya da ücret gerekmez.
+- D2 Gizli sekmeler (Ctrl+Shift+N, menü, komut çubuğu): ayrı ve yalnızca bellekte tutulan oturum; geçmiş, sayfa dizini,
+  kapatılan sekmeler ve oturum kaydına girmez; son gizli sekme kapanınca çerez, önbellek ve depolama silinir.
+  Gizli sekmeden açılan bağlantılar da gizli açılır. Mor çizgi ve simgeyle ayırt edilir.
+- D3 Çıkışta temizleme: geçmiş ve sayfa dizini, çerezler ve site verileri, önbellek, indirme listesi, açık sekmeler
+  (her biri ayrı seçilir).
+- D4 Kalıcı site izinleri: "Bu site için hatırla" kararları yeniden başlatmadan sonra da geçerli; Ayarlar → Gizlilik
+  bölümünde liste, tek tek kaldırma ve tümünü sıfırlama.
+- D5 Şifreli kilit ekranı: Ayarlar → Gizlilik'ten şifre belirlenir. Açılışta, Ctrl+Shift+L ile, Windows kilitlenince
+  veya ayarlanan süre boşta kalınca kilitlenir. Kilitliyken sayfalar pencereden ayrılır ve sesleri kısılır, kısayollar
+  çalışmaz. Şifre saklanmaz, yalnızca tuzlanmış scrypt özeti tutulur; 5 yanlış denemeden sonra bekleme süresi başlar.
+Düzeltmeler
+- Sekme grubunu yeniden adlandırma ve araç çubuğunu düzenleme komutları arayüze ulaşmıyordu; düzeltildi.
+Sınırlamalar
+- Engelleyici ağ isteklerini engeller; sayfa içindeki boş reklam kutularını gizleyen görsel (kozmetik) kurallar henüz yok.
+- Kilit ekranı tarayıcıyı kilitler ama diskteki verileri şifrelemez; dosyalar Windows hesabının koruması altındadır.
+- Gizli sekmede indirilen dosyalar indirme listesinde görünür (dosyanın kendisi zaten diske kaydedilir).
+
 v0.2.0 — Aşama 2: Sekmeler ve görünüm (16.12.2026)
 --------------------------------------------------
 Yeni
