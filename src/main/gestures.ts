@@ -6,7 +6,8 @@ import { settings } from './settings-service';
 // call it. It reports finished gestures through a console line that carries a per-page secret token.
 const TOKEN = crypto.randomBytes(12).toString('hex');
 const WORLD = 1012;
-const hooked = new WeakSet<WebContents>();
+// The callback is looked up per gesture, so a tab moved to another window acts on that window.
+const hooked = new WeakMap<WebContents, (code: string) => void>();
 
 function script(trail: boolean): string {
   return `(() => {
@@ -49,11 +50,12 @@ function script(trail: boolean): string {
 export function installGestures(wc: WebContents, run: (code: string) => void): void {
   if (!settings.get<boolean>('gestures.enabled')) return;
   if (!/^(https?|file):/.test(wc.getURL())) return;
-  if (!hooked.has(wc)) {
-    hooked.add(wc);
+  const first = !hooked.has(wc);
+  hooked.set(wc, run);
+  if (first) {
     wc.on('console-message', (e: unknown, ...rest: unknown[]) => {
       const msg = String((e as { message?: string }).message ?? rest[1] ?? '');
-      if (msg.startsWith(TOKEN + ':') && settings.get<boolean>('gestures.enabled')) run(msg.slice(TOKEN.length + 1));
+      if (msg.startsWith(TOKEN + ':') && settings.get<boolean>('gestures.enabled')) hooked.get(wc)?.(msg.slice(TOKEN.length + 1));
     });
   }
   wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: script(settings.get<boolean>('gestures.trail')) }]).catch(() => {});

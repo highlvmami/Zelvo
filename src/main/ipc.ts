@@ -35,7 +35,7 @@ import { fulltext } from './fulltext';
 import { permissions } from './permissions';
 import { adblock } from './adblock';
 import { lock } from './lock';
-import type { BrowserWindowContext } from './window';
+import { windows, type BrowserWindowContext } from './window';
 import { settings } from './settings-service';
 import { history } from './history';
 import { bookmarks } from './bookmarks';
@@ -62,8 +62,9 @@ function num(v: unknown): number {
   return typeof v === 'number' && Number.isFinite(v) ? v : 0;
 }
 
-export function registerIpc(ctx: BrowserWindowContext): void {
-  const { win, tabs, runAction, panel } = ctx;
+/** The handlers bound to one window. */
+function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; internal: Record<string, Handler>; lockedOk: Set<string> } {
+  const { win, tabs, runAction, panel, moveToWindow } = ctx;
   const ui = win.webContents;
   const send = (channel: string, ...args: unknown[]) => {
     if (!ui.isDestroyed()) ui.send(channel, ...args);
@@ -86,6 +87,7 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     'tabs.close': (id: unknown) => tabs.close(num(id)),
     'tabs.activate': (id: unknown) => tabs.activate(num(id)),
     'tabs.move': (id: unknown, index: unknown) => tabs.move(num(id), num(index)),
+    'tabs.detach': (id: unknown) => moveToWindow(num(id)),
     'tabs.mute': (id: unknown) => tabs.toggleMute(num(id)),
     'tabs.menu': (id: unknown) => {
       const tid = num(id);
@@ -98,6 +100,7 @@ export function registerIpc(ctx: BrowserWindowContext): void {
         { label: tr ? 'Yeni sekme' : 'New tab', click: () => tabs.create(NEWTAB_URL, { afterId: tid }) },
         { label: tr ? 'Yeniden yükle' : 'Reload', click: () => tabs.reload(tid) },
         { label: tr ? 'Çoğalt' : 'Duplicate', click: () => tabs.duplicate(tid) },
+        { label: tr ? 'Yeni pencereye taşı' : 'Move to new window', enabled: snapNow.tabs.length > 1, click: () => moveToWindow(tid) },
         { label: tab.state.pinned ? (tr ? 'Sabitlemeyi kaldır' : 'Unpin') : (tr ? 'Sabitle' : 'Pin'), click: () => tabs.togglePin(tid) },
         { label: tab.state.muted ? (tr ? 'Sesi aç' : 'Unmute site') : (tr ? 'Sesi kapat' : 'Mute site'), click: () => tabs.toggleMute(tid) },
         { type: 'separator' },
@@ -215,6 +218,7 @@ export function registerIpc(ctx: BrowserWindowContext): void {
       const z = Math.round((tabs.active()?.state.zoom ?? 1) * 100);
       Menu.buildFromTemplate([
         { label: tr ? 'Yeni sekme' : 'New tab', accelerator: 'Ctrl+T', click: () => runAction('tab.new') },
+        { label: tr ? 'Yeni pencere' : 'New window', accelerator: 'Ctrl+N', click: () => runAction('window.new') },
         { label: tr ? 'Yeni gizli sekme' : 'New private tab', accelerator: 'Ctrl+Shift+N', visible: settings.get<boolean>('tabs.private'), click: () => runAction('tab.newPrivate') },
         { label: tr ? 'Komut çubuğu' : 'Command bar', accelerator: 'Ctrl+K', visible: settings.get<boolean>('general.commandBar'), click: () => runAction('ui.command') },
         { label: tr ? 'Kapatılan sekmeyi geri aç' : 'Reopen closed tab', accelerator: 'Ctrl+Shift+T', click: () => runAction('tab.reopen') },
@@ -342,14 +346,6 @@ export function registerIpc(ctx: BrowserWindowContext): void {
   };
 
   const LOCKED_OK = new Set(['ready', 'lock.unlock', 'layout.bounds', 'layout.unfreeze', 'settings.set']);
-  ipcMain.handle('ui', (e: IpcMainInvokeEvent, method: string, ...args: unknown[]) => {
-    if (e.sender !== ui) throw new Error('forbidden');
-    if (lock.locked && !LOCKED_OK.has(method)) return null;
-    const fn = uiApi[method];
-    if (!fn) throw new Error('unknown method ' + method);
-    return fn(...args);
-  });
-
   // ---------------------------------------------------------------- Internal pages API (zelvo://)
   const internalApi: Record<string, Handler> = {
     'settings.all': () => settings.all(),
@@ -608,27 +604,46 @@ export function registerIpc(ctx: BrowserWindowContext): void {
     },
   };
 
+  return { ui: uiApi, internal: internalApi, lockedOk: LOCKED_OK };
+}
+
+export function registerIpc(): void {
+  const apis = new WeakMap<BrowserWindowContext, ReturnType<typeof apiFor>>();
+  const api = (ctx: BrowserWindowContext) => apis.get(ctx) ?? apis.set(ctx, apiFor(ctx)).get(ctx)!;
+
+  ipcMain.handle('ui', (e: IpcMainInvokeEvent, method: string, ...args: unknown[]) => {
+    const ctx = windows.find(c => c.win.webContents === e.sender);
+    if (!ctx) throw new Error('forbidden');
+    const { ui: handlers, lockedOk } = api(ctx);
+    if (lock.locked && !lockedOk.has(method)) return null;
+    const fn = handlers[method];
+    if (!fn) throw new Error('unknown method ' + method);
+    return fn(...args);
+  });
+
   ipcMain.handle('internal', (e: IpcMainInvokeEvent, method: string, ...args: unknown[]) => {
     const frameUrl = e.senderFrame?.url ?? '';
     // Only top-level internal pages hosted in one of our tabs may use this API.
-    if (!frameUrl.startsWith('zelvo://') || e.senderFrame !== e.sender.mainFrame || !(tabs.allContents().includes(e.sender) || panel.contents().includes(e.sender))) {
-      throw new Error('forbidden');
-    }
+    const ctx = windows.find(c => c.tabs.allContents().includes(e.sender) || c.panel.contents().includes(e.sender));
+    if (!frameUrl.startsWith('zelvo://') || e.senderFrame !== e.sender.mainFrame || !ctx) throw new Error('forbidden');
     if (method === 'keymap.record') {
       if (args[0]) recordingKeys.add(e.sender.id);
       else recordingKeys.delete(e.sender.id);
       return;
     }
-    const fn = internalApi[method];
+    // Pages in the side panel have no tab of their own, so "the current window" is the one holding them.
+    const fn = api(ctx).internal[method];
     if (!fn) throw new Error('unknown method ' + method);
     return fn(...args);
   });
 
   // Push events to the UI and to open internal pages.
   const broadcast = (name: string, payload?: unknown) => {
-    if (!ui.isDestroyed()) ui.send('ui:event', name, payload);
-    for (const wc of [...tabs.allContents(), ...panel.contents()]) {
-      if (!wc.isDestroyed() && wc.getURL().startsWith('zelvo://')) wc.send('internal:event', name, payload);
+    for (const { win, tabs, panel } of windows) {
+      if (!win.isDestroyed()) win.webContents.send('ui:event', name, payload);
+      for (const wc of [...tabs.allContents(), ...panel.contents()]) {
+        if (!wc.isDestroyed() && wc.getURL().startsWith('zelvo://')) wc.send('internal:event', name, payload);
+      }
     }
   };
   settings.on('change', (_k, _v, all) => broadcast('settings', all));

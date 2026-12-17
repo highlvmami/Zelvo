@@ -41,6 +41,37 @@ export interface BrowserWindowContext {
   win: BrowserWindow;
   tabs: TabManager;
   runAction: (action: string) => void;
+  /** Moves a tab, with its page as it is, into a new window. */
+  moveToWindow: (tabId: number) => void;
+}
+
+/** Open windows. The last focused one is at the end. */
+export const windows: BrowserWindowContext[] = [];
+export const current = (): BrowserWindowContext | undefined => windows[windows.length - 1];
+let onCreated: (c: BrowserWindowContext) => void = () => {};
+export const onWindowCreated = (fn: (c: BrowserWindowContext) => void): void => void (onCreated = fn);
+
+/** Hooks that exist once for the whole app. */
+let wired = false;
+function wireGlobals(): void {
+  if (wired) return;
+  wired = true;
+  adblock.onBlocked = id => {
+    for (const c of windows) c.tabs.countBlocked(id);
+    stats.blocked();
+  };
+  pdf.init(() => {
+    const t = current()?.tabs.active();
+    return t && !t.state.private && !t.state.sleeping ? current()!.tabs.activeContents() : undefined;
+  });
+  timers.onRing = text => current()?.win.webContents.send('ui:toast', { text, sticky: true });
+  watcher.onOpen = () => {
+    const c = current();
+    if (!c) return;
+    if (c.win.isMinimized()) c.win.restore();
+    c.win.focus();
+    c.tabs.openInternal('watch');
+  };
 }
 
 const shortcuts = new ShortcutMap(keymap.shortcuts());
@@ -53,7 +84,14 @@ function titleBarColors(): { color: string; symbolColor: string; height: number 
   return { color: '#00000000', symbolColor: dark ? '#E5E7EB' : '#1F2937', height: settings.get<boolean>('appearance.compact') ? 34 : 40 };
 }
 
-export function createBrowserWindow(initialUrls: string[], restore?: { url: string; pinned?: boolean; group?: string }[], crashed: { url: string; pinned?: boolean; group?: string }[] = []): BrowserWindowContext {
+export function createBrowserWindow(initialUrls: string[], restore?: { url: string; pinned?: boolean; group?: string }[], crashed: { url: string; pinned?: boolean; group?: string }[] = [], extra: { adopt?: Parameters<TabManager['adopt']>[0] } = {}): BrowserWindowContext {
+  wireGlobals();
+  const offs: (() => void)[] = [];
+  const listen = (emitter: NodeJS.EventEmitter, event: string, fn: (...a: any[]) => void) => {
+    emitter.on(event, fn);
+    offs.push(() => void emitter.removeListener(event, fn));
+  };
+  const second = windows.length > 0;
   const stateStore = new JsonStore<WindowState>(path.join(app.getPath('userData'), 'window-state.json'), () => ({ width: 1280, height: 820, maximized: false }));
   const st = stateStore.get();
   const visible = st.x !== undefined && st.y !== undefined && screen.getAllDisplays().some(d => {
@@ -64,8 +102,8 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   const win = new BrowserWindow({
     width: st.width,
     height: st.height,
-    x: visible ? st.x : undefined,
-    y: visible ? st.y : undefined,
+    x: visible ? st.x! + (second ? 32 * windows.length : 0) : undefined,
+    y: visible ? st.y! + (second ? 32 * windows.length : 0) : undefined,
     minWidth: 480,
     minHeight: 360,
     show: false,
@@ -85,7 +123,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   Menu.setApplicationMenu(null);
   // Development only: automated checks run without ever putting a window on screen.
   const hidden = !app.isPackaged && process.env.ZELVO_HIDDEN === '1';
-  if (st.maximized && !hidden) win.maximize();
+  if (st.maximized && !hidden && !second) win.maximize();
 
   const saveState = () => {
     if (win.isDestroyed() || win.isMinimized()) return;
@@ -104,10 +142,6 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
 
   const tabs = new TabManager(win, PRELOAD_INTERNAL(app.getAppPath()), () => send('ui:tabs', tabs.snapshot()));
 
-  adblock.onBlocked = id => {
-    tabs.countBlocked(id);
-    stats.blocked();
-  };
   stats.track(win, () => {
     const t = tabs.active();
     return t ? { url: t.state.url, private: t.state.private } : null;
@@ -118,7 +152,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     wire: wc => tabs.onContentsCreated?.(wc),
   });
   tabs.panelProvider = () => (settings.get<boolean>('panel.enabled') ? panel.visible() : null);
-  settings.on('change', (key: string) => {
+  listen(settings, 'change', (key: string) => {
     if (key.startsWith('panel.')) panel.prune();
   });
   const tr = () => settings.get('general.language') !== 'en';
@@ -145,23 +179,17 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     send('ui:qr', { url, svg: await qrSvg(url), title: tabs.active()?.state.title ?? '' });
   };
   tabs.onAction = a => runAction(a);
-  focus.on('change', st => send('ui:focus', st));
-  pdf.init(() => (tabs.active()?.state.private || tabs.active()?.state.sleeping ? undefined : tabs.activeContents()));
-  timers.onRing = text => send('ui:toast', { text, sticky: true });
-  watcher.onOpen = () => {
-    if (win.isDestroyed()) return;
-    if (win.isMinimized()) win.restore();
-    win.focus();
-    tabs.openInternal('watch');
-  };
+  listen(focus, 'change', st => send('ui:focus', st));
   win.webContents.on('did-finish-load', () => send('ui:focus', focus.state()));
-  lock.attach({ setLocked: on => tabs.setLocked(on), send: on => send('ui:lock', on) });
+  offs.push(lock.attach({ setLocked: on => tabs.setLocked(on), send: on => send('ui:lock', on) }));
   win.webContents.on('did-finish-load', () => send('ui:lock', lock.locked));
 
   const runAction = (action: string): void => {
     if (lock.locked && action !== 'app.quit' && action !== 'app.devtoolsUI') return;
     const wc = tabs.activeContents();
     switch (action) {
+      case 'window.new': createBrowserWindow([NEWTAB_URL]); break;
+      case 'tab.toNewWindow': if (tabs.active()) moveToWindow(tabs.active()!.id); break;
       case 'tab.new': tabs.create(NEWTAB_URL, { private: false }); send('ui:focus-address'); break;
       case 'tab.newPrivate': if (settings.get<boolean>('tabs.private')) { tabs.create(NEWTAB_URL, { private: true }); send('ui:focus-address'); } break;
       case 'ui.command': if (settings.get<boolean>('general.commandBar')) { ui.focus(); send('ui:command'); } break;
@@ -312,7 +340,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       }
       case 'update.install': updater.install(); break;
       case 'split.toggle': if (tabs.snapshot().split) tabs.unsplit(); else tabs.splitWith(); break;
-      case 'app.quit': win.close(); break;
+      case 'app.quit': app.quit(); break;
       default:
         if (action.startsWith('tab.index.')) tabs.activateIndex(Number(action.slice(10)));
     }
@@ -356,23 +384,24 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     }
   };
   applyTheme();
-  nativeTheme.on('updated', applyTheme);
-  settings.on('change', (key: string) => {
+  listen(nativeTheme, 'updated', applyTheme);
+  listen(settings, 'change', (key: string) => {
     if (key === 'appearance.theme' || key === 'appearance.compact' || key === '*') applyTheme();
     if (key.startsWith('appearance.forceDark') || key === '*') for (const wc of tabs.allContents()) applyForcedDark(wc);
   });
 
-  updater.on('status', s => send('ui:update', s));
-  downloads.on('change', () => send('ui:downloads', downloads.activeCount()));
-  downloads.on('started', () => send('ui:download-started'));
-  downloads.on('done', (d: { state: string }) => d.state === 'completed' && send('ui:download-done'));
-  bookmarks.on('change', () => send('ui:bookmarks'));
+  listen(updater, 'status', s => send('ui:update', s));
+  listen(downloads, 'change', () => send('ui:downloads', downloads.activeCount()));
+  listen(downloads, 'started', () => send('ui:download-started'));
+  listen(downloads, 'done', (d: { state: string }) => d.state === 'completed' && send('ui:download-done'));
+  listen(bookmarks, 'change', () => send('ui:bookmarks'));
 
   win.once('ready-to-show', () => {
     if (!hidden) win.show();
   });
   win.loadFile(path.join(app.getAppPath(), 'dist', 'ui', 'index.html'));
   ui.once('did-finish-load', () => {
+    if (extra.adopt) return tabs.adopt(extra.adopt);
     if (restore?.length) return tabs.restoreSession(restore, false);
     const urls = initialUrls.length ? initialUrls : [NEWTAB_URL];
     const open = () => urls.forEach((u, i) => tabs.create(u, { active: i === 0 }));
@@ -390,5 +419,22 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   ui.on('will-navigate', e => e.preventDefault());
   ui.setWindowOpenHandler(() => ({ action: 'deny' }));
 
-  return { win, tabs, runAction, panel };
+  const moveToWindow = (tabId: number): void => {
+    if (lock.locked) return;
+    const tab = tabs.release(tabId);
+    if (tab) createBrowserWindow([], undefined, [], { adopt: tab });
+  };
+  const context = { win, tabs, runAction, panel, moveToWindow };
+  windows.push(context);
+  win.on('focus', () => {
+    windows.splice(windows.indexOf(context), 1);
+    windows.push(context);
+  });
+  win.on('closed', () => {
+    windows.splice(windows.indexOf(context), 1);
+    offs.forEach(off => off());
+    tabs.destroy();
+  });
+  onCreated(context);
+  return context;
 }

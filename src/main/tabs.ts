@@ -36,6 +36,9 @@ interface Tab {
 let nextTabId = 1;
 
 export class TabManager {
+  private static all = new Set<TabManager>();
+  private unwire = new Map<number, () => void>();
+  private timers: NodeJS.Timeout[] = [];
   private tabs: Tab[] = [];
   private groups: TabGroup[] = [];
   private split: { a: number; b: number; ratio: number } | null = null;
@@ -53,13 +56,15 @@ export class TabManager {
   panelProvider?: () => { view: WebContentsView; bounds: Rect } | null;
 
   constructor(private win: BrowserWindow, private preloadPath: string, private onChange: () => void) {
-    setInterval(() => this.sleepIdle(), 60_000).unref();
-    setInterval(() => this.enforceMemory(), 20_000).unref();
+    TabManager.all.add(this);
+    this.timers = [setInterval(() => this.sleepIdle(), 60_000).unref(), setInterval(() => this.enforceMemory(), 20_000).unref()];
     this.limitNetwork();
-    settings.on('change', (key: string) => {
-      if (key === 'tabs.netLimit' || key === '*') this.limitNetwork();
-    });
+    settings.on('change', this.onSetting);
   }
+
+  private onSetting = (key: string): void => {
+    if (key === 'tabs.netLimit' || key === '*') this.limitNetwork();
+  };
 
   get lang(): Lang {
     return settings.get<Lang>('general.language');
@@ -113,11 +118,49 @@ export class TabManager {
       this.emit();
       return id;
     }
-    this.wire(tab);
+    this.wireTracked(tab);
     view.webContents.loadURL(url).catch(() => {});
     if (opts.active !== false || this.activeId < 0) this.activate(id);
     else this.emit();
     return id;
+  }
+
+  /** wire(), remembering the listeners it added so the tab can later be handed to another window. */
+  private wireTracked(tab: Tab): void {
+    const wc = tab.view.webContents;
+    const list = (n: string) => wc.rawListeners(n as never) as ((...a: unknown[]) => void)[];
+    const before = new Map(wc.eventNames().map(n => [String(n), new Set(list(String(n)))]));
+    this.wire(tab);
+    const added = wc.eventNames().map(String).flatMap(n => list(n).filter(l => !before.get(n)?.has(l)).map(l => [n, l] as const));
+    this.unwire.set(tab.id, () => {
+      for (const [n, l] of added) wc.removeListener(n as never, l as never);
+    });
+  }
+
+  /** Takes a tab out without closing its page. Not possible for the only tab. */
+  release(id: number): Tab | undefined {
+    const idx = this.tabs.findIndex(x => x.id === id);
+    if (idx < 0 || this.tabs.length < 2) return undefined;
+    const [tab] = this.tabs.splice(idx, 1);
+    if (this.split && (this.split.a === id || this.split.b === id)) this.split = null;
+    this.detach(tab.view);
+    this.unwire.get(id)?.();
+    this.unwire.delete(id);
+    this.pruneGroups();
+    if (this.activeId === id) this.activate(this.tabs[Math.min(idx, this.tabs.length - 1)].id);
+    else {
+      this.layout();
+      this.emit();
+    }
+    return tab;
+  }
+
+  /** Receives a tab released by another window; history, scroll position and forms stay as they were. */
+  adopt(tab: Tab): void {
+    tab.state.groupId = '';
+    this.tabs.push(tab);
+    if (!tab.state.sleeping) this.wireTracked(tab);
+    this.activate(tab.id);
   }
 
   private wire(tab: Tab): void {
@@ -256,7 +299,7 @@ export class TabManager {
     this.detach(tab.view);
     this.alive(tab)?.close();
     this.pruneGroups();
-    if (tab.state.private && !this.tabs.some(x => x.state.private)) this.clearPrivate();
+    if (tab.state.private && !TabManager.anyPrivate()) this.clearPrivate();
     if (!this.tabs.length) {
       this.create(NEWTAB_URL);
       return;
@@ -271,6 +314,10 @@ export class TabManager {
   }
 
   /** Forget everything the private session stored once its last tab is gone. */
+  private static anyPrivate(): boolean {
+    return [...TabManager.all].some(m => m.tabs.some(x => x.state.private));
+  }
+
   clearPrivate(): void {
     const ses = session.fromPartition(PRIVATE_PARTITION);
     ses.clearStorageData().catch(() => {});
@@ -405,7 +452,7 @@ export class TabManager {
   private wake(tab: Tab): void {
     tab.view = this.makeView(tab.state.private);
     tab.state.sleeping = false;
-    this.wire(tab);
+    this.wireTracked(tab);
     const wc = tab.view.webContents;
     const data = tab.sleepData;
     tab.sleepData = undefined;
@@ -926,9 +973,16 @@ export class TabManager {
     }, 16);
   }
 
+  /** The window is gone: stop timers and close its pages. */
   destroy(): void {
+    TabManager.all.delete(this);
+    this.timers.forEach(clearInterval);
+    settings.off('change', this.onSetting);
+    if (this.emitTimer) clearTimeout(this.emitTimer);
+    const hadPrivate = this.tabs.some(x => x.state.private);
     for (const tab of this.tabs) this.alive(tab)?.close();
     this.tabs = [];
+    if (hadPrivate && !TabManager.anyPrivate()) this.clearPrivate();
   }
 
   // ---- context menu ---------------------------------------------------------

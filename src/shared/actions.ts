@@ -7,6 +7,8 @@ export const ACTION_LABELS: Record<string, [string, string]> = {
   'tab.next': ['Sonraki sekme', 'Next tab'],
   'tab.prev': ['Önceki sekme', 'Previous tab'],
   'tab.duplicate': ['Sekmeyi çoğalt', 'Duplicate tab'],
+  'window.new': ['Yeni pencere', 'New window'],
+  'tab.toNewWindow': ['Sekmeyi yeni pencereye taşı', 'Move tab to new window'],
   'nav.back': ['Geri', 'Back'],
   'nav.forward': ['İleri', 'Forward'],
   'nav.reload': ['Yenile', 'Reload'],

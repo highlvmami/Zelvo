@@ -15,7 +15,7 @@ import { lock } from './lock';
 import { notes } from './notes';
 import { stats } from './stats';
 import { PRIVATE_PARTITION } from './tabs';
-import { createBrowserWindow, type BrowserWindowContext } from './window';
+import { createBrowserWindow, windows, current, onWindowCreated, type BrowserWindowContext } from './window';
 import { registerIpc } from './ipc';
 import { JsonStore } from './store';
 import { NEWTAB_URL } from './tabs';
@@ -73,7 +73,6 @@ function urlsFromArgv(argv: string[]): string[] {
     .map(a => (/^(https?|file|zelvo):/i.test(a) ? a : 'file:///' + path.resolve(a).replace(/\\/g, '/')));
 }
 
-let ctx: BrowserWindowContext | null = null;
 let sessionStore: JsonStore<{ urls: string[]; tabs?: SessionItem[]; savedAt: number }> | null = null;
 
 function restoreItems(): SessionItem[] {
@@ -93,8 +92,9 @@ function startupUrls(): string[] {
 }
 
 app.on('second-instance', (_e, argv) => {
-  if (!ctx) return;
-  const { win, tabs } = ctx;
+  const c = current();
+  if (!c) return;
+  const { win, tabs } = c;
   if (win.isMinimized()) win.restore();
   win.focus();
   const urls = urlsFromArgv(argv);
@@ -146,18 +146,23 @@ app.whenReady().then(() => {
   setupSession(session.fromPartition(PRIVATE_PARTITION), { ephemeral: true });
   // After a crash, offer the tabs from last time (unless they are being restored anyway).
   const crashed = wasUnclean && !restoreItems().length && !urlsFromArgv(process.argv).length ? (sessionStore.get().tabs ?? []) : [];
-  ctx = createBrowserWindow(startupUrls(), restoreItems(), crashed.filter(t => /^(https?|file):/.test(t.url)));
-  registerIpc(ctx);
+  registerIpc();
+  onWindowCreated(watchWindow);
+  createBrowserWindow(startupUrls(), restoreItems(), crashed.filter(t => /^(https?|file):/.test(t.url)));
   updater.init();
 
-  const { win, tabs } = ctx;
   // Save the open tabs continuously so the session can be restored (also after a crash).
-  const saveSession = () => {
-    const clearTabs = settings.get<boolean>('privacy.clearOnExit') && settings.get<boolean>('privacy.clearSession') && quitting;
-    sessionStore?.set(clearTabs ? { urls: [], tabs: [], savedAt: Date.now() } : { urls: tabs.urls(), tabs: tabs.sessionData(), savedAt: Date.now() });
-  };
-  const timer = setInterval(saveSession, 5000);
+  setInterval(() => !quitting && saveSession(), 5000);
+});
 
+/** Tabs of every window; after a restart they all open in one. */
+function saveSession(): void {
+  if (!windows.length) return;
+  const clearTabs = settings.get<boolean>('privacy.clearOnExit') && settings.get<boolean>('privacy.clearSession') && quitting;
+  sessionStore?.set(clearTabs ? { urls: [], tabs: [], savedAt: Date.now() } : { urls: windows.flatMap(c => c.tabs.urls()), tabs: windows.flatMap(c => c.tabs.sessionData()), savedAt: Date.now() });
+}
+
+function watchWindow({ win, tabs }: BrowserWindowContext): void {
   win.on('close', e => {
     if (settings.get<boolean>('general.confirmCloseWindow') && tabs.count() > 1) {
       const tr = settings.get('general.language') === 'tr';
@@ -166,18 +171,29 @@ app.whenReady().then(() => {
         buttons: tr ? ['Kapat', 'Vazgeç'] : ['Close', 'Cancel'],
         defaultId: 0,
         cancelId: 1,
-        message: tr ? `${tabs.count()} sekme açık. Zelvo kapatılsın mı?` : `${tabs.count()} tabs are open. Close Zelvo?`,
+        message: tr ? `${tabs.count()} sekme açık. Pencere kapatılsın mı?` : `${tabs.count()} tabs are open. Close this window?`,
       });
-      if (choice === 1) return e.preventDefault();
+      if (choice === 1) {
+        quitting = false;
+        return e.preventDefault();
+      }
     }
-    quitting = true;
-    saveSession();
-    clearInterval(timer);
+    // Closing the last window ends the app, so its tabs are the session to keep.
+    if (windows.length === 1 && !quitting) {
+      quitting = true;
+      saveSession();
+    }
   });
   win.on('closed', () => {
-    ctx = null;
-    app.quit(); // a background check may still have a hidden window open
+    if (!windows.some(c => c.win !== win)) app.quit(); // a background check may still have a hidden window open
   });
+}
+
+app.on('before-quit', () => {
+  if (quitting) return;
+  saveSession();
+  quitting = true;
+  saveSession();
 });
 
 app.on('window-all-closed', () => app.quit());

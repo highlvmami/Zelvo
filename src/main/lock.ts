@@ -21,7 +21,7 @@ class LockService {
   private failures = 0;
   private blockedUntil = 0;
   locked = false;
-  private hooks: { setLocked: (on: boolean) => void; send: (on: boolean) => void } | null = null;
+  private windows = new Set<{ setLocked: (on: boolean) => void; send: (on: boolean) => void }>();
 
   init(): void {
     this.store = new JsonStore(path.join(app.getPath('userData'), 'lock.json'), () => ({}), 0);
@@ -31,9 +31,13 @@ class LockService {
     });
   }
 
-  attach(hooks: { setLocked: (on: boolean) => void; send: (on: boolean) => void }): void {
-    this.hooks = hooks;
-    if (this.active()) this.lockNow();
+  /** One entry per window; returns the function that removes it. The first window starts locked. */
+  attach(hooks: { setLocked: (on: boolean) => void; send: (on: boolean) => void }): () => void {
+    const first = !this.windows.size;
+    this.windows.add(hooks);
+    if (first && this.active()) this.lockNow();
+    else if (this.locked) hooks.setLocked(true);
+    return () => void this.windows.delete(hooks);
   }
 
   hasPassword(): boolean {
@@ -74,10 +78,12 @@ class LockService {
   }
 
   lockNow(): void {
-    if (!this.active() || !this.hooks) return;
+    if (!this.active() || !this.windows.size) return;
     this.locked = true;
-    this.hooks.setLocked(true);
-    this.hooks.send(true);
+    for (const w of this.windows) {
+      w.setLocked(true);
+      w.send(true);
+    }
   }
 
   unlock(password: string): { ok: boolean; wait?: number } {
@@ -94,8 +100,10 @@ class LockService {
     }
     this.failures = 0;
     this.locked = false;
-    this.hooks?.setLocked(false);
-    this.hooks?.send(false);
+    for (const w of this.windows) {
+      w.setLocked(false);
+      w.send(false);
+    }
     return { ok: true };
   }
 

@@ -369,7 +369,16 @@ tabsEl.addEventListener('dragover', e => {
   const after = document.body.classList.contains('vertical') ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2;
   tabsEl.insertBefore(dragged, after ? over.nextSibling : over);
 });
-tabsEl.addEventListener('dragend', () => {
+tabsEl.addEventListener('dragend', e => {
+  // Dropped outside the window or well below the tab strip: the tab gets its own window.
+  const outside = e.screenX < window.screenX || e.screenY < window.screenY || e.screenX > window.screenX + window.outerWidth || e.screenY > window.screenY + window.outerHeight;
+  const below = !document.body.classList.contains('vertical') && e.clientY > 140;
+  if (dragId >= 0 && (outside || below)) {
+    tabsEl.querySelector('.tab.dragging')?.classList.remove('dragging');
+    api.invoke('tabs.detach', dragId);
+    dragId = -1;
+    return;
+  }
   const dragged = tabsEl.querySelector<HTMLElement>(`.tab[data-id="${dragId}"]`);
   dragged?.classList.remove('dragging');
   if (dragged) {
