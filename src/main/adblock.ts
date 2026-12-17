@@ -21,14 +21,17 @@ class AdBlocker {
   init(): void {
     this.dir = path.join(app.getPath('userData'), 'filters');
     this.sets.builtin = parseFilterList(BUILTIN_FILTERS);
-    for (const id of Object.keys(LISTS) as ListId[]) {
-      const file = path.join(this.dir, id + '.txt');
-      try {
-        if (fs.existsSync(file)) this.sets[id] = parseFilterList(fs.readFileSync(file, 'utf8'));
-      } catch {
-        /* ignore broken cache */
+    // Parsed right after the window is created (no request is handled before this runs), so startup is not held up.
+    setImmediate(() => {
+      for (const id of Object.keys(LISTS) as ListId[]) {
+        const file = path.join(this.dir, id + '.txt');
+        try {
+          if (fs.existsSync(file)) this.sets[id] = parseFilterList(fs.readFileSync(file, 'utf8'));
+        } catch {
+          /* ignore broken cache */
+        }
       }
-    }
+    });
     setTimeout(() => this.refresh(false), 8000).unref();
     setInterval(() => this.refresh(false), DAY / 4).unref();
   }

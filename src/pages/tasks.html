@@ -9,6 +9,11 @@
     .sum .card { padding: 14px 16px; }
     .sum .k { color: var(--muted); font-size: 12px; }
     .sum .v { font-size: 20px; font-weight: 650; margin-top: 2px; }
+    .graphs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
+    .g { padding: 12px 16px; }
+    .g .k { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+    .g svg { display: block; }
+    td.spark { width: 90px; }
     table { width: 100%; border-collapse: collapse; }
     th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); font-size: 13.5px; }
     th { color: var(--muted); font-weight: 600; font-size: 12px; cursor: pointer; user-select: none; }
@@ -24,6 +29,7 @@
   <div class="page">
     <div class="page-head"><h1 id="h"></h1></div>
     <div class="sum" id="sum"></div>
+    <div class="graphs" id="graphs"></div>
     <div class="card"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div>
   </div>
   <script src="tasks.js"></script>

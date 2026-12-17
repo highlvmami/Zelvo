@@ -135,6 +135,18 @@ const PERM_NAMES: Record<string, [string, string]> = {
 
 let cookies: { domain: string; n: number }[] = [];
 
+// P1: ready-made looks. Each one only sets ordinary appearance settings.
+const PRESETS: [string, string, string, string, boolean][] = [
+  ['Zelvo', 'Zelvo', 'system', '#5B5FEF', true],
+  ['Gece', 'Night', 'dark', '#818CF8', true],
+  ['Orman', 'Forest', 'dark', '#10B981', true],
+  ['Gün batımı', 'Sunset', 'light', '#F97316', true],
+  ['Gül', 'Rose', 'light', '#E11D48', true],
+  ['Okyanus', 'Ocean', 'dark', '#06B6D4', true],
+  ['Sade', 'Plain', 'light', '#334155', false],
+];
+const presetWidgets = () => `<div class="row col"><div class="lbl"><div>${lang === 'tr' ? 'Hazır temalar' : 'Theme presets'}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap">${PRESETS.map((p, i) => `<button class="btn" data-act="preset" data-o="${i}"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${p[3]};margin-right:6px"></span>${lang === 'tr' ? p[0] : p[1]}</button>`).join('')}</div></div>`;
+
 function privacyWidgets(): string {
   const tr = lang === 'tr';
   const date = adStats.updated ? new Date(adStats.updated).toLocaleString(lang) : (tr ? 'henüz indirilmedi (yerleşik kısa liste kullanılıyor)' : 'not downloaded yet (using the built-in short list)');
@@ -238,7 +250,7 @@ function render(): void {
     const about = !q && c.id === 'updates' ? aboutSection() : '';
     const priv = !q && c.id === 'privacy' ? privacyWidgets() : !q && c.id === 'data' ? dataWidgets() : !q && c.id === 'input' ? inputWidgets() : !q && c.id === 'advanced' ? advancedWidgets() : !q && c.id === 'general' ? defaultWidgets() : !q && c.id === 'tools' ? extWidgets() + hiddenWidgets() : '';
     const sitesW = !q && c.id === 'appearance' ? siteWidgets() : '';
-    const themeIO = !q && c.id === 'appearance' ? `<div class="row"><div class="lbl"><div>${esc(L('exportTheme'))} / ${esc(L('importTheme'))}</div><div class="d">${lang === 'tr' ? 'Görünüm ve arka plan ayarları (kendi görselin dahil) tek dosyada.' : 'Appearance and background settings (including your own image) in one file.'}</div></div><div class="ctl"><button class="btn" data-act="theme-export">${esc(L('exportTheme'))}</button><button class="btn" data-act="theme-import">${esc(L('importTheme'))}</button></div></div>` : '';
+    const themeIO = !q && c.id === 'appearance' ? presetWidgets() + `<div class="row"><div class="lbl"><div>${esc(L('exportTheme'))} / ${esc(L('importTheme'))}</div><div class="d">${lang === 'tr' ? 'Görünüm ve arka plan ayarları (kendi görselin dahil) tek dosyada.' : 'Appearance and background settings (including your own image) in one file.'}</div></div><div class="ctl"><button class="btn" data-act="theme-export">${esc(L('exportTheme'))}</button><button class="btn" data-act="theme-import">${esc(L('importTheme'))}</button></div></div>` : '';
     const reset = !q ? `<div style="margin-top:12px;text-align:right"><button class="btn ghost" data-act="reset-cat" data-cat="${c.id}">${esc(L('resetDefaults'))}</button></div>` : '';
     return `<section class="section"><h2>${icon(c.icon, 20)} ${esc(c[lang])}</h2><div class="card">${about}${rows}${extra}${sitesW}${themeIO}${priv}</div>${reset}</section>`;
   }).join('');
@@ -339,7 +351,12 @@ main.addEventListener('click', async e => {
     const b = t.closest<HTMLElement>('[data-o]')!;
     await api.invoke('permissions.remove', b.dataset.o, b.dataset.p);
   } else if (act === 'perm-clear') api.invoke('permissions.clear');
-  else if (act === 'cookie-rm') {
+  else if (act === 'preset') {
+    const p = PRESETS[Number(t.closest<HTMLElement>('[data-o]')!.dataset.o)];
+    await api.invoke('settings.set', 'appearance.theme', p[2]);
+    await api.invoke('settings.set', 'appearance.accent', p[3]);
+    await api.invoke('settings.set', 'appearance.roundedCorners', p[4]);
+  } else if (act === 'cookie-rm') {
     await api.invoke('cookies.remove', t.closest<HTMLElement>('[data-o]')!.dataset.o);
     cookies = await api.invoke('cookies.list');
     render();
