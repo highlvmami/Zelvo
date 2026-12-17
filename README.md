@@ -40,7 +40,15 @@ Arama her zaman doğrudan Google'ın kendi sayfasında yapılır.
 
 Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [veri ve profiller](docs/screenshots/data-profiles.png) · [fare hareketleri](docs/screenshots/gestures.png) · [QR ile telefona gönderme](docs/screenshots/qr.png) · [odak modu](docs/screenshots/focus.png) · [çevrimdışı mini oyun](docs/screenshots/offline-game.png)
 
-### Özellikler (şu an çalışanlar — v1.0)
+### Özellikler (şu an çalışanlar — v1.1)
+
+**v1.1 ile gelenler**
+- Birden fazla pencere (Ctrl+N); sekmeyi sağ tık ile ya da pencere dışına sürükleyerek yeni pencereye taşıma (sayfa yeniden yüklenmez)
+- PDF'te kaldığın sayfaya dönme ve sayfa yer imi; sayfalarda seçtiğin metni kalıcı vurgulama
+- Arama kısayolları (`yt kedi`), sayfayı PDF olarak kaydetme, güvenli DNS
+- İndirilen dosyanın SHA-256 özeti, zayıf/yinelenen şifre uyarıları, sitelere göre çerez silme
+- Son kapatılanlar listesi, yinelenen sekmeleri kapatma
+- Hazır temalar, görev yöneticisinde bellek ve işlemci grafikleri
 
 **Gezinme**
 - Sekmeler: sürükleyerek sıralama, sabitleme, sesi kapatma, çoğaltma, kapatılanı geri açma (Ctrl+Shift+T), orta tıkla kapatma
@@ -203,7 +211,15 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 
 See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png), [setup wizard](docs/screenshots/welcome.png), [data and profiles](docs/screenshots/data-profiles.png), [gestures](docs/screenshots/gestures.png)).
 
-### Features (working today — v1.0)
+### Features (working today — v1.1)
+
+**New in v1.1**
+- Multiple windows (Ctrl+N); move a tab to its own window from the right-click menu or by dragging it out (the page is not reloaded)
+- PDFs reopen on the page you left, with page bookmarks; persistent highlights for selected text on web pages
+- Search shortcuts (`yt cats`), save page as PDF, secure DNS
+- SHA-256 of downloaded files, weak/reused password warnings, per-site cookie removal
+- Recently closed list, close duplicate tabs
+- Theme presets, memory and CPU graphs in the task manager
 
 **Browsing**
 - Tabs: drag to reorder, pin, mute, duplicate, reopen closed tab (Ctrl+Shift+T), middle-click to close

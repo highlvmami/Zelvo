@@ -1,6 +1,22 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v1.1.0 — Pencereler, PDF ve kullanım kolaylıkları (17.12.2026)
+-----------------------------------------------
+Yeni
+- Birden fazla pencere (Ctrl+N). Sekmeyi sağ tık > "Yeni pencereye taşı" ile ya da pencere dışına sürükleyerek ayırma.
+- PDF'te kaldığın sayfaya dönme ve sayfa yer imi (menüden).
+- Seçili metni sağ tık ile kalıcı vurgulama.
+- Arama kısayolları, sayfayı PDF olarak kaydetme, güvenli DNS.
+- İndirilen dosyanın SHA-256 özeti, zayıf ve yinelenen şifre uyarıları, sitelere göre çerez listesi ve silme.
+- Son kapatılanlar, yinelenen sekmeleri kapatma.
+- Hazır temalar; görev yöneticisinde bellek ve işlemci grafikleri.
+- Açılış biraz hızlandı (engelleme listeleri pencereden sonra okunuyor).
+Sınırlamalar
+- Sekme başka pencereye taşınır; bir pencereden diğerinin sekme şeridine bırakma yok.
+- Yeniden açılışta tüm pencerelerin sekmeleri tek pencerede toplanır.
+- Vurgular sayfanın metni değişirse bulunamayabilir. Gizli sekmede vurgu ve PDF sayfası saklanmaz.
+
 v1.0.1 — Yeni logo (17.12.2026)
 -----------------------------------------------
 - Uygulama, kurulum dosyası ve simgeler "Path" logosuna geçti.
