@@ -42,6 +42,13 @@ Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [ver
 
 ### Özellikler (şu an çalışanlar — v1.1)
 
+**v1.3 ile gelenler**
+- Yeni sekme kişiselleştirme (karşılama yazısı, logo ve arama kutusu boyutu), hızlı erişim klasörleri ve büyük simgeler, sekme şekilleri, cam arayüz (Windows 11), sekme önizlemesi
+- Kendi temanı yap, simge boyutu ve yazı tipi, sağ tık menüsünü sadeleştirme, siteye özel CSS
+- Çalışma alanları, açık sekmelerde arama (Ctrl+Shift+A), Ctrl+Tab önizlemeli geçiş, Alt+tık ile bağlantı önizleme
+- Mini oynatıcı, video araçları (ekran görüntüsü, kare kare, A-B tekrar), site gizlilik raporu, takip parametresi temizleme
+- Renk damlalığı, metin karşılaştırma ve birim dönüştürme, 2048 ve yılan
+
 **v1.2 ile gelenler**
 - Arama filtreleri: sonuç dili, sonuç ülkesi, iki tarih arası, akademik arama (Google Scholar; yalnızca yıl filtresi alır) ve kendi filtre setlerini kaydetme
 
@@ -215,6 +222,13 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png), [setup wizard](docs/screenshots/welcome.png), [data and profiles](docs/screenshots/data-profiles.png), [gestures](docs/screenshots/gestures.png)).
 
 ### Features (working today — v1.1)
+
+**New in v1.3**
+- New tab personalisation (greeting, logo and search box size), tile folders and large icons, tab shapes, glass interface (Windows 11), tab previews
+- Make your own theme, icon size and font, trimmed right-click menu, per-site CSS
+- Workspaces, open-tab search (Ctrl+Shift+A), Ctrl+Tab with previews, Alt+click link preview
+- Mini player, video tools (screenshot, frame step, A-B repeat), site privacy report, tracking-parameter removal
+- Colour picker, text compare and unit conversion, 2048 and snake
 
 **New in v1.2**
 - Search filters: result language, result country, date range, academic search (Google Scholar; it only filters by year) and your own saved filter sets

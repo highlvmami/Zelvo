@@ -1,6 +1,28 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v1.3.0 — Tasarım, özelleştirme ve yeni araçlar (17.12.2026)
+-----------------------------------------------
+Tasarım
+- Yeni sekme: karşılama yazısı, logo ve arama kutusu boyutu, yerleşim.
+- Hızlı erişim: klasörler, kutu boyutu, büyük site simgeleri.
+- Sekme şekilleri, cam arayüz (Windows 11), sekme üzerine gelince önizleme.
+Özelleştirme
+- Kendi renklerinle tema, simge boyutu, arayüz yazı tipi.
+- Sağ tık menüsünde gösterilenleri seçme, siteye özel CSS.
+Sekmeler
+- Çalışma alanları (Genel, Okul, İş).
+- Açık sekmelerde arama (Ctrl+Shift+A), Ctrl+Tab önizlemeli geçiş.
+- Alt+tık ile bağlantıyı küçük pencerede önizleme.
+Medya, gizlilik, araçlar
+- Mini oynatıcı; videoda ekran görüntüsü, kare kare ilerleme, A-B tekrar.
+- Site gizlilik raporu; bağlantılardaki takip parametrelerini temizleme.
+- Renk damlalığı, metin karşılaştırma ve birim dönüştürme, 2048 ve yılan.
+Sınırlamalar
+- Kare kare ilerleme saniyede 30 kare varsayar. Video araçları yalnızca ana sayfadaki videoda çalışır (gömülü çerçevelerde değil).
+- Renk damlalığı sayfanın o anki görünümünden seçer.
+- Gizli modda denenemedi: cam arayüz, renk damlalığı ve video ekran görüntüsü, Ctrl+Tab geçişi, gizlilik raporu penceresi.
+
 v1.2.1 — Gizli sekme görünümü (17.12.2026)
 -----------------------------------------------
 - Gizli sekme öndeyken tarayıcının üstü koyu mora döner, adres çubuğunda "Gizli" rozeti görünür.
