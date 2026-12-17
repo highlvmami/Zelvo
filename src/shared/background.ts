@@ -86,4 +86,23 @@ export function applyTheme(s: SettingsValues): void {
   r.classList.toggle('no-anim', s['appearance.animations'] === false);
   r.classList.toggle('compact', s['appearance.compact'] === true);
   r.lang = String(s['general.language'] || 'tr');
+  // O2: icon size and interface font.
+  r.style.setProperty('--icon', `${Number(s['appearance.iconSize']) || 18}px`);
+  const fonts: Record<string, string> = { arial: 'Arial', verdana: 'Verdana', trebuchet: '"Trebuchet MS"', georgia: 'Georgia', consolas: 'Consolas' };
+  const font = fonts[String(s['appearance.font'])];
+  if (font) r.style.setProperty('--font', `${font}, sans-serif`);
+  else r.style.removeProperty('--font');
+  // O1: the user's own colors replace the light/dark palette.
+  const custom = s['appearance.customColors'] === true;
+  const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(' ');
+  const text = String(s['appearance.colorText'] || '#F1F5F9');
+  const vars: [string, string][] = [
+    ['--bg', rgb(String(s['appearance.colorFrame'] || '#1E293B'))], ['--tab-active', rgb(String(s['appearance.colorTab'] || '#334155'))],
+    ['--panel', rgb(String(s['appearance.colorPanel'] || '#0F172A'))], ['--text', text],
+    ['--muted', `color-mix(in srgb, ${text} 65%, transparent)`], ['--hover', `color-mix(in srgb, ${text} 10%, transparent)`], ['--border', `color-mix(in srgb, ${text} 16%, transparent)`],
+  ];
+  for (const [name, value] of vars) {
+    if (custom) r.style.setProperty(name, value);
+    else r.style.removeProperty(name);
+  }
 }

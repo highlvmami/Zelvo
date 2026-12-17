@@ -1013,7 +1013,9 @@ export class TabManager {
     const wc = tab.view.webContents;
     const tr = this.lang === 'tr';
     const items: Electron.MenuItemConstructorOptions[] = [];
-    if (p.linkURL) {
+    // O3: groups the user switched off in the settings.
+    const off = new Set(settings.get<string>('menu.hidden').split(','));
+    if (p.linkURL && !off.has('link')) {
       items.push(
         { label: tr ? 'Bağlantıyı yeni sekmede aç' : 'Open link in new tab', click: () => this.create(p.linkURL, { active: false, afterId: tab.id }) },
         { label: tr ? 'Bağlantıyı bölünmüş ekranda aç' : 'Open link in split view', click: () => { const id = this.create(p.linkURL, { active: false, afterId: tab.id }); this.splitWith(id); } },
@@ -1021,7 +1023,7 @@ export class TabManager {
         { type: 'separator' },
       );
     }
-    if (p.mediaType === 'image' && p.srcURL) {
+    if (p.mediaType === 'image' && p.srcURL && !off.has('image')) {
       items.push(
         { label: tr ? 'Görseli yeni sekmede aç' : 'Open image in new tab', click: () => this.create(p.srcURL, { active: false, afterId: tab.id }) },
         { label: tr ? 'Görseli farklı kaydet…' : 'Save image as…', click: () => wc.downloadURL(p.srcURL) },
@@ -1035,9 +1037,9 @@ export class TabManager {
       const r = resolveInput(q);
       items.push(
         { label: tr ? 'Kopyala' : 'Copy', role: 'copy' },
-        { label: (tr ? 'Google\'da ara: "' : 'Search Google for "') + (q.length > 30 ? q.slice(0, 30) + '…' : q) + '"', click: () => this.create(r.kind === 'url' ? r.url : resolveInput(q, filtersFromSettings(settings.all())).url, { afterId: tab.id }) },
+        ...(off.has('search') ? [] : [{ label: (tr ? 'Google\'da ara: "' : 'Search Google for "') + (q.length > 30 ? q.slice(0, 30) + '…' : q) + '"', click: () => this.create(r.kind === 'url' ? r.url : resolveInput(q, filtersFromSettings(settings.all())).url, { afterId: tab.id }) }]),
         ...(tab.state.private || !/^(https?|file):/.test(wc.getURL()) ? [] : [{ label: tr ? 'Vurgula (kalıcı)' : 'Highlight (saved)', click: () => void highlights.addSelection(wc) }]),
-        { label: tr ? 'Araştırma panosuna ekle' : 'Add to research board', click: () => boards.addCard('', { text: p.selectionText.trim(), url: wc.getURL(), title: wc.getTitle() }) },
+        ...(off.has('board') ? [] : [{ label: tr ? 'Araştırma panosuna ekle' : 'Add to research board', click: () => boards.addCard('', { text: p.selectionText.trim(), url: wc.getURL(), title: wc.getTitle() }) }]),
         { type: 'separator' },
       );
     }
@@ -1053,15 +1055,15 @@ export class TabManager {
         { type: 'separator' },
       );
     }
-    if (!p.linkURL && !p.selectionText && !p.isEditable && p.mediaType !== 'image') {
+    if (!p.linkURL && !p.selectionText && !p.isEditable && p.mediaType !== 'image' && !off.has('nav')) {
       items.push(
         { label: tr ? 'Geri' : 'Back', enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() },
         { label: tr ? 'İleri' : 'Forward', enabled: wc.navigationHistory.canGoForward(), click: () => wc.navigationHistory.goForward() },
         { label: tr ? 'Yenile' : 'Reload', click: () => wc.reload() },
         { type: 'separator' },
-        { label: tr ? 'Farklı kaydet…' : 'Save as…', click: () => wc.downloadURL(wc.getURL()) },
+        ...(off.has('save') ? [] : [{ label: tr ? 'Farklı kaydet…' : 'Save as…', click: () => wc.downloadURL(wc.getURL()) },
         { label: tr ? 'Yazdır…' : 'Print…', click: () => wc.print() },
-        { label: tr ? 'Sayfa kaynağını görüntüle' : 'View page source', click: () => this.create('view-source:' + wc.getURL(), { afterId: tab.id }) },
+        { label: tr ? 'Sayfa kaynağını görüntüle' : 'View page source', click: () => this.create('view-source:' + wc.getURL(), { afterId: tab.id }) }]),
         { type: 'separator' },
       );
     }
@@ -1073,14 +1075,15 @@ export class TabManager {
     if (highlights.has(wc.getURL())) items.push({ label: tr ? 'Bu sayfadaki vurguları sil' : 'Remove highlights on this page', click: () => highlights.clear(wc) }, { type: 'separator' });
     if (!p.isEditable && /^https?:/.test(wc.getURL())) {
       items.push(
-        { label: tr ? 'Ekran görüntüsü' : 'Screenshot', submenu: [
+        ...(off.has('shot') ? [] : [{ label: tr ? 'Ekran görüntüsü' : 'Screenshot', submenu: [
           { label: tr ? 'Görünen alan' : 'Visible area', click: () => this.onAction?.('page.screenshot') },
           { label: tr ? 'Tüm sayfa' : 'Full page', accelerator: 'Ctrl+Shift+X', click: () => this.onAction?.('page.screenshotFull') },
-        ] },
-        { label: tr ? 'Okuma modu' : 'Reader mode', accelerator: 'Alt+R', click: () => this.onAction?.('page.reader') },
+        ] as Electron.MenuItemConstructorOptions[] }]),
+        ...(off.has('page') ? [] : [{ label: tr ? 'Okuma modu' : 'Reader mode', accelerator: 'Alt+R', click: () => this.onAction?.('page.reader') },
         { label: tr ? 'Telefona gönder (QR kod)' : 'Send to phone (QR code)', click: () => this.onAction?.('page.qr') },
         ...(tab.state.private ? [] : [this.siteTextMenu(tab), { label: tr ? 'Bu sitede öğe gizle…' : 'Hide an element on this site…', click: () => this.onAction?.('page.hideElement') }, { label: tr ? 'Bu sayfayı takip et' : 'Watch this page', click: () => this.onAction?.('page.watch') }]),
-        { label: tr ? 'Araştırma panosuna ekle' : 'Add to research board', click: () => boards.addCard('', { url: wc.getURL(), title: wc.getTitle() }) },
+        { label: tr ? 'Araştırma panosuna ekle' : 'Add to research board', click: () => boards.addCard('', { url: wc.getURL(), title: wc.getTitle() }) }]),
+        ...(tab.state.private ? [] : [{ label: tr ? 'Bu site için CSS…' : 'CSS for this site…', click: () => this.openInActiveOrNew('zelvo://settings/?css=' + encodeURIComponent(new URL(wc.getURL()).hostname) + '#appearance') }]),
         { type: 'separator' },
       );
     }

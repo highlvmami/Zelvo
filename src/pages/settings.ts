@@ -91,7 +91,7 @@ function inputWidgets(): string {
 }
 
 // ---- per-site text and zoom (L6) ----
-let sitePrefsList: { host: string; pref: { zoom?: number; font?: string; size?: number } }[] = [];
+let sitePrefsList: { host: string; pref: { zoom?: number; font?: string; size?: number; css?: string } }[] = [];
 const FONT_NAMES: Record<string, [string, string]> = { sans: ['Sade', 'Sans'], serif: ['Tırnaklı', 'Serif'], readable: ['Okunaklı', 'Readable'], mono: ['Eş aralıklı', 'Monospace'] };
 function siteWidgets(): string {
   const tr = lang === 'tr';
@@ -152,6 +152,28 @@ function setWidgets(): string {
   const tr = lang === 'tr';
   const rows = parseSets(settings['search.sets']).map(x => `<div class="row"><div class="lbl"><div>${esc(x.name)}</div></div><div><button class="btn" data-act="set-apply" data-o="${esc(x.name)}">${tr ? 'Uygula' : 'Apply'}</button> <button class="btn ghost danger" data-act="set-rm" data-o="${esc(x.name)}">${tr ? 'Sil' : 'Delete'}</button></div></div>`).join('');
   return `<div class="row"><div class="lbl"><div>${tr ? 'Filtre setleri' : 'Filter sets'}</div><div class="d">${tr ? 'Yukarıdaki filtreleri bir adla kaydet; adres çubuğundaki filtre menüsünden tek tıkla uygula.' : 'Save the filters above under a name and apply them from the filter menu.'}</div></div><div><input type="text" id="set-name" maxlength="40" placeholder="${tr ? 'Set adı' : 'Set name'}"/> <button class="btn" data-act="set-save">${tr ? 'Kaydet' : 'Save'}</button></div></div>${rows}`;
+}
+
+const MENU_GROUPS: [string, string, string][] = [
+  ['link', 'Bağlantı komutları', 'Link commands'], ['image', 'Görsel komutları', 'Image commands'], ['search', 'Seçili metni Google\'da ara', 'Search selected text'],
+  ['nav', 'Geri, ileri, yenile', 'Back, forward, reload'], ['save', 'Kaydet, yazdır, kaynak', 'Save, print, source'], ['shot', 'Ekran görüntüsü', 'Screenshot'],
+  ['page', 'Sayfa araçları (okuma, QR, gizle, takip)', 'Page tools (reader, QR, hide, watch)'], ['board', 'Araştırma panosu', 'Research board'],
+];
+
+function menuWidgets(): string {
+  const off = new Set(String(settings['menu.hidden'] || '').split(','));
+  return `<div class="row col"><div class="lbl"><div>${lang === 'tr' ? 'Sağ tık menüsünde gösterilenler' : 'Shown in the right-click menu'}</div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${MENU_GROUPS.map(g => `<label><input type="checkbox" data-menu="${g[0]}" ${off.has(g[0]) ? '' : 'checked'}/> ${esc(lang === 'tr' ? g[1] : g[2])}</label>`).join('')}</div></div>`;
+}
+
+let cssHost = new URLSearchParams(location.search).get('css') ?? '';
+
+function cssWidgets(): string {
+  const tr = lang === 'tr';
+  const saved = sitePrefsList.filter(x => x.pref.css);
+  const current = sitePrefsList.find(x => x.host === cssHost.replace(/^www\./, ''))?.pref.css ?? '';
+  return `<div class="row col"><div class="lbl"><div>${tr ? 'Siteye özel CSS' : 'Per-site CSS'}</div><div class="d">${tr ? 'Bir sitenin görünümünü kendi stil kurallarınla değiştir. Sayfayı yenileyince uygulanır. Boş kaydedersen silinir.' : 'Change how a site looks with your own style rules. Applied on reload. Saving an empty box removes it.'}</div></div>
+    <input type="text" id="css-host" placeholder="youtube.com" value="${esc(cssHost)}"/><textarea id="css-text" rows="6" spellcheck="false" style="width:100%;font-family:Consolas,monospace" placeholder="body { background: #111 !important; }">${esc(current)}</textarea>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="css-save">${tr ? 'Kaydet' : 'Save'}</button>${saved.map(x => `<button class="btn" data-act="css-edit" data-o="${esc(x.host)}">${esc(x.host)}</button>`).join('')}</div></div>`;
 }
 
 function privacyWidgets(): string {
@@ -257,8 +279,8 @@ function render(): void {
     const rows = matches.filter(m => m.category === c.id).map(d => rowHtml(d, q)).join('');
     const extra = !q && c.id === 'background' ? backgroundWidgets() : '';
     const about = !q && c.id === 'updates' ? aboutSection() : '';
-    const priv = !q && c.id === 'privacy' ? privacyWidgets() : !q && c.id === 'data' ? dataWidgets() : !q && c.id === 'input' ? inputWidgets() : !q && c.id === 'advanced' ? advancedWidgets() : !q && c.id === 'general' ? defaultWidgets() : !q && c.id === 'search' ? setWidgets() : !q && c.id === 'tools' ? extWidgets() + hiddenWidgets() : '';
-    const sitesW = !q && c.id === 'appearance' ? siteWidgets() : '';
+    const priv = !q && c.id === 'privacy' ? privacyWidgets() : !q && c.id === 'data' ? dataWidgets() : !q && c.id === 'input' ? inputWidgets() + menuWidgets() : !q && c.id === 'advanced' ? advancedWidgets() : !q && c.id === 'general' ? defaultWidgets() : !q && c.id === 'search' ? setWidgets() : !q && c.id === 'tools' ? extWidgets() + hiddenWidgets() : '';
+    const sitesW = !q && c.id === 'appearance' ? siteWidgets() + cssWidgets() : '';
     const themeIO = !q && c.id === 'appearance' ? presetWidgets() + `<div class="row"><div class="lbl"><div>${esc(L('exportTheme'))} / ${esc(L('importTheme'))}</div><div class="d">${lang === 'tr' ? 'Görünüm ve arka plan ayarları (kendi görselin dahil) tek dosyada.' : 'Appearance and background settings (including your own image) in one file.'}</div></div><div class="ctl"><button class="btn" data-act="theme-export">${esc(L('exportTheme'))}</button><button class="btn" data-act="theme-import">${esc(L('importTheme'))}</button></div></div>` : '';
     const reset = !q ? `<div style="margin-top:12px;text-align:right"><button class="btn ghost" data-act="reset-cat" data-cat="${c.id}">${esc(L('resetDefaults'))}</button></div>` : '';
     return `<section class="section"><h2>${icon(c.icon, 20)} ${esc(c[lang])}</h2><div class="card">${about}${rows}${extra}${sitesW}${themeIO}${priv}</div>${reset}</section>`;
@@ -319,6 +341,13 @@ main.addEventListener('input', e => {
 });
 main.addEventListener('change', e => {
   const el = e.target as HTMLInputElement;
+  if (el.dataset.menu) {
+    const off = new Set(String(settings['menu.hidden'] || '').split(',').filter(Boolean));
+    if (el.checked) off.delete(el.dataset.menu);
+    else off.add(el.dataset.menu);
+    api.invoke('settings.set', 'menu.hidden', [...off].join(','));
+    return;
+  }
   const key = el.dataset.k;
   if (!key) return;
   const def = SETTINGS.find(s => s.key === key)!;
@@ -365,6 +394,14 @@ main.addEventListener('click', async e => {
     await api.invoke('settings.set', 'appearance.theme', p[2]);
     await api.invoke('settings.set', 'appearance.accent', p[3]);
     await api.invoke('settings.set', 'appearance.roundedCorners', p[4]);
+  } else if (act === 'css-save') {
+    cssHost = document.querySelector<HTMLInputElement>('#css-host')!.value;
+    await api.invoke('sites.setCss', cssHost, document.querySelector<HTMLTextAreaElement>('#css-text')!.value);
+    sitePrefsList = await api.invoke('sites.list');
+    render();
+  } else if (act === 'css-edit') {
+    cssHost = t.closest<HTMLElement>('[data-o]')!.dataset.o!;
+    render();
   } else if (act === 'set-save') {
     const name = document.querySelector<HTMLInputElement>('#set-name')!.value;
     await api.invoke('settings.set', 'search.sets', saveSet(settings['search.sets'], name, settings));

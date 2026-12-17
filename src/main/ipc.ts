@@ -561,6 +561,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'hidden.list': () => elementHider.list(),
     'hidden.remove': (host: unknown, selector: unknown) => elementHider.remove(str(host, 300), typeof selector === 'string' ? selector : undefined),
     'sites.list': () => sitePrefs.list(),
+    'sites.setCss': (host: unknown, css: unknown) => sitePrefs.setCss(str(host, 300), str(css, 20000)),
     'sites.remove': (host: unknown) => sitePrefs.remove(str(host, 300)),
     'backup.files': () => BACKUP_FILES,
     'backup.export': (files: unknown) => exportBackup(win, Array.isArray(files) ? files.map(f => str(f, 60)) : [], lifecycle.flushAll),

@@ -83,7 +83,8 @@ export const recordingKeys = new Set<number>();
 
 function titleBarColors(priv = false): { color: string; symbolColor: string; height: number } {
   const dark = priv || nativeTheme.shouldUseDarkColors;
-  return { color: '#00000000', symbolColor: dark ? '#E5E7EB' : '#1F2937', height: settings.get<boolean>('appearance.compact') ? 34 : 40 };
+  const own = !priv && settings.get<boolean>('appearance.customColors') ? settings.get<string>('appearance.colorText') : '';
+  return { color: '#00000000', symbolColor: own || (dark ? '#E5E7EB' : '#1F2937'), height: settings.get<boolean>('appearance.compact') ? 34 : 40 };
 }
 
 export function createBrowserWindow(initialUrls: string[], restore?: { url: string; pinned?: boolean; group?: string }[], crashed: { url: string; pinned?: boolean; group?: string }[] = [], extra: { adopt?: Parameters<TabManager['adopt']>[0] } = {}): BrowserWindowContext {
@@ -415,7 +416,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   applyTheme();
   listen(nativeTheme, 'updated', applyTheme);
   listen(settings, 'change', (key: string) => {
-    if (key === 'appearance.theme' || key === 'appearance.compact' || key === '*') applyTheme();
+    if (key === 'appearance.theme' || key === 'appearance.compact' || key === 'appearance.customColors' || key === 'appearance.colorText' || key === '*') applyTheme();
     if (key.startsWith('appearance.forceDark') || key === '*') for (const wc of tabs.allContents()) applyForcedDark(wc);
   });
 

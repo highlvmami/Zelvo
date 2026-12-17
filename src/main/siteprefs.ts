@@ -3,7 +3,7 @@ import { app, type WebContents } from 'electron';
 import { JsonStore } from './store';
 
 // L6: zoom, font and text size remembered per site.
-export interface SitePref { zoom?: number; font?: string; size?: number }
+export interface SitePref { zoom?: number; font?: string; size?: number; css?: string }
 
 export const FONTS: { id: string; tr: string; en: string; css: string }[] = [
   { id: 'sans', tr: 'Sade (Segoe UI)', en: 'Sans (Segoe UI)', css: '"Segoe UI", system-ui, sans-serif' },
@@ -25,6 +25,7 @@ function hostOf(url: string): string {
 class SitePrefs {
   private store!: JsonStore<Record<string, SitePref>>;
   private css = new WeakMap<WebContents, string>();
+  private own = new WeakMap<WebContents, string>();
 
   init(): void {
     this.store = new JsonStore(path.join(app.getPath('userData'), 'siteprefs.json'), () => ({}));
@@ -42,9 +43,16 @@ class SitePrefs {
       if (p.zoom === 1) delete p.zoom;
       if (!p.font) delete p.font;
       if (!p.size || p.size === 100) delete p.size;
+      if (!p.css) delete p.css;
       if (Object.keys(p).length) d[h] = p;
       else delete d[h];
     });
+  }
+
+  /** O4: the user's own style sheet for a site; an empty one removes it. */
+  setCss(host: string, css: string): void {
+    const h = host.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
+    if (/^[a-z0-9.-]+$/.test(h)) this.set('https://' + h, { css: css.trim().slice(0, 20000) });
   }
 
   list(): { host: string; pref: SitePref }[] {
@@ -65,6 +73,15 @@ class SitePrefs {
       await wc.removeInsertedCSS(old).catch(() => {});
     }
     const p = this.get(wc.getURL());
+    const previous = this.own.get(wc);
+    if (previous) {
+      this.own.delete(wc);
+      await wc.removeInsertedCSS(previous).catch(() => {});
+    }
+    if (p.css) {
+      const k = await wc.insertCSS(p.css).catch(() => '');
+      if (k) this.own.set(wc, k);
+    }
     const font = FONTS.find(f => f.id === p.font);
     if (!font && !p.size) return;
     const rules = [

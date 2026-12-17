@@ -323,3 +323,7 @@ body.glass { background: transparent; }
 body.glass #tabstrip { background: rgb(var(--bg) / .35); }
 body.glass #toolbar, body.glass #bookmarksbar, body.glass #findbar { background: rgb(var(--bg) / .55); }
 body.glass.private-tab #tabstrip, body.glass.private-tab #toolbar, body.glass.private-tab #bookmarksbar { background: rgb(var(--bg)); }
+
+.icon-btn svg { width: var(--icon, 18px); height: var(--icon, 18px); }
+.icon-btn.small svg { width: calc(var(--icon, 18px) - 3px); height: calc(var(--icon, 18px) - 3px); }
+body { font-family: var(--font, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif); }
