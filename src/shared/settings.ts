@@ -1,7 +1,9 @@
 // Settings schema: single source of truth for defaults, validation and the settings UI.
 
+import { SEARCH_LANGS, SEARCH_COUNTRIES } from './search.ts';
+
 export type Lang = 'tr' | 'en';
-export type SettingType = 'boolean' | 'select' | 'range' | 'number' | 'color' | 'text' | 'path';
+export type SettingType = 'boolean' | 'select' | 'range' | 'number' | 'color' | 'text' | 'path' | 'date';
 
 export interface SettingDef {
   key: string;
@@ -16,6 +18,8 @@ export interface SettingDef {
   restart?: boolean;
   /** Only shown when another boolean setting is on. */
   dependsOn?: string;
+  /** Stored but not listed on the settings page. */
+  hidden?: boolean;
   tr: { label: string; desc?: string };
   en: { label: string; desc?: string };
 }
@@ -87,6 +91,7 @@ export const SETTINGS: SettingDef[] = [
       { value: 'lesson', tr: 'Ders', en: 'Study' },
       { value: 'code', tr: 'Kod', en: 'Code' },
       { value: 'shopping', tr: 'Alışveriş', en: 'Shopping' },
+      { value: 'academic', tr: 'Akademik (Google Scholar)', en: 'Academic (Google Scholar)' },
     ],
     tr: { label: 'Arama filtresi modu', desc: 'Google aramasına operatör ekler. Adres çubuğundaki filtre düğmesinden de değişir.' },
     en: { label: 'Search filter mode', desc: 'Adds Google operators to your search. Also changeable from the filter button in the address bar.' } },
@@ -103,6 +108,18 @@ export const SETTINGS: SettingDef[] = [
       { value: 'pptx', tr: 'PowerPoint', en: 'PowerPoint' }, { value: 'xlsx', tr: 'Excel', en: 'Excel' }, { value: 'txt', tr: 'Metin', en: 'Text' },
     ],
     tr: { label: 'Dosya türü filtresi' }, en: { label: 'File type filter' } },
+  { key: 'search.lang', category: 'search', type: 'select', default: 'any',
+    options: SEARCH_LANGS.map(([value, tr, en]) => ({ value, tr, en })),
+    tr: { label: 'Sonuç dili' }, en: { label: 'Result language' } },
+  { key: 'search.country', category: 'search', type: 'select', default: 'any',
+    options: SEARCH_COUNTRIES.map(([value, tr, en]) => ({ value, tr, en })),
+    tr: { label: 'Sonuç ülkesi' }, en: { label: 'Result country' } },
+  { key: 'search.dateFrom', category: 'search', type: 'date', default: '',
+    tr: { label: 'Başlangıç tarihi', desc: 'İki tarih arası arama. Doluysa "Tarih filtresi" yerine geçer.' }, en: { label: 'From date', desc: 'Date range search. Overrides the date filter when set.' } },
+  { key: 'search.dateTo', category: 'search', type: 'date', default: '',
+    tr: { label: 'Bitiş tarihi' }, en: { label: 'To date' } },
+  { key: 'search.sets', category: 'search', type: 'text', default: '[]', hidden: true,
+    tr: { label: 'Filtre setleri' }, en: { label: 'Filter sets' } },
   { key: 'search.lessonSites', category: 'search', type: 'text', default: 'wikipedia.org, khanacademy.org, eba.gov.tr, edu.tr, edu, coursera.org',
     tr: { label: 'Ders modu siteleri', desc: 'Virgülle ayırın.' }, en: { label: 'Study mode sites', desc: 'Comma separated.' } },
   { key: 'search.codeSites', category: 'search', type: 'text', default: 'stackoverflow.com, github.com, developer.mozilla.org, docs.python.org, learn.microsoft.com, dev.to',
@@ -391,6 +408,8 @@ export function coerceSetting(key: string, value: unknown): unknown {
     }
     case 'color':
       return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : undefined;
+    case 'date':
+      return typeof value === 'string' && /^(\d{4}-\d{2}-\d{2})?$/.test(value) ? value : undefined;
     case 'text':
     case 'path':
       return typeof value === 'string' && value.length <= 2048 ? value : undefined;
@@ -409,9 +428,10 @@ export function mergeSettings(stored: unknown): SettingsValues {
 }
 
 export function searchSettings(query: string, lang: Lang): SettingDef[] {
+  const listed = SETTINGS.filter(d => !d.hidden);
   const q = query.trim().toLocaleLowerCase(lang);
-  if (!q) return SETTINGS;
-  return SETTINGS.filter(s => {
+  if (!q) return listed;
+  return listed.filter(s => {
     const hay = [s.tr.label, s.tr.desc, s.en.label, s.en.desc, s.key,
       CATEGORIES.find(c => c.id === s.category)?.[lang]].filter(Boolean).join(' ').toLocaleLowerCase(lang);
     return q.split(/\s+/).every(w => hay.includes(w));

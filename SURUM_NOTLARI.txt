@@ -1,6 +1,17 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v1.2.0 — Arama filtreleri (17.12.2026)
+-----------------------------------------------
+Yeni (adres çubuğundaki filtre düğmesi ve Ayarlar > Arama)
+- Sonuç dili ve sonuç ülkesi seçimi.
+- İki tarih arası arama.
+- Akademik arama modu (Google Scholar).
+- Filtreleri set olarak kaydetme, tek tıkla uygulama, "Filtreleri temizle".
+Sınırlamalar
+- Google Scholar ülke filtresi almaz, tarihte yalnızca yılı kullanır.
+- Filtreleri Google uygular; bazı sonuçlarda dil ve ülke eşleşmesi tam olmayabilir. En fazla 12 set saklanır.
+
 v1.1.0 — Pencereler, PDF ve kullanım kolaylıkları (17.12.2026)
 -----------------------------------------------
 Yeni

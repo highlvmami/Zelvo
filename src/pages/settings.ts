@@ -1,3 +1,4 @@
+import { parseSets, saveSet, removeSet, SET_KEYS } from '../shared/search';
 import { api, boot, onSettings, onEvent, settings, lang, L, esc, $ } from './common';
 import { applyBackground } from '../shared/background';
 import { icon } from '../shared/icons';
@@ -147,6 +148,12 @@ const PRESETS: [string, string, string, string, boolean][] = [
 ];
 const presetWidgets = () => `<div class="row col"><div class="lbl"><div>${lang === 'tr' ? 'Hazır temalar' : 'Theme presets'}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap">${PRESETS.map((p, i) => `<button class="btn" data-act="preset" data-o="${i}"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${p[3]};margin-right:6px"></span>${lang === 'tr' ? p[0] : p[1]}</button>`).join('')}</div></div>`;
 
+function setWidgets(): string {
+  const tr = lang === 'tr';
+  const rows = parseSets(settings['search.sets']).map(x => `<div class="row"><div class="lbl"><div>${esc(x.name)}</div></div><div><button class="btn" data-act="set-apply" data-o="${esc(x.name)}">${tr ? 'Uygula' : 'Apply'}</button> <button class="btn ghost danger" data-act="set-rm" data-o="${esc(x.name)}">${tr ? 'Sil' : 'Delete'}</button></div></div>`).join('');
+  return `<div class="row"><div class="lbl"><div>${tr ? 'Filtre setleri' : 'Filter sets'}</div><div class="d">${tr ? 'Yukarıdaki filtreleri bir adla kaydet; adres çubuğundaki filtre menüsünden tek tıkla uygula.' : 'Save the filters above under a name and apply them from the filter menu.'}</div></div><div><input type="text" id="set-name" maxlength="40" placeholder="${tr ? 'Set adı' : 'Set name'}"/> <button class="btn" data-act="set-save">${tr ? 'Kaydet' : 'Save'}</button></div></div>${rows}`;
+}
+
 function privacyWidgets(): string {
   const tr = lang === 'tr';
   const date = adStats.updated ? new Date(adStats.updated).toLocaleString(lang) : (tr ? 'henüz indirilmedi (yerleşik kısa liste kullanılıyor)' : 'not downloaded yet (using the built-in short list)');
@@ -186,6 +193,8 @@ function control(def: SettingDef): string {
       return `<input type="number" data-k="${k}" min="${def.min ?? ''}" max="${def.max ?? ''}" value="${v}"/>`;
     case 'color':
       return `<input type="color" data-k="${k}" value="${esc(String(v))}"/>`;
+    case 'date':
+      return `<input type="date" data-k="${k}" value="${esc(String(v ?? ''))}"/>`;
     case 'path':
       return `<input type="text" data-k="${k}" value="${esc(String(v))}" readonly placeholder="${esc(L('choose'))}"/><button class="btn" data-act="choose-dir">${icon('folder')} ${esc(L('choose'))}</button>`;
     default:
@@ -248,7 +257,7 @@ function render(): void {
     const rows = matches.filter(m => m.category === c.id).map(d => rowHtml(d, q)).join('');
     const extra = !q && c.id === 'background' ? backgroundWidgets() : '';
     const about = !q && c.id === 'updates' ? aboutSection() : '';
-    const priv = !q && c.id === 'privacy' ? privacyWidgets() : !q && c.id === 'data' ? dataWidgets() : !q && c.id === 'input' ? inputWidgets() : !q && c.id === 'advanced' ? advancedWidgets() : !q && c.id === 'general' ? defaultWidgets() : !q && c.id === 'tools' ? extWidgets() + hiddenWidgets() : '';
+    const priv = !q && c.id === 'privacy' ? privacyWidgets() : !q && c.id === 'data' ? dataWidgets() : !q && c.id === 'input' ? inputWidgets() : !q && c.id === 'advanced' ? advancedWidgets() : !q && c.id === 'general' ? defaultWidgets() : !q && c.id === 'search' ? setWidgets() : !q && c.id === 'tools' ? extWidgets() + hiddenWidgets() : '';
     const sitesW = !q && c.id === 'appearance' ? siteWidgets() : '';
     const themeIO = !q && c.id === 'appearance' ? presetWidgets() + `<div class="row"><div class="lbl"><div>${esc(L('exportTheme'))} / ${esc(L('importTheme'))}</div><div class="d">${lang === 'tr' ? 'Görünüm ve arka plan ayarları (kendi görselin dahil) tek dosyada.' : 'Appearance and background settings (including your own image) in one file.'}</div></div><div class="ctl"><button class="btn" data-act="theme-export">${esc(L('exportTheme'))}</button><button class="btn" data-act="theme-import">${esc(L('importTheme'))}</button></div></div>` : '';
     const reset = !q ? `<div style="margin-top:12px;text-align:right"><button class="btn ghost" data-act="reset-cat" data-cat="${c.id}">${esc(L('resetDefaults'))}</button></div>` : '';
@@ -314,7 +323,7 @@ main.addEventListener('change', e => {
   if (!key) return;
   const def = SETTINGS.find(s => s.key === key)!;
   if (def.type === 'boolean') api.invoke('settings.set', key, el.checked);
-  else if (def.type === 'select' || def.type === 'text') api.invoke('settings.set', key, el.value);
+  else if (def.type === 'select' || def.type === 'text' || def.type === 'date') api.invoke('settings.set', key, el.value);
   else if (def.type === 'number') api.invoke('settings.set', key, Number(el.value));
 });
 main.addEventListener('click', async e => {
@@ -356,6 +365,16 @@ main.addEventListener('click', async e => {
     await api.invoke('settings.set', 'appearance.theme', p[2]);
     await api.invoke('settings.set', 'appearance.accent', p[3]);
     await api.invoke('settings.set', 'appearance.roundedCorners', p[4]);
+  } else if (act === 'set-save') {
+    const name = document.querySelector<HTMLInputElement>('#set-name')!.value;
+    await api.invoke('settings.set', 'search.sets', saveSet(settings['search.sets'], name, settings));
+  } else if (act === 'set-rm' || act === 'set-apply') {
+    const name = t.closest<HTMLElement>('[data-o]')!.dataset.o!;
+    if (act === 'set-rm') await api.invoke('settings.set', 'search.sets', removeSet(settings['search.sets'], name));
+    else {
+      const set = parseSets(settings['search.sets']).find(x => x.name === name);
+      for (const k of SET_KEYS) await api.invoke('settings.set', k, set?.values[k]);
+    }
   } else if (act === 'cookie-rm') {
     await api.invoke('cookies.remove', t.closest<HTMLElement>('[data-o]')!.dataset.o);
     cookies = await api.invoke('cookies.list');

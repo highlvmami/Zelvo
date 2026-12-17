@@ -42,6 +42,9 @@ Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [ver
 
 ### Özellikler (şu an çalışanlar — v1.1)
 
+**v1.2 ile gelenler**
+- Arama filtreleri: sonuç dili, sonuç ülkesi, iki tarih arası, akademik arama (Google Scholar; yalnızca yıl filtresi alır) ve kendi filtre setlerini kaydetme
+
 **v1.1 ile gelenler**
 - Birden fazla pencere (Ctrl+N); sekmeyi sağ tık ile ya da pencere dışına sürükleyerek yeni pencereye taşıma (sayfa yeniden yüklenmez)
 - PDF'te kaldığın sayfaya dönme ve sayfa yer imi; sayfalarda seçtiğin metni kalıcı vurgulama
@@ -212,6 +215,9 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png), [setup wizard](docs/screenshots/welcome.png), [data and profiles](docs/screenshots/data-profiles.png), [gestures](docs/screenshots/gestures.png)).
 
 ### Features (working today — v1.1)
+
+**New in v1.2**
+- Search filters: result language, result country, date range, academic search (Google Scholar; it only filters by year) and your own saved filter sets
 
 **New in v1.1**
 - Multiple windows (Ctrl+N); move a tab to its own window from the right-click menu or by dragging it out (the page is not reloaded)

@@ -45,7 +45,7 @@ import { addCustom, listBuiltin, listCustom, removeCustom } from './backgrounds'
 import { SETTINGS, CATEGORIES, searchSettings, type Lang } from '../shared/settings';
 import type { Rect, Suggestion } from '../shared/types';
 import { resolveInput, googleSearchUrl } from '../shared/url';
-import { filtersFromSettings } from '../shared/search';
+import { filtersFromSettings, parseSets, saveSet, describeFilters, SET_KEYS, SEARCH_LANGS, SEARCH_COUNTRIES } from '../shared/search';
 import { quickAnswer } from '../shared/calc';
 import { NEWTAB_URL, GROUP_COLORS } from './tabs';
 import { sessions } from './sessions';
@@ -159,10 +159,21 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       const radio = (key: string, values: [string, string, string][]) => values.map(([v, a, b]) => ({ label: tr ? a : b, type: 'radio' as const, checked: settings.get(key) === v, click: () => settings.set(key, v) }));
       Menu.buildFromTemplate([
         { label: tr ? 'Arama modu' : 'Search mode', enabled: false },
-        ...radio('search.mode', [['none', 'Normal', 'Normal'], ['lesson', 'Ders', 'Study'], ['code', 'Kod', 'Code'], ['shopping', 'Alışveriş', 'Shopping']]),
+        ...radio('search.mode', [['none', 'Normal', 'Normal'], ['lesson', 'Ders', 'Study'], ['code', 'Kod', 'Code'], ['shopping', 'Alışveriş', 'Shopping'], ['academic', 'Akademik (Scholar)', 'Academic (Scholar)']]),
         { type: 'separator' },
         { label: tr ? 'Tarih' : 'Date', submenu: radio('search.time', [['any', 'Herhangi bir zaman', 'Any time'], ['h', 'Son 1 saat', 'Past hour'], ['d', 'Son 24 saat', 'Past 24 hours'], ['w', 'Son 1 hafta', 'Past week'], ['m', 'Son 1 ay', 'Past month'], ['y', 'Son 1 yıl', 'Past year']]) },
+        { label: tr ? 'İki tarih arası…' : 'Date range…', type: 'checkbox', checked: !!(settings.get('search.dateFrom') || settings.get('search.dateTo')), click: () => tabs.openInActiveOrNew('zelvo://settings/#search') },
+        { label: tr ? 'Dil' : 'Language', submenu: radio('search.lang', SEARCH_LANGS) },
+        { label: tr ? 'Ülke' : 'Country', submenu: radio('search.country', SEARCH_COUNTRIES) },
         { label: tr ? 'Dosya türü' : 'File type', submenu: radio('search.filetype', [['any', 'Tümü', 'All'], ['pdf', 'PDF', 'PDF'], ['docx', 'Word', 'Word'], ['pptx', 'PowerPoint', 'PowerPoint'], ['xlsx', 'Excel', 'Excel'], ['txt', 'Metin', 'Text']]) },
+        { type: 'separator' },
+        { label: tr ? 'Filtre setleri' : 'Filter sets', submenu: [
+          ...parseSets(settings.get('search.sets')).map(set => ({ label: set.name.replace(/&/g, '&&'), click: () => { for (const k of SET_KEYS) settings.set(k, set.values[k]); } })),
+          ...(parseSets(settings.get('search.sets')).length ? [{ type: 'separator' as const }] : []),
+          { label: tr ? 'Şimdiki filtreleri kaydet' : 'Save current filters', click: () => settings.set('search.sets', saveSet(settings.get('search.sets'), describeFilters(settings.all(), tr), settings.all())) },
+          { label: tr ? 'Setleri yönet…' : 'Manage sets…', click: () => tabs.openInActiveOrNew('zelvo://settings/#search') },
+        ] },
+        { label: tr ? 'Filtreleri temizle' : 'Clear filters', click: () => { for (const k of SET_KEYS) settings.reset(k); } },
         { type: 'separator' },
         { label: tr ? 'Bu siteyi kara listeye ekle' : 'Blacklist this site', enabled: /^https?:/.test(tabs.active()?.state.url ?? ''), click: () => {
           const host = new URL(tabs.active()!.state.url).hostname.replace(/^www\./, '');
