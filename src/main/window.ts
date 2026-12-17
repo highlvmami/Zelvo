@@ -79,8 +79,8 @@ keymap.on('change', () => shortcuts.load(keymap.shortcuts()));
 /** Pages that are recording a new shortcut get raw keys. */
 export const recordingKeys = new Set<number>();
 
-function titleBarColors(): { color: string; symbolColor: string; height: number } {
-  const dark = nativeTheme.shouldUseDarkColors;
+function titleBarColors(priv = false): { color: string; symbolColor: string; height: number } {
+  const dark = priv || nativeTheme.shouldUseDarkColors;
   return { color: '#00000000', symbolColor: dark ? '#E5E7EB' : '#1F2937', height: settings.get<boolean>('appearance.compact') ? 34 : 40 };
 }
 
@@ -140,7 +140,18 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     if (!ui.isDestroyed()) ui.send(channel, ...args);
   };
 
-  const tabs = new TabManager(win, PRELOAD_INTERNAL(app.getAppPath()), () => send('ui:tabs', tabs.snapshot()));
+  let privateFront = false;
+  const tabs = new TabManager(win, PRELOAD_INTERNAL(app.getAppPath()), () => {
+    send('ui:tabs', tabs.snapshot());
+    const priv = !!tabs.active()?.state.private;
+    if (priv === privateFront) return;
+    privateFront = priv;
+    try {
+      win.setTitleBarOverlay(titleBarColors(priv));
+    } catch {
+      /* not supported */
+    }
+  });
 
   stats.track(win, () => {
     const t = tabs.active();
@@ -378,7 +389,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   const applyTheme = () => {
     nativeTheme.themeSource = settings.get<'system' | 'light' | 'dark'>('appearance.theme');
     try {
-      win.setTitleBarOverlay(titleBarColors());
+      win.setTitleBarOverlay(titleBarColors(privateFront));
     } catch {
       /* not supported */
     }

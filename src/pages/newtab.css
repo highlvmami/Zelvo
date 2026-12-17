@@ -28,3 +28,12 @@ dialog::backdrop { background: rgba(0,0,0,.35); }
 #tile-form input { padding: 8px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); outline: none; }
 #tile-form input:focus { border-color: var(--accent); }
 .dlg-btns { display: flex; justify-content: flex-end; gap: 8px; }
+
+body.private { background: #24143a; color: #f5f3ff; }
+body.private #bg, body.private #tiles, body.private .logo { display: none; }
+.private-note { max-width: 560px; margin: 0 auto 24px; text-align: center; color: #c4b5fd; }
+.private-note h1 { color: #f5f3ff; font-size: 26px; margin: 0 0 8px; }
+
+body.private .big-search { background: #3a2360; border-color: #8b5cf6; color: #c4b5fd; }
+body.private .big-search input { color: #f5f3ff; }
+body.private .big-search input::placeholder { color: #c4b5fd; }

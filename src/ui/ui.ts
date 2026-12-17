@@ -169,6 +169,7 @@ function activeTab(): TabState | undefined {
 
 function favHtml(tab: TabState): string {
   if (tab.loading) return '<div class="spinner"></div>';
+  if (tab.private && (!tab.favicon || tab.url.startsWith('zelvo://'))) return icon('incognito', 16);
   if (settings['tabs.showFavicons'] !== false && tab.favicon && /^(https?|data|zelvo):/.test(tab.favicon)) {
     return `<img src="${esc(tab.favicon)}" alt="" />`;
   }
@@ -209,7 +210,7 @@ function tabEl(tab: TabState, existing: Map<string, HTMLElement>): HTMLElement {
   const title = tab.title || tab.url || L('newTab');
   el.title = tab.sleeping ? `${title}\n(${lang === 'tr' ? 'uyuyor' : 'sleeping'})` : title;
   const fav = el.querySelector('.fav')!;
-  const favKey = `${tab.loading}|${tab.favicon}|${tab.url.startsWith('zelvo://')}`;
+  const favKey = `${tab.private}|${tab.loading}|${tab.favicon}|${tab.url.startsWith('zelvo://')}`;
   if (fav.getAttribute('data-k') !== favKey) {
     fav.innerHTML = favHtml(tab);
     fav.setAttribute('data-k', favKey);
@@ -414,7 +415,9 @@ async function renderToolbar(): Promise<void> {
   star.title = L(bookmarked ? 'removeBookmark' : 'bookmarkThis');
   $('crashed').hidden = !tab?.crashed;
   document.body.classList.toggle('private-tab', !!tab?.private);
-  if (tab?.private && !secure) site.innerHTML = icon('incognito', 15);
+  const badge = $('private-badge');
+  badge.hidden = !tab?.private;
+  if (tab?.private) badge.innerHTML = icon('incognito', 14) + (lang === 'tr' ? ' Gizli' : ' Private');
   const shield = $('btn-shield');
   const blocking = settings['privacy.adblock'] !== false || settings['privacy.trackers'] !== false;
   shield.hidden = !blocking || !/^https?:/.test(url);

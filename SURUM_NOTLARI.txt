@@ -1,6 +1,11 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v1.2.1 — Gizli sekme görünümü (17.12.2026)
+-----------------------------------------------
+- Gizli sekme öndeyken tarayıcının üstü koyu mora döner, adres çubuğunda "Gizli" rozeti görünür.
+- Gizli sekmelerde maske simgesi; gizli yeni sekme sayfası neyin saklanıp neyin saklanmadığını anlatır.
+
 v1.2.0 — Arama filtreleri (17.12.2026)
 -----------------------------------------------
 Yeni (adres çubuğundaki filtre düğmesi ve Ayarlar > Arama)

@@ -47,7 +47,7 @@ import type { Rect, Suggestion } from '../shared/types';
 import { resolveInput, googleSearchUrl } from '../shared/url';
 import { filtersFromSettings, parseSets, saveSet, describeFilters, SET_KEYS, SEARCH_LANGS, SEARCH_COUNTRIES } from '../shared/search';
 import { quickAnswer } from '../shared/calc';
-import { NEWTAB_URL, GROUP_COLORS } from './tabs';
+import { NEWTAB_URL, GROUP_COLORS, PRIVATE_PARTITION } from './tabs';
 import { sessions } from './sessions';
 import { tiles } from './tiles';
 import { exportTheme, importTheme } from './appearance';
@@ -643,6 +643,7 @@ export function registerIpc(): void {
       return;
     }
     // Pages in the side panel have no tab of their own, so "the current window" is the one holding them.
+    if (method === 'page.private') return e.sender.session === session.fromPartition(PRIVATE_PARTITION);
     const fn = api(ctx).internal[method];
     if (!fn) throw new Error('unknown method ' + method);
     return fn(...args);

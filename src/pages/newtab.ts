@@ -33,6 +33,19 @@ function renderTiles(): void {
   }));
 }
 
+// A private tab's start page says what is and is not hidden.
+function showPrivate(): void {
+  const tr = settings['general.language'] !== 'en';
+  document.body.classList.add('private');
+  document.title = tr ? 'Gizli sekme' : 'Private tab';
+  const box = document.createElement('div');
+  box.className = 'private-note';
+  box.innerHTML = tr
+    ? '<h1>Gizli sekmedesin</h1><p>Geçmiş, çerezler, önbellek ve oturum kaydedilmez. Son gizli sekme kapanınca silinir.</p><p>İndirdiğin dosyalar ve eklediğin yer imleri kalır. Ziyaret ettiğin siteler, internet sağlayıcın ve ağ yöneticin seni yine görebilir.</p>'
+    : '<h1>You are in a private tab</h1><p>History, cookies, cache and session are not saved. They are erased when the last private tab closes.</p><p>Downloaded files and bookmarks stay. Websites, your internet provider and network administrator can still see you.</p>';
+  $('#search').before(box);
+}
+
 async function loadTiles(): Promise<void> {
   tiles = await api.invoke<Tile[]>('tiles.list');
   renderTiles();
@@ -108,6 +121,7 @@ $('#search').addEventListener('submit', e => {
 });
 (async () => {
   await boot();
+  if (await api.invoke<boolean>('page.private')) showPrivate();
   pool = await api.invoke<BgPool>('bg.pool');
   paintBg();
   loadTiles();
