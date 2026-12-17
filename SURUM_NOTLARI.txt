@@ -1,6 +1,20 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v1.4.0 — Diğer tarayıcılarda olan eksikler (17.12.2026)
+------------------------------------------------------
+- Girişten sonra "Şifre kaydedilsin mi?" sorusu; kasanın kilidi açıkken otomatik doldurma.
+- Sağ tık → "Formu doldur" (bilgiler Ayarlar > Genel'e yazılır).
+- Zararlı yazılım ve oltalama sitesi uyarısı (açık listeler, günde bir güncellenir, adresler gönderilmez).
+- Ctrl+P yazdırma önizlemesi; önizlemede tekrar Ctrl+P yazdırır.
+- Sekmeyi başka bir pencerenin sekme şeridine sürükleyip bırakma.
+- Kilit simgesinden site bilgisi: şifreleme, sertifika, çerez, izin, engellenenler.
+Sınırlamalar
+- Şifre kaydetme yalnızca HTTPS sitelerin ana sayfasındaki giriş formlarında çalışır; gizli sekmede çalışmaz.
+- Form doldurma bilgileri şifrelenmeden saklanır.
+- Zararlı site listesi her tehlikeli siteyi kapsayamaz; indirilen dosyalar taranmaz.
+- Gizli sekmede yazdırma önizlemesi yapılmaz.
+
 v1.3.0 — Tasarım, özelleştirme ve yeni araçlar (17.12.2026)
 -----------------------------------------------
 Tasarım

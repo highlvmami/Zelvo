@@ -42,6 +42,10 @@ Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [ver
 
 ### Özellikler (şu an çalışanlar — v1.1)
 
+**v1.4 ile gelenler**
+- Girişte şifre kaydetmeyi sorma ve kasa açıkken otomatik doldurma, sağ tıkla form doldurma
+- Zararlı ve oltalama sitesi uyarısı, yazdırma önizlemesi, sekmeyi başka pencereye sürükleme, kilit simgesinden site ve sertifika bilgisi
+
 **v1.3 ile gelenler**
 - Yeni sekme kişiselleştirme (karşılama yazısı, logo ve arama kutusu boyutu), hızlı erişim klasörleri ve büyük simgeler, sekme şekilleri, cam arayüz (Windows 11), sekme önizlemesi
 - Kendi temanı yap, simge boyutu ve yazı tipi, sağ tık menüsünü sadeleştirme, siteye özel CSS
@@ -222,6 +226,10 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png), [setup wizard](docs/screenshots/welcome.png), [data and profiles](docs/screenshots/data-profiles.png), [gestures](docs/screenshots/gestures.png)).
 
 ### Features (working today — v1.1)
+
+**New in v1.4**
+- Offers to save passwords and fills them while the vault is unlocked; right-click form filling
+- Malware and phishing site warning, print preview, dragging tabs between windows, site and certificate panel on the lock icon
 
 **New in v1.3**
 - New tab personalisation (greeting, logo and search box size), tile folders and large icons, tab shapes, glass interface (Windows 11), tab previews

@@ -1,3 +1,4 @@
+import { safety, watchCertificates } from './safety';
 import { cleanUrl } from '../shared/cleanurl';
 import { app, dialog, BrowserWindow, type Session } from 'electron';
 import { settings } from './settings-service';
@@ -43,9 +44,14 @@ export function setupSession(ses: Session, opts: { ephemeral?: boolean } = {}): 
       const clean = cleanUrl(details.url);
       if (clean !== details.url) return cb({ redirectURL: clean });
     }
+    if (safety.blocks(details.url)) {
+      return cb(details.resourceType === 'mainFrame' ? { redirectURL: 'zelvo://error/?' + new URLSearchParams({ code: 'danger', url: details.url }) } : { cancel: true });
+    }
     const page = details.webContents && !details.webContents.isDestroyed() ? details.webContents.getURL() : '';
     cb({ cancel: adblock.check(details.url, page, details.resourceType, details.webContentsId) });
   });
+
+  watchCertificates(ses);
 
   ses.webRequest.onBeforeSendHeaders((details, cb) => {
     const h = details.requestHeaders;

@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
+import { watchForms } from './forms';
 
 // This preload is attached to every tab, but the API is only exposed on Zelvo's own pages.
 // The main process re-checks the sender frame URL for every call.
@@ -10,3 +11,5 @@ if (location.protocol === 'zelvo:') {
     },
   });
 }
+
+if (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') watchForms();

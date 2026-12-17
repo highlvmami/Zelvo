@@ -118,6 +118,25 @@ class Vault extends EventEmitter {
     return randomPassword();
   }
 
+  /** E1: the saved login for a host, only while unlocked. */
+  find(host: string): { u: string; p: string } | null {
+    if (!this.key) return null;
+    const e = this.entries.find(x => hostMatches(x.site, host));
+    if (!e) return null;
+    this.touch();
+    return { u: e.username, p: e.password };
+  }
+
+  /** Adds a login, or updates the password of the same user on the same host. */
+  remember(host: string, username: string, password: string): boolean {
+    const old = this.entries.find(x => x.username === username && hostMatches(x.site, host));
+    return this.put(old ? { ...old, password } : { site: host, username, password });
+  }
+
+  has(host: string, username: string, password: string): boolean {
+    return this.entries.some(x => x.username === username && x.password === password && hostMatches(x.site, host));
+  }
+
   /** Copies and clears the clipboard 30 seconds later if it still holds the password. */
   copy(id: string): boolean {
     const p = this.password(id);

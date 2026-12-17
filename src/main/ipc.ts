@@ -1,3 +1,4 @@
+import { safety, certificateFor } from './safety';
 import fs from 'node:fs';
 import path from 'node:path';
 import { session, app, clipboard, dialog, ipcMain, Menu, shell, type IpcMainInvokeEvent } from 'electron';
@@ -83,13 +84,50 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
   });
 
   // ---------------------------------------------------------------- UI (browser chrome) API
+  /** G2/E6: connection, certificate, cookies, permissions and what was blocked. */
+  const siteReport = async (x: number, y: number) => {
+    const state = tabs.active()?.state;
+    if (!state || !/^https?:/.test(state.url)) return;
+    if (popup.kind === 'report') return popup.hide();
+    const tr = settings.get('general.language') === 'tr';
+    const { hostname: host, origin, protocol } = new URL(state.url);
+    const blocked = tabs.blockedOn();
+    const cookies = await session.defaultSession.cookies.get({ url: state.url });
+    const perms = permissions.list().filter(p => p.origin.replace(/\/$/, '') === origin);
+    const cert = protocol === 'https:' ? certificateFor(host) : undefined;
+    const row = (k: string, v: string) => `<div class="row"><span class="t">${k}</span><span>${v}</span></div>`;
+    const day = (s: number) => new Date(s * 1000).toLocaleDateString(tr ? 'tr-TR' : 'en-GB');
+    popup.show('report', `<div class="t">${escHtml(host)}</div><div class="u">${protocol === 'https:' ? (tr ? 'Bağlantı şifreli (HTTPS)' : 'Encrypted connection (HTTPS)') : (tr ? 'Bağlantı ŞİFRESİZ' : 'Connection NOT encrypted')}</div>
+      ${cert ? row(tr ? 'Sertifikayı veren' : 'Issued by', escHtml(cert.issuer)) + row(tr ? 'Geçerlilik' : 'Valid', `${day(cert.from)} – ${day(cert.to)}`) + `<div class="u" title="${escHtml(cert.fingerprint)}">${tr ? 'Parmak izi' : 'Fingerprint'}: ${escHtml(cert.fingerprint)}</div>` : ''}
+      ${row(tr ? 'Çerez' : 'Cookies', state.private ? '—' : String(cookies.length))}
+      ${row(tr ? 'Site izinleri' : 'Site permissions', escHtml(perms.map(p => p.permission + (p.allow ? ' ✓' : ' ✗')).join(', ') || (tr ? 'yok' : 'none')))}
+      ${row(tr ? 'Engellenen istek' : 'Blocked requests', String(state.blocked))}
+      ${blocked.slice(0, 40).map(([h, n]) => `<div class="row"><span class="u">${escHtml(h)}</span><span style="margin-left:auto">${n}</span></div>`).join('')}
+      <div class="row"><button data-a="close">${tr ? 'Kapat' : 'Close'}</button></div>`, { x, y: y + 4, width: 340, height: Math.min(460, (cert ? 230 : 160) + blocked.length * 24) }, () => popup.hide());
+  };
+
   const uiApi: Record<string, Handler> = {
     'ready': () => ({ settings: settings.all(), tabs: tabs.snapshot(), app: appInfo(), update: updater.status, downloads: downloads.activeCount() }),
     'tabs.new': (url?: unknown) => tabs.create(str(url) || NEWTAB_URL),
     'tabs.close': (id: unknown) => tabs.close(num(id)),
     'tabs.activate': (id: unknown) => tabs.activate(num(id)),
     'tabs.move': (id: unknown, index: unknown) => tabs.move(num(id), num(index)),
-    'tabs.detach': (id: unknown) => moveToWindow(num(id)),
+    'tabs.detach': (id: unknown, x: unknown, y: unknown) => {
+      // E5: dropped on another window's tab strip, the tab joins that window.
+      const target = windows.find(c => {
+        if (c === ctx || c.win.isDestroyed() || c.win.isMinimized()) return false;
+        const b = c.win.getContentBounds();
+        const inside = num(x) >= b.x && num(x) <= b.x + b.width && num(y) >= b.y && num(y) <= b.y + b.height;
+        return inside && (settings.get('tabs.layout') === 'vertical' ? num(x) <= b.x + 260 : num(y) <= b.y + 90);
+      });
+      if (!target) return moveToWindow(num(id));
+      const tab = tabs.release(num(id), true);
+      if (!tab) return;
+      target.tabs.adopt(tab);
+      target.win.focus();
+      if (!tabs.count()) win.close();
+    },
+    'site.info': (x: unknown, y: unknown) => siteReport(num(x), num(y)),
     'tabs.preview': async (id: unknown, x: unknown, y: unknown) => {
       const t = await tabs.thumbnail(num(id));
       if (!t || t.active) return popup.hide('preview');
@@ -398,20 +436,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       Menu.buildFromTemplate([
         { label: tr ? `Bu sayfada ${t?.state.blocked ?? 0} istek engellendi` : `${t?.state.blocked ?? 0} requests blocked on this page`, enabled: false },
         { type: 'separator' },
-        { label: tr ? 'Gizlilik raporu' : 'Privacy report', enabled: !!host, click: async () => {
-          const url = tabs.active()!.state.url;
-          const blocked = tabs.blockedOn();
-          const cookies = await session.defaultSession.cookies.get({ url });
-          const origin = new URL(url).origin;
-          const perms = permissions.list().filter(p => p.origin.replace(/\/$/, '') === origin);
-          const [w] = win.getContentSize();
-          popup.show('report', `<div class="t">${escHtml(host)}</div><div class="u">${url.startsWith('https:') ? (tr ? 'Bağlantı şifreli (HTTPS)' : 'Encrypted connection (HTTPS)') : (tr ? 'Bağlantı ŞİFRESİZ' : 'Connection NOT encrypted')}</div>
-            <div class="row"><span class="t">${tr ? 'Çerez' : 'Cookies'}</span><span>${tabs.active()!.state.private ? '—' : cookies.length}</span></div>
-            <div class="row"><span class="t">${tr ? 'Site izinleri' : 'Site permissions'}</span><span>${escHtml(perms.map(p => p.permission + (p.allow ? ' ✓' : ' ✗')).join(', ') || (tr ? 'yok' : 'none'))}</span></div>
-            <div class="row"><span class="t">${tr ? 'Engellenen istek' : 'Blocked requests'}</span><span>${tabs.active()!.state.blocked}</span></div>
-            ${blocked.slice(0, 40).map(([h, n]) => `<div class="row"><span class="u">${escHtml(h)}</span><span style="margin-left:auto">${n}</span></div>`).join('')}
-            <div class="row"><button data-a="close">${tr ? 'Kapat' : 'Close'}</button></div>`, { x: w - 360, y: num(y) + 4, width: 340, height: Math.min(440, 160 + blocked.length * 24) }, () => popup.hide());
-        } },
+        { label: tr ? 'Gizlilik raporu' : 'Privacy report', enabled: !!host, click: () => void siteReport(win.getContentSize()[0] - 360, num(y)) },
         { label: tr ? 'Bu sitede engelleyici açık' : 'Blocking on for this site', type: 'checkbox', checked: on && !siteOff, enabled: on && !!host, click: () => runAction('adblock.toggleSite') },
         { label: tr ? 'Reklamları engelle' : 'Block ads', type: 'checkbox', checked: settings.get<boolean>('privacy.adblock'), click: () => settings.set('privacy.adblock', !settings.get<boolean>('privacy.adblock')) },
         { label: tr ? 'İzleyicileri engelle' : 'Block trackers', type: 'checkbox', checked: settings.get<boolean>('privacy.trackers'), click: () => settings.set('privacy.trackers', !settings.get<boolean>('privacy.trackers')) },
@@ -619,6 +644,10 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'hidden.list': () => elementHider.list(),
     'hidden.remove': (host: unknown, selector: unknown) => elementHider.remove(str(host, 300), typeof selector === 'string' ? selector : undefined),
     'sites.list': () => sitePrefs.list(),
+    'safety.allow': (url: unknown) => {
+      safety.allow(str(url));
+      tabs.navigate(str(url));
+    },
     'sites.setCss': (host: unknown, css: unknown) => sitePrefs.setCss(str(host, 300), str(css, 20000)),
     'sites.remove': (host: unknown) => sitePrefs.remove(str(host, 300)),
     'backup.files': () => BACKUP_FILES,

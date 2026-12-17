@@ -399,7 +399,7 @@ tabsEl.addEventListener('dragend', e => {
   const below = !document.body.classList.contains('vertical') && e.clientY > 140;
   if (dragId >= 0 && (outside || below)) {
     tabsEl.querySelector('.tab.dragging')?.classList.remove('dragging');
-    api.invoke('tabs.detach', dragId);
+    api.invoke('tabs.detach', dragId, e.screenX, e.screenY);
     dragId = -1;
     return;
   }
@@ -697,6 +697,10 @@ window.addEventListener('keydown', e => {
 // ---------------------------------------------------------------- command bar & lock screen
 const overlays = setupOverlays(api, () => lang, () => { freeze(); }, unfreeze);
 api.on('ui:command', (mode?: string) => overlays.openCommand(mode));
+$('site-icon').addEventListener('click', () => {
+  const r = $('site-icon').getBoundingClientRect();
+  api.invoke('site.info', r.left, r.bottom);
+});
 $('btn-space').addEventListener('click', () => api.invoke('spaces.menu'));
 $('btn-media').innerHTML = icon('music', 18);
 const openPlayer = () => {

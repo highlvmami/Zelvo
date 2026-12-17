@@ -7,6 +7,7 @@ const code = Number(codeRaw);
 const url = p.get('url') ?? '';
 const offline = code === -106 || code === -21;
 const isFocus = codeRaw === 'focus';
+const isDanger = codeRaw === 'danger';
 let game = false;
 
 onSettings(async () => {
@@ -17,6 +18,11 @@ onSettings(async () => {
     const st = await api.invoke<{ on: boolean; until: number }>('focus.state');
     $('#code').textContent = st.until ? T(`Odak modu ${new Date(st.until).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })} saatinde biter.`, `Focus mode ends at ${new Date(st.until).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}.`) : '';
     $('#retry').textContent = T('Odak modunu bitir ve aç', 'End focus mode and open');
+  } else if (isDanger) {
+    $('#title').textContent = T('Tehlikeli site engellendi', 'Dangerous site blocked');
+    $('#code').textContent = T('Bu adres zararlı yazılım veya oltalama listesinde. Şifre veya kart bilgisi girme.', 'This address is on a malware or phishing list. Do not enter passwords or card details.');
+    $('#retry').textContent = T('Riski biliyorum, yine de aç', 'I understand the risk, open anyway');
+    $('#retry').className = 'btn';
   } else {
     $('#title').textContent = L(offline ? 'offline' : 'pageLoadFailed');
     $('#code').textContent = `${p.get('desc') ?? ''} (${code})`;
@@ -31,7 +37,8 @@ onSettings(async () => {
 });
 $('#retry').addEventListener('click', async () => {
   if (isFocus) await api.invoke('focus.stop');
-  if (/^https?:|^file:/.test(url)) location.replace(url);
+  if (isDanger) await api.invoke('safety.allow', url);
+  else if (/^https?:|^file:/.test(url)) location.replace(url);
 });
 // Come back on our own when the connection returns.
 window.addEventListener('online', () => {

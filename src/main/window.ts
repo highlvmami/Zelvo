@@ -10,6 +10,7 @@ import { dialog, app, BrowserWindow, Menu, nativeTheme, screen, type WebContents
 import { JsonStore } from './store';
 import { Popup, escHtml } from './popup';
 import { openPeek } from './peek';
+import { fillForm } from './forms';
 import { mediaFrame, mediaLoop, videoRect } from './media';
 import { TabManager, NEWTAB_URL, PRELOAD_INTERNAL, PRIVATE_PARTITION } from './tabs';
 import { ShortcutMap } from './shortcuts';
@@ -384,7 +385,8 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'zoom.in': tabs.zoom(1); break;
       case 'zoom.out': tabs.zoom(-1); break;
       case 'zoom.reset': tabs.zoom(0); break;
-      case 'page.print': wc?.print(); break;
+      case 'page.print': if (wc) void printPage(wc); break;
+      case 'page.fillForm': if (wc) fillForm(wc).then(n => toast(n ? (tr() ? `${n} alan dolduruldu.` : `Filled ${n} fields.`) : (tr() ? 'Doldurulacak alan yok. Bilgilerini Ayarlar > Genel\'e yaz.' : 'Nothing to fill. Enter your details in Settings > General.'))); break;
       case 'page.save': if (wc) wc.downloadURL(wc.getURL()); break;
       case 'app.devtools': if (wc && settings.get<boolean>('advanced.devtools')) wc.toggleDevTools(); break;
       case 'app.devtoolsUI': ui.toggleDevTools(); break;
@@ -425,6 +427,25 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     });
   };
 
+  // E4: Ctrl+P shows a PDF of the page; Ctrl+P on that preview prints the page itself.
+  const previews = new Map<string, WebContents>();
+  const printPage = async (wc: WebContents) => {
+    const source = previews.get(wc.getURL());
+    if (source && !source.isDestroyed()) return source.print();
+    // Private pages are printed directly so no copy of them is written to disk.
+    if (source || tabs.active()?.state.private || !settings.get<boolean>('general.printPreview') || !/^(https?|file):/.test(wc.getURL()) || /\.pdf($|[?#])/i.test(wc.getURL())) return wc.print();
+    try {
+      const file = path.join(app.getPath('temp'), `zelvo-onizleme-${Date.now()}.pdf`);
+      await fs.promises.writeFile(file, await wc.printToPDF({ printBackground: true }));
+      const url = pathToFileURL(file).href;
+      previews.set(url, wc);
+      app.once('will-quit', () => fs.rmSync(file, { force: true }));
+      tabs.create(url, { afterId: tabs.active()?.id });
+      toast(tr() ? 'Yazdırmak için tekrar Ctrl+P.' : 'Press Ctrl+P again to print.');
+    } catch {
+      wc.print();
+    }
+  };
   let switching: { ids: number[]; sel: number } | null = null;
   const commit = (id?: number) => {
     const target = id ?? switching?.ids[switching.sel];
@@ -452,7 +473,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   // Floating views close when the user goes back to a page or presses Escape.
   tabs.onContentsCreated = wc => {
     onInput(wc);
-    wc.on('focus', () => popup.kind !== 'switcher' && popup.hide());
+    wc.on('focus', () => popup.kind !== 'switcher' && popup.kind !== 'save' && popup.hide());
     wc.on('before-input-event', (_e, input) => input.key === 'Escape' && popup.hide());
   };
   tabs.onPeek = (url, priv) => openPeek(win, url, priv ? PRIVATE_PARTITION : undefined, u => tabs.create(u, { private: priv }), hidden);

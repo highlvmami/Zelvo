@@ -1,3 +1,5 @@
+import { safety } from './safety';
+import { initPasswords } from './passwords';
 import path from 'node:path';
 import fs from 'node:fs';
 import { app, BrowserWindow, dialog, session } from 'electron';
@@ -133,6 +135,8 @@ app.whenReady().then(() => {
   offline.init();
   stickies.init();
   highlights.init();
+  safety.init();
+  initPasswords();
   vault.init();
   applyDns();
   settings.on('change', (key: string) => {

@@ -7,6 +7,7 @@ export const ACTION_LABELS: Record<string, [string, string]> = {
   'tab.next': ['Sonraki sekme', 'Next tab'],
   'tab.prev': ['Önceki sekme', 'Previous tab'],
   'tab.duplicate': ['Sekmeyi çoğalt', 'Duplicate tab'],
+  'page.fillForm': ['Formu doldur', 'Fill form'],
   'tool.picker': ['Renk damlalığı', 'Colour picker'],
   'video.shot': ['Videodan ekran görüntüsü', 'Video screenshot'],
   'video.prevFrame': ['Videoda bir kare geri', 'Video: previous frame'],

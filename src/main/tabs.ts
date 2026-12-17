@@ -225,16 +225,16 @@ export class TabManager {
   }
 
   /** Takes a tab out without closing its page. Not possible for the only tab. */
-  release(id: number): Tab | undefined {
+  release(id: number, allowLast = false): Tab | undefined {
     const idx = this.tabs.findIndex(x => x.id === id);
-    if (idx < 0 || this.tabs.length < 2) return undefined;
+    if (idx < 0 || (this.tabs.length < 2 && !allowLast)) return undefined;
     const [tab] = this.tabs.splice(idx, 1);
     if (this.split && (this.split.a === id || this.split.b === id)) this.split = null;
     this.detach(tab.view);
     this.unwire.get(id)?.();
     this.unwire.delete(id);
     this.pruneGroups();
-    if (this.activeId === id) this.activate((this.mine()[0] ?? this.tabs[0]).id);
+    if (this.activeId === id && this.tabs.length) this.activate((this.mine()[0] ?? this.tabs[0]).id);
     else {
       this.layout();
       this.emit();
@@ -1155,6 +1155,7 @@ export class TabManager {
       for (const sug of p.dictionarySuggestions.slice(0, 5)) items.push({ label: sug, click: () => wc.replaceMisspelling(sug) });
       if (p.dictionarySuggestions.length) items.push({ type: 'separator' });
       items.push(
+        ...(/^https?:/.test(wc.getURL()) ? [{ label: tr ? 'Formu doldur' : 'Fill form', click: () => this.onAction?.('page.fillForm') }] : []),
         { label: tr ? 'Geri al' : 'Undo', role: 'undo' },
         { label: tr ? 'Kes' : 'Cut', role: 'cut' },
         { label: tr ? 'Kopyala' : 'Copy', role: 'copy' },
