@@ -3,7 +3,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { app, clipboard, powerMonitor, type WebContents } from 'electron';
-import { deriveKey, hostMatches, open, passwordIssues, randomPassword, seal, type Entry, type Sealed } from '../shared/vault';
+import { csvLogins } from '../shared/csv';
+import { deriveKey, hostMatches, siteHost, open, passwordIssues, randomPassword, seal, type Entry, type Sealed } from '../shared/vault';
 
 const IDLE_MS = 5 * 60_000;
 
@@ -135,6 +136,25 @@ class Vault extends EventEmitter {
 
   has(host: string, username: string, password: string): boolean {
     return this.entries.some(x => x.username === username && x.password === password && hostMatches(x.site, host));
+  }
+
+  /** H3: adds logins from another browser's export; ones already there are left as they are. */
+  importCsv(text: string): { added: number; skipped: number } | null {
+    if (!this.key) return null;
+    let added = 0;
+    let skipped = 0;
+    for (const l of csvLogins(text).slice(0, 5000)) {
+      const site = l.site.slice(0, 300);
+      if (this.entries.some(x => x.username === l.username && siteHost(x.site) === siteHost(site))) {
+        skipped++;
+        continue;
+      }
+      this.entries.push({ id: crypto.randomUUID(), site, username: l.username.slice(0, 300), password: l.password.slice(0, 500), note: l.note.slice(0, 2000) });
+      added++;
+    }
+    if (added) this.save();
+    this.touch();
+    return { added, skipped };
   }
 
   /** Copies and clears the clipboard 30 seconds later if it still holds the password. */

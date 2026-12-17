@@ -46,7 +46,7 @@ export interface BrowserWindowContext {
   tabs: TabManager;
   runAction: (action: string) => void;
   /** Moves a tab, with its page as it is, into a new window. */
-  moveToWindow: (tabId: number) => void;
+  moveToWindow: (tabId: number | number[]) => void;
   popup: Popup;
 }
 
@@ -90,7 +90,7 @@ function titleBarColors(priv = false): { color: string; symbolColor: string; hei
   return { color: '#00000000', symbolColor: own || (dark ? '#E5E7EB' : '#1F2937'), height: settings.get<boolean>('appearance.compact') ? 34 : 40 };
 }
 
-export function createBrowserWindow(initialUrls: string[], restore?: { url: string; pinned?: boolean; group?: string }[], crashed: { url: string; pinned?: boolean; group?: string }[] = [], extra: { adopt?: Parameters<TabManager['adopt']>[0] } = {}): BrowserWindowContext {
+export function createBrowserWindow(initialUrls: string[], restore?: { url: string; pinned?: boolean; group?: string }[], crashed: { url: string; pinned?: boolean; group?: string }[] = [], extra: { adopt?: Parameters<TabManager['adopt']>[0][] } = {}): BrowserWindowContext {
   wireGlobals();
   const offs: (() => void)[] = [];
   const listen = (emitter: NodeJS.EventEmitter, event: string, fn: (...a: any[]) => void) => {
@@ -521,7 +521,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   });
   win.loadFile(path.join(app.getAppPath(), 'dist', 'ui', 'index.html'));
   ui.once('did-finish-load', () => {
-    if (extra.adopt) return tabs.adopt(extra.adopt);
+    if (extra.adopt) return extra.adopt.forEach(t => tabs.adopt(t));
     if (restore?.length) return tabs.restoreSession(restore, false);
     const urls = initialUrls.length ? initialUrls : [NEWTAB_URL];
     const open = () => urls.forEach((u, i) => tabs.create(u, { active: i === 0 }));
@@ -539,10 +539,10 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   ui.on('will-navigate', e => e.preventDefault());
   ui.setWindowOpenHandler(() => ({ action: 'deny' }));
 
-  const moveToWindow = (tabId: number): void => {
+  const moveToWindow = (tabId: number | number[]): void => {
     if (lock.locked) return;
-    const tab = tabs.release(tabId);
-    if (tab) createBrowserWindow([], undefined, [], { adopt: tab });
+    const moved = [tabId].flat().flatMap(i => tabs.release(i) ?? []);
+    if (moved.length) createBrowserWindow([], undefined, [], { adopt: moved });
   };
   const context = { win, tabs, runAction, panel, moveToWindow, popup };
   windows.push(context);

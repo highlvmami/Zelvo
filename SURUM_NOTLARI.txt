@@ -1,6 +1,17 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v1.5.0 — Giriş penceresi, uyarılar ve cihazlar (17.12.2026)
+----------------------------------------------------------
+- Kullanıcı adı/şifre isteyen siteler ve vekil sunucular için giriş penceresi.
+- Kaydedilmemiş değişiklik varken sekmeyi kapatma veya sayfadan ayrılma uyarısı.
+- Şifreler sayfasından Chrome, Edge veya Firefox CSV dosyasını içe aktarma.
+- Sekme şeridinde tekerlekle sekme değiştirme; Ctrl/Shift+tık ile çoklu seçip toplu kapatma, taşıma, gruplama.
+- USB, HID, seri port ve Bluetooth için cihaz seçim penceresi.
+Sınırlamalar
+- Pencerenin tamamı kapatılırken kaydedilmemiş değişiklik sorulmaz.
+- USB/Bluetooth cihazlarla gerçek bir bağlantı denenmedi.
+
 v1.4.1 — Küçük düzeltmeler (17.12.2026)
 ---------------------------------------
 - Yeni sekmedeki karşılama yazısı koyu arka planda artık okunuyor.

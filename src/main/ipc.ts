@@ -171,6 +171,25 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       ]).popup({ window: win });
     },
     'tabs.mute': (id: unknown) => tabs.toggleMute(num(id)),
+    'tabs.menuMany': (list: unknown) => {
+      const ids = (Array.isArray(list) ? list.map(num) : []).filter(i => tabs.get(i));
+      if (ids.length < 2) return;
+      const tr = settings.get('general.language') === 'tr';
+      const n = ids.length;
+      const groups = tabs.groupList();
+      Menu.buildFromTemplate([
+        { label: tr ? `${n} sekmeyi kapat` : `Close ${n} tabs`, click: () => ids.forEach(i => tabs.close(i)) },
+        { label: tr ? 'Yeni pencereye taşı' : 'Move to new window', enabled: tabs.snapshot().tabs.length > n, click: () => moveToWindow(ids) },
+        { label: tr ? 'Yeni gruba ekle' : 'Add to new group', click: () => {
+          const g = tabs.createGroup(ids[0]);
+          ids.slice(1).forEach(i => tabs.addToGroup(i, g));
+          send('ui:group-rename', g);
+        } },
+        ...(groups.length ? [{ label: tr ? 'Gruba ekle' : 'Add to group', submenu: groups.map(g => ({ label: g.name || (tr ? 'Adsız grup' : 'Unnamed group'), click: () => ids.forEach(i => tabs.addToGroup(i, g.id)) })) }] : []),
+        ...(tabs.spaceNames().length > 1 ? [{ label: tr ? 'Çalışma alanına taşı' : 'Move to workspace', submenu: tabs.spaceNames().filter(s => s !== tabs.currentSpace()).map(s => ({ label: s.replace(/&/g, '&&'), click: () => ids.forEach(i => tabs.moveToSpace(i, s)) })) }] : []),
+        { label: tr ? 'Sesi kapat / aç' : 'Mute / unmute', click: () => ids.forEach(i => tabs.toggleMute(i)) },
+      ]).popup({ window: win });
+    },
     'tabs.menu': (id: unknown) => {
       const tid = num(id);
       const tab = tabs.get(tid);
@@ -582,6 +601,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'vault.create': (m: unknown) => vault.create(str(m, 200)),
     'vault.unlock': (m: unknown) => vault.unlock(str(m, 200)),
     'vault.lock': () => vault.lock(),
+    'vault.importCsv': (text: unknown) => vault.importCsv(str(text, 5_000_000)),
     'vault.list': () => vault.list(),
     'vault.password': (id: unknown) => vault.password(str(id, 100)),
     'vault.put': (e: unknown) => {

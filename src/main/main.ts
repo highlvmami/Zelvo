@@ -1,3 +1,4 @@
+import { initLogin } from './prompts';
 import { safety } from './safety';
 import { initPasswords } from './passwords';
 import path from 'node:path';
@@ -137,6 +138,7 @@ app.whenReady().then(() => {
   highlights.init();
   safety.init();
   initPasswords();
+  initLogin();
   vault.init();
   applyDns();
   settings.on('change', (key: string) => {

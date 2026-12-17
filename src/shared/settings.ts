@@ -273,6 +273,8 @@ export const SETTINGS: SettingDef[] = [
     tr: { label: 'Form doldurma: Posta kodu' }, en: { label: 'Form filling: Postal code' } },
   { key: 'autofill.country', category: 'general', type: 'text', default: '',
     tr: { label: 'Form doldurma: Ülke' }, en: { label: 'Form filling: Country' } },
+  { key: 'tabs.wheelSwitch', category: 'tabs', type: 'boolean', default: true,
+    tr: { label: 'Fare tekerleğiyle sekme değiştir', desc: 'İmleç sekme şeridindeyken (yatay sekmelerde).' }, en: { label: 'Switch tabs with the mouse wheel', desc: 'While the pointer is over the horizontal tab strip.' } },
   { key: 'menu.hidden', category: 'input', type: 'text', default: '', hidden: true,
     tr: { label: 'Sağ tık menüsü' }, en: { label: 'Context menu' } },
   { key: 'tabs.spacesEnabled', category: 'tabs', type: 'boolean', default: true,

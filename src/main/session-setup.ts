@@ -1,3 +1,4 @@
+import { watchDevices } from './prompts';
 import { safety, watchCertificates } from './safety';
 import { cleanUrl } from '../shared/cleanurl';
 import { app, dialog, BrowserWindow, type Session } from 'electron';
@@ -52,6 +53,7 @@ export function setupSession(ses: Session, opts: { ephemeral?: boolean } = {}): 
   });
 
   watchCertificates(ses);
+  watchDevices(ses);
 
   ses.webRequest.onBeforeSendHeaders((details, cb) => {
     const h = details.requestHeaders;
@@ -62,6 +64,8 @@ export function setupSession(ses: Session, opts: { ephemeral?: boolean } = {}): 
 
   ses.setPermissionCheckHandler((_wc, permission, origin) => {
     if (ALWAYS_ALLOW.has(permission)) return true;
+    // H6: devices are only reachable after the user picks one in the chooser.
+    if ((permission === 'usb' || permission === 'hid' || permission === 'serial') && origin.startsWith('https:')) return true;
     if (origin.startsWith('zelvo://')) return true;
     return permissions.get(origin, permission, eph) === true;
   });

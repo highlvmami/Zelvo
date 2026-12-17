@@ -1,7 +1,8 @@
+import { watchBluetooth } from './prompts';
 import { installPeek } from './peek';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { app, BrowserWindow, Menu, WebContentsView, clipboard, shell, type WebContents, type ContextMenuParams, type NavigationEntry } from 'electron';
+import { app, BrowserWindow, Menu, WebContentsView, clipboard, shell, type WebContents, type ContextMenuParams, type NavigationEntry, dialog } from 'electron';
 import { history } from './history';
 import { fulltext } from './fulltext';
 import { stats } from './stats';
@@ -34,6 +35,9 @@ interface Tab {
   sleepData?: { entries: NavigationEntry[]; index: number };
   /** G2: blocked hosts on the current page, with counts. */
   blockedHosts?: Map<string, number>;
+  /** H2: set while the page is asked whether it may close. */
+  unloading?: boolean;
+  keep?: () => void;
   /** M1: the current page has played sound or video. */
   media?: boolean;
   /** S1: workspace name. */
@@ -255,6 +259,20 @@ export class TabManager {
     const wc = tab.view.webContents;
     const s = tab.state;
     this.onContentsCreated?.(wc);
+    watchBluetooth(wc);
+    wc.on('will-prevent-unload', event => {
+      const tr = settings.get('general.language') === 'tr';
+      const leave = dialog.showMessageBoxSync(this.win, {
+        type: 'question',
+        buttons: tr ? ['Sayfadan ayrıl', 'Sayfada kal'] : ['Leave page', 'Stay'],
+        defaultId: 1,
+        cancelId: 1,
+        message: tr ? 'Bu sayfadan ayrılmak istiyor musun?' : 'Leave this page?',
+        detail: tr ? 'Kaydedilmemiş değişiklikler kaybolabilir.' : 'Changes you made may not be saved.',
+      }) === 0;
+      if (leave) event.preventDefault();
+      else tab.keep?.();
+    });
     const sync = () => {
       if (wc.isDestroyed()) return;
       s.url = wc.getURL() || s.url;
@@ -379,15 +397,37 @@ export class TabManager {
   private alive(tab: Tab | undefined): WebContents | undefined {
     if (!tab || tab.state.sleeping) return undefined;
     const wc = tab.view.webContents;
-    return wc.isDestroyed() ? undefined : wc;
+    return !wc || wc.isDestroyed() ? undefined : wc;
   }
 
   close(id: number): void {
     const idx = this.tabs.findIndex(x => x.id === id);
     if (idx < 0) return;
+    // H2: let a page with unsaved work ask first. A second close, or a page that does not answer, closes anyway.
+    const pending = this.tabs[idx];
+    const live = this.alive(pending);
+    if (live && !pending.unloading && /^(https?|file):/.test(live.getURL())) {
+      pending.unloading = true;
+      const gone = () => {
+        clearTimeout(timer);
+        this.close(id);
+      };
+      const timer = setTimeout(() => {
+        live.removeListener('destroyed', gone);
+        this.close(id);
+      }, 3000);
+      pending.keep = () => {
+        clearTimeout(timer);
+        live.removeListener('destroyed', gone);
+        pending.unloading = false;
+      };
+      live.once('destroyed', gone);
+      live.close({ waitForBeforeUnload: true });
+      return;
+    }
     const at = this.mine().findIndex(x => x.id === id);
     const [tab] = this.tabs.splice(idx, 1);
-    const url = tab.state.sleeping ? tab.state.url : tab.view.webContents.getURL();
+    const url = live ? live.getURL() : tab.state.url;
     if (url && url !== NEWTAB_URL && !tab.state.private) {
       this.closedStack.push(url);
       if (this.closedStack.length > 25) this.closedStack.shift();

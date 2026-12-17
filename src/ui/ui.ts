@@ -280,6 +280,8 @@ function renderTabs(): void {
   list.forEach((el, i) => {
     if (tabsEl.children[i] !== el) tabsEl.insertBefore(el, tabsEl.children[i] ?? null);
   });
+  for (const id of picked) if (!snap.tabs.some(t => t.id === id)) picked.delete(id);
+  paintPicked();
   renderSplit();
   renderToolbar();
 }
@@ -344,10 +346,39 @@ divider.addEventListener('pointerdown', e => {
 });
 divider.addEventListener('dblclick', () => api.invoke('split.swap'));
 
+// H5: Ctrl or Shift click selects several tabs; the wheel walks through them.
+const picked = new Set<number>();
+function paintPicked(): void {
+  tabsEl.querySelectorAll<HTMLElement>('.tab').forEach(t => t.classList.toggle('picked', picked.has(Number(t.dataset.id))));
+}
+let lastWheel = 0;
+$('tabstrip').addEventListener('wheel', e => {
+  if (settings['tabs.wheelSwitch'] === false || document.body.classList.contains('vertical') || e.ctrlKey || Date.now() - lastWheel < 80) return;
+  const d = e.deltaY || e.deltaX;
+  if (!d) return;
+  lastWheel = Date.now();
+  api.invoke('action', d > 0 ? 'tab.next' : 'tab.prev');
+}, { passive: true });
+
 tabsEl.addEventListener('mousedown', e => {
   const el = (e.target as HTMLElement).closest<HTMLElement>('.tab');
   if (!el) return;
   const id = Number(el.dataset.id);
+  if (e.button === 0 && (e.ctrlKey || e.shiftKey) && !(e.target as HTMLElement).closest('button')) {
+    e.preventDefault();
+    if (!picked.size) picked.add(snap.activeId);
+    if (e.shiftKey) {
+      const ids = snap.tabs.map(t => t.id);
+      const [a, b] = [ids.indexOf(snap.activeId), ids.indexOf(id)].sort((x, y) => x - y);
+      ids.slice(a, b + 1).forEach(i => picked.add(i));
+    } else if (picked.has(id)) picked.delete(id);
+    else picked.add(id);
+    return paintPicked();
+  }
+  if (e.button === 0 && picked.size) {
+    picked.clear();
+    paintPicked();
+  }
   if (e.button === 1) {
     e.preventDefault();
     api.invoke('tabs.close', id);
@@ -368,7 +399,10 @@ tabsEl.addEventListener('dblclick', e => {
 });
 tabsEl.addEventListener('contextmenu', e => {
   const el = (e.target as HTMLElement).closest<HTMLElement>('.tab');
-  if (el) api.invoke('tabs.menu', Number(el.dataset.id));
+  if (!el) return;
+  const id = Number(el.dataset.id);
+  if (picked.size > 1 && picked.has(id)) api.invoke('tabs.menuMany', [...picked]);
+  else api.invoke('tabs.menu', id);
 });
 $('tabstrip').addEventListener('dblclick', e => {
   if ((e.target as HTMLElement).id === 'tabs') api.invoke('action', 'tab.new');

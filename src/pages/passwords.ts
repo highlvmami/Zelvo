@@ -24,6 +24,7 @@ function render(): void {
   input('username').placeholder = T('Kullanıcı adı veya e-posta', 'User name or e-mail');
   input('password').placeholder = editing ? T('Şifre (boşsa değişmez)', 'Password (empty keeps the old one)') : T('Şifre', 'Password');
   input('note').placeholder = T('Not (isteğe bağlı)', 'Note (optional)');
+  $('#import').textContent = T('CSV dosyasından içe aktar (Chrome, Edge, Firefox)', 'Import from CSV (Chrome, Edge, Firefox)');
   $('#gen').textContent = T('Güçlü şifre üret', 'Generate');
   $('#save').textContent = editing ? T('Güncelle', 'Update') : T('Ekle', 'Add');
   $('#cancel').textContent = T('Vazgeç', 'Cancel');
@@ -61,6 +62,16 @@ $('#edit').addEventListener('submit', async e => {
   e.preventDefault();
   await api.invoke('vault.put', { id: editing, site: input('site').value, username: input('username').value, password: input('password').value, note: input('note').value });
   reset();
+  await load();
+});
+$('#import').addEventListener('click', () => input('file').click());
+$('#file').addEventListener('change', async () => {
+  const f = input('file').files?.[0];
+  input('file').value = '';
+  if (!f || f.size > 5_000_000) return;
+  const r = await api.invoke<{ added: number; skipped: number } | null>('vault.importCsv', await f.text());
+  $('#msg').textContent = !r || (!r.added && !r.skipped) ? T('Bu dosyada şifre bulunamadı.', 'No passwords found in this file.')
+    : T(`${r.added} şifre eklendi, ${r.skipped} zaten vardı. CSV dosyasını şimdi sil: içinde şifreler açık yazılı.`, `Added ${r.added}, ${r.skipped} were already there. Delete the CSV file now: it holds the passwords in plain text.`);
   await load();
 });
 $('#gen').addEventListener('click', async () => {
