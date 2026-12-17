@@ -1,7 +1,7 @@
 {
   "name": "zelvo",
   "productName": "Zelvo",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Zelvo — fast, private and deeply customizable desktop web browser.",
   "main": "dist/main/main.js",
   "author": "Muhammet Oruçoğlu",

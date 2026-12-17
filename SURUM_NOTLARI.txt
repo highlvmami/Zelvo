@@ -1,6 +1,11 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v1.4.1 — Küçük düzeltmeler (17.12.2026)
+---------------------------------------
+- Yeni sekmedeki karşılama yazısı koyu arka planda artık okunuyor.
+- Tehlikeli site uyarısındaki açıklama kelime ortasından bölünmüyor.
+
 v1.4.0 — Diğer tarayıcılarda olan eksikler (17.12.2026)
 ------------------------------------------------------
 - Girişten sonra "Şifre kaydedilsin mi?" sorusu; kasanın kilidi açıkken otomatik doldurma.
