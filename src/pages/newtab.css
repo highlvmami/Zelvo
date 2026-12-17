@@ -37,3 +37,18 @@ body.private #bg, body.private #tiles, body.private .logo { display: none; }
 body.private .big-search { background: #3a2360; border-color: #8b5cf6; color: #c4b5fd; }
 body.private .big-search input { color: #f5f3ff; }
 body.private .big-search input::placeholder { color: #c4b5fd; }
+
+#greeting { font-size: 28px; font-weight: 650; text-align: center; text-shadow: 0 2px 14px rgba(0,0,0,.25); }
+body.layout-top .center { justify-content: flex-start; padding-top: 8vh; }
+#tiles.size-small { grid-template-columns: repeat(auto-fill, 86px); }
+#tiles.size-small .tile { height: 86px; gap: 6px; }
+#tiles.size-small .ti { width: 30px; height: 30px; }
+#tiles.size-large { grid-template-columns: repeat(auto-fill, 132px); width: min(900px, 92vw); }
+#tiles.size-large .tile { height: 132px; }
+#tiles.size-large .ti, #folder-tiles .ti { width: 60px; height: 60px; border-radius: 16px; }
+.tile .ti img { width: 100%; height: 100%; object-fit: contain; }
+.tile .ti img.small { width: 28px; height: 28px; }
+.tile.folder { font: inherit; }
+#folder-dlg { width: min(520px, 90vw); }
+#folder-dlg h2 { font-size: 16px; margin-bottom: 12px; }
+#folder-tiles { display: grid; grid-template-columns: repeat(auto-fill, 104px); gap: 12px; justify-content: center; }

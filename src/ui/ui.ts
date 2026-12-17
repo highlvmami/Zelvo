@@ -62,6 +62,8 @@ function applySettings(s: SettingsValues): void {
   document.documentElement.style.setProperty('--tab-max', `${s['tabs.maxWidth']}px`);
   $('btn-home').hidden = s['general.showHomeButton'] === false;
   applyTabLayout(s);
+  document.documentElement.dataset.tabshape = String(s['appearance.tabShape'] || 'rounded');
+  document.body.classList.toggle('glass', !!s['appearance.glass'] && s['appearance.glass'] !== 'off');
   applyToolbarOrder(String(s['appearance.toolbarOrder'] || ''));
   applyBackground($('bg'), s);
   const mode = String(s['search.mode'] || 'none');
@@ -185,7 +187,21 @@ function tabEl(tab: TabState, existing: Map<string, HTMLElement>): HTMLElement {
     el.dataset.key = 't' + tab.id;
     el.draggable = true;
     el.setAttribute('role', 'tab');
+    let hover: ReturnType<typeof setTimeout> | undefined;
+    const endHover = () => {
+      clearTimeout(hover);
+      api.invoke('tabs.previewHide');
+    };
+    el.addEventListener('mouseleave', endHover);
+    el.addEventListener('mousedown', endHover);
     el.addEventListener('mouseenter', async () => {
+      if (settings['tabs.preview'] !== false) {
+        hover = setTimeout(() => {
+          const r = el!.getBoundingClientRect();
+          const side = document.body.classList.contains('vertical');
+          api.invoke('tabs.preview', Number(el!.dataset.id), side ? r.right + 6 : r.left, side ? r.top : r.bottom + 4);
+        }, 450);
+      }
       if (settings['tabs.showMemory'] === false) return;
       const id = Number(el!.dataset.id);
       const bytes = await api.invoke<number>('tabs.memory', id);

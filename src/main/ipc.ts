@@ -47,6 +47,7 @@ import type { Rect, Suggestion } from '../shared/types';
 import { resolveInput, googleSearchUrl } from '../shared/url';
 import { filtersFromSettings, parseSets, saveSet, describeFilters, SET_KEYS, SEARCH_LANGS, SEARCH_COUNTRIES } from '../shared/search';
 import { quickAnswer } from '../shared/calc';
+import { escHtml } from './popup';
 import { NEWTAB_URL, GROUP_COLORS, PRIVATE_PARTITION } from './tabs';
 import { sessions } from './sessions';
 import { tiles } from './tiles';
@@ -64,7 +65,7 @@ function num(v: unknown): number {
 
 /** The handlers bound to one window. */
 function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; internal: Record<string, Handler>; lockedOk: Set<string> } {
-  const { win, tabs, runAction, panel, moveToWindow } = ctx;
+  const { win, tabs, runAction, panel, moveToWindow, popup } = ctx;
   const ui = win.webContents;
   const send = (channel: string, ...args: unknown[]) => {
     if (!ui.isDestroyed()) ui.send(channel, ...args);
@@ -88,6 +89,12 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'tabs.activate': (id: unknown) => tabs.activate(num(id)),
     'tabs.move': (id: unknown, index: unknown) => tabs.move(num(id), num(index)),
     'tabs.detach': (id: unknown) => moveToWindow(num(id)),
+    'tabs.preview': async (id: unknown, x: unknown, y: unknown) => {
+      const t = await tabs.thumbnail(num(id));
+      if (!t || t.active) return popup.hide('preview');
+      popup.show('preview', `<div class="t">${escHtml(t.title)}</div><div class="u">${escHtml(t.url)}</div>${t.image ? `<img src="${t.image}" style="margin-top:6px">` : ''}`, { x: num(x), y: num(y), width: 260, height: t.image ? 208 : 54 });
+    },
+    'tabs.previewHide': () => popup.hide('preview'),
     'tabs.mute': (id: unknown) => tabs.toggleMute(num(id)),
     'tabs.menu': (id: unknown) => {
       const tid = num(id);
@@ -602,8 +609,8 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'sessions.rename': (id: unknown, name: unknown) => sessions.rename(str(id, 100), str(name, 80)),
     'sessions.remove': (id: unknown) => sessions.remove(str(id, 100)),
     'tiles.list': () => tiles.list(),
-    'tiles.add': (title: unknown, url: unknown) => tiles.add(str(title, 80), resolveInput(str(url)).url),
-    'tiles.update': (id: unknown, title: unknown, url: unknown) => tiles.update(str(id, 100), str(title, 80), resolveInput(str(url)).url),
+    'tiles.add': (title: unknown, url: unknown, folder: unknown) => tiles.add(str(title, 80), resolveInput(str(url)).url, str(folder, 40)),
+    'tiles.update': (id: unknown, title: unknown, url: unknown, folder: unknown) => tiles.update(str(id, 100), str(title, 80), resolveInput(str(url)).url, str(folder, 40)),
     'tiles.remove': (id: unknown) => tiles.remove(str(id, 100)),
     'tiles.move': (id: unknown, to: unknown) => tiles.move(str(id, 100), num(to)),
     'theme.export': () => exportTheme(win),

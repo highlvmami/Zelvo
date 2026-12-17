@@ -4,7 +4,7 @@ import { icon } from '../shared/icons';
 import { resolveInput } from '../shared/url';
 import { filtersFromSettings } from '../shared/search';
 
-interface Tile { id: string; title: string; url: string }
+interface Tile { id: string; title: string; url: string; folder?: string }
 
 $('.sicon').innerHTML = icon('search', 20);
 const seed = Math.random();
@@ -16,21 +16,63 @@ function paintBg(): void {
   applyBackground($('#bg'), settings, pool, seed);
 }
 
-function renderTiles(): void {
-  const el = $('#tiles');
-  el.hidden = settings['newtab.showTiles'] === false;
-  el.innerHTML = tiles.map(t => {
-    const host = hostOf(t.url);
-    const letter = esc((t.title || host || '?').trim().charAt(0).toUpperCase());
-    const img = /^https?:/.test(t.url) ? `<img src="https://${esc(host)}/favicon.ico" alt="" />` : '';
-    return `<a class="tile" href="${esc(t.url)}" draggable="true" data-id="${esc(t.id)}" title="${esc(t.title)}\n${esc(t.url)}">
-      <button class="icon-btn tm" data-edit="${esc(t.id)}">${icon('edit', 14)}</button>
-      <span class="ti">${img || letter}</span><span class="tt">${esc(t.title || host)}</span></a>`;
-  }).join('') + (tiles.length < 24 ? `<button class="tile add" id="add-tile" title="${esc(L('addTile'))}">${icon('plus', 22)}</button>` : '');
-  el.querySelectorAll<HTMLImageElement>('.ti img').forEach(img => img.addEventListener('error', () => {
+function tileHtml(t: Tile): string {
+  const host = hostOf(t.url);
+  const letter = esc((t.title || host || '?').trim().charAt(0).toUpperCase());
+  // T2: the site's large touch icon first, its favicon as the fallback.
+  const img = /^https?:/.test(t.url) ? `<img src="https://${esc(host)}/apple-touch-icon.png" data-alt="https://${esc(host)}/favicon.ico" alt="" />` : '';
+  return `<a class="tile" href="${esc(t.url)}" draggable="true" data-id="${esc(t.id)}" title="${esc(t.title)}\n${esc(t.url)}">
+    <button class="icon-btn tm" data-edit="${esc(t.id)}">${icon('edit', 14)}</button>
+    <span class="ti">${img || letter}</span><span class="tt">${esc(t.title || host)}</span></a>`;
+}
+
+function fallbackIcons(root: HTMLElement): void {
+  root.querySelectorAll<HTMLImageElement>('.ti img').forEach(img => img.addEventListener('error', () => {
+    if (img.dataset.alt) {
+      img.src = img.dataset.alt;
+      delete img.dataset.alt;
+      img.classList.add('small');
+      return;
+    }
     const t = img.closest('.tile')!.querySelector('.tt')!.textContent ?? '?';
     img.replaceWith(document.createTextNode(t.charAt(0).toUpperCase()));
   }));
+}
+
+function renderTiles(): void {
+  const el = $('#tiles');
+  el.hidden = settings['newtab.showTiles'] === false;
+  el.className = 'size-' + String(settings['newtab.tileSize'] || 'medium');
+  const folders = [...new Set(tiles.map(t => t.folder).filter(Boolean))] as string[];
+  el.innerHTML = tiles.filter(t => !t.folder).map(tileHtml).join('')
+    + folders.map(f => `<button class="tile folder" data-folder="${esc(f)}"><span class="ti">${icon('folder', 22)}</span><span class="tt">${esc(f)}</span></button>`).join('')
+    + (tiles.length < 24 ? `<button class="tile add" id="add-tile" title="${esc(L('addTile'))}">${icon('plus', 22)}</button>` : '');
+  fallbackIcons(el);
+  const open = $<HTMLDialogElement>('#folder-dlg');
+  if (open.open) openFolder($('#folder-name').textContent!);
+}
+
+function openFolder(name: string): void {
+  const dlg = $<HTMLDialogElement>('#folder-dlg');
+  const list = tiles.filter(t => t.folder === name);
+  if (!list.length) return dlg.close();
+  $('#folder-name').textContent = name;
+  $('#folder-tiles').innerHTML = list.map(tileHtml).join('');
+  fallbackIcons($('#folder-tiles'));
+  if (!dlg.open) dlg.showModal();
+}
+
+/** T1: greeting, logo size, search width and placement. */
+function applyLayout(): void {
+  const greeting = $('#greeting');
+  greeting.textContent = String(settings['newtab.greeting'] || '');
+  greeting.hidden = !greeting.textContent;
+  const logo = Number(settings['newtab.logoSize'] ?? 84);
+  const img = $('.logo');
+  img.hidden = !logo;
+  img.style.width = img.style.height = logo + 'px';
+  $('#search').style.width = `min(${Number(settings['newtab.searchWidth'] || 640)}px, 86vw)`;
+  document.body.classList.toggle('layout-top', settings['newtab.position'] === 'top');
 }
 
 // A private tab's start page says what is and is not hidden.
@@ -56,6 +98,8 @@ function openDialog(t: Tile | null): void {
   editing = t;
   $<HTMLInputElement>('#t-title').value = t?.title ?? '';
   $<HTMLInputElement>('#t-url').value = t?.url ?? '';
+  $<HTMLInputElement>('#t-folder').value = t?.folder ?? '';
+  $<HTMLInputElement>('#t-folder').placeholder = settings['general.language'] === 'en' ? 'Folder (optional)' : 'Klasör (isteğe bağlı)';
   dlg.showModal();
 }
 dlg.addEventListener('close', async () => {
@@ -63,8 +107,9 @@ dlg.addEventListener('close', async () => {
   const title = $<HTMLInputElement>('#t-title').value.trim();
   const url = $<HTMLInputElement>('#t-url').value.trim();
   if (!url) return;
-  if (editing) await api.invoke('tiles.update', editing.id, title, url);
-  else await api.invoke('tiles.add', title, url);
+  const folder = $<HTMLInputElement>('#t-folder').value;
+  if (editing) await api.invoke('tiles.update', editing.id, title, url, folder);
+  else await api.invoke('tiles.add', title, url, folder);
 });
 
 $('#tiles').addEventListener('click', e => {
@@ -104,6 +149,19 @@ $('#tiles').addEventListener('drop', e => {
   if (over && dragId && over.dataset.id !== dragId) api.invoke('tiles.move', dragId, tiles.findIndex(t => t.id === over.dataset.id));
   dragId = '';
 });
+$('#tiles').addEventListener('click', e => {
+  const f = (e.target as HTMLElement).closest<HTMLElement>('[data-folder]');
+  if (f) openFolder(f.dataset.folder!);
+});
+$('#folder-dlg').addEventListener('click', e => {
+  if (e.target === e.currentTarget) return $<HTMLDialogElement>('#folder-dlg').close();
+  const id = (e.target as HTMLElement).closest<HTMLElement>('[data-edit]')?.dataset.edit;
+  const tile = tiles.find(t => t.id === id);
+  if (!tile) return;
+  e.preventDefault();
+  $<HTMLDialogElement>('#folder-dlg').close();
+  openDialog(tile);
+});
 $('#tiles').addEventListener('dragend', () => {
   dragId = '';
   renderTiles();
@@ -111,6 +169,7 @@ $('#tiles').addEventListener('dragend', () => {
 
 onSettings(() => {
   paintBg();
+  applyLayout();
   renderTiles();
 });
 onEvent(name => name === 'tiles' && loadTiles());
@@ -124,5 +183,6 @@ $('#search').addEventListener('submit', e => {
   if (await api.invoke<boolean>('page.private')) showPrivate();
   pool = await api.invoke<BgPool>('bg.pool');
   paintBg();
+  applyLayout();
   loadTiles();
 })();

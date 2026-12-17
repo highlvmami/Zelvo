@@ -49,6 +49,7 @@ export class TabManager {
   private locked = false;
   private attached = new Set<WebContentsView>();
   private closedStack: string[] = [];
+  private thumbs = new Map<number, string>();
   onContentsCreated?: (wc: WebContents) => void;
   onPageReady?: (wc: WebContents) => void;
   onAction?: (action: string) => void;
@@ -186,6 +187,7 @@ export class TabManager {
       s.loading = false;
       sync();
       if (!s.private) setTimeout(() => !wc.isDestroyed() && fulltext.capture(wc), 1500);
+      setTimeout(() => void this.capture(tab), 800);
     });
     wc.on('dom-ready', () => {
       this.onPageReady?.(wc);
@@ -371,9 +373,29 @@ export class TabManager {
     if (tab) this.create(tab.state.url, { afterId: id });
   }
 
+  private async capture(tab: Tab): Promise<void> {
+    const wc = this.alive(tab);
+    if (!wc || !this.attached.has(tab.view)) return;
+    try {
+      const img = await wc.capturePage();
+      if (!img.isEmpty()) this.thumbs.set(tab.id, img.resize({ width: 320 }).toDataURL());
+    } catch {
+      /* the page is not painting */
+    }
+  }
+
+  /** T5: what a tab looked like when it was last on screen. */
+  async thumbnail(id: number): Promise<{ title: string; url: string; image: string; active: boolean } | null> {
+    const tab = this.get(id);
+    if (!tab) return null;
+    return { title: tab.state.title, url: tab.state.url, image: this.thumbs.get(id) ?? '', active: id === this.activeId };
+  }
+
   activate(id: number): void {
     const tab = this.get(id);
     if (!tab) return;
+    const prev = this.get(this.activeId);
+    if (prev && prev !== tab) void this.capture(prev);
     if (tab.state.sleeping) this.wake(tab);
     this.activeId = id;
     tab.lastActive = Date.now();

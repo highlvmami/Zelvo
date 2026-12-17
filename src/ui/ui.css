@@ -312,3 +312,14 @@ body.focus #tabs, body.focus #newtab, body.focus #bookmarksbar, body.focus.verti
 @keyframes splash-in { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes splash-out { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #splash img { animation: none; } }
+
+/* ---- tab shapes (T3) ---- */
+:root[data-tabshape="flat"] .tab { border-radius: 0; }
+:root[data-tabshape="flat"] .tab.active { box-shadow: inset 0 2px 0 var(--accent); }
+:root[data-tabshape="floating"] .tab { border-radius: var(--radius); height: calc(var(--strip-h) - 10px); align-self: center; }
+:root[data-tabshape="floating"] .tab.active { box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+/* ---- glass frame (T4): the Windows material shows through ---- */
+body.glass { background: transparent; }
+body.glass #tabstrip { background: rgb(var(--bg) / .35); }
+body.glass #toolbar, body.glass #bookmarksbar, body.glass #findbar { background: rgb(var(--bg) / .55); }
+body.glass.private-tab #tabstrip, body.glass.private-tab #toolbar, body.glass.private-tab #bookmarksbar { background: rgb(var(--bg)); }

@@ -10,6 +10,7 @@
   <div id="bg" class="bg"><div class="bg-img"></div><div class="bg-dim"></div></div>
   <main class="center">
     <img class="logo" src="zelvo://assets/logo/zelvo.svg" alt="Zelvo" />
+    <h1 id="greeting" hidden></h1>
     <form id="search" class="big-search" autocomplete="off">
       <span class="sicon"></span>
       <input id="q" name="q" data-i18n-ph="addressPlaceholder" autofocus spellcheck="false" />
@@ -20,9 +21,11 @@
     <form method="dialog" id="tile-form">
       <input id="t-title" data-i18n-ph="title" maxlength="80" />
       <input id="t-url" data-i18n-ph="address" required />
+      <input id="t-folder" maxlength="40" />
       <div class="dlg-btns"><button value="cancel" class="btn ghost" data-i18n="cancel" formnovalidate></button><button value="ok" class="btn primary" data-i18n="save"></button></div>
     </form>
   </dialog>
+  <dialog id="folder-dlg"><h2 id="folder-name"></h2><div id="folder-tiles"></div></dialog>
   <script src="newtab.js"></script>
 </body>
 </html>

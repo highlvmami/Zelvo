@@ -8,6 +8,7 @@ import { stats } from './stats';
 import { captureFull, captureVisible, extractArticle, putHandoff, qrSvg } from './pagetools';
 import { dialog, app, BrowserWindow, Menu, nativeTheme, screen, type WebContents } from 'electron';
 import { JsonStore } from './store';
+import { Popup, escHtml } from './popup';
 import { TabManager, NEWTAB_URL, PRELOAD_INTERNAL } from './tabs';
 import { ShortcutMap } from './shortcuts';
 import { keymap } from './keymap';
@@ -43,6 +44,7 @@ export interface BrowserWindowContext {
   runAction: (action: string) => void;
   /** Moves a tab, with its page as it is, into a new window. */
   moveToWindow: (tabId: number) => void;
+  popup: Popup;
 }
 
 /** Open windows. The last focused one is at the end. */
@@ -140,6 +142,22 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     if (!ui.isDestroyed()) ui.send(channel, ...args);
   };
 
+  const popup = new Popup(win);
+  offs.push(() => popup.destroy());
+  // T4: Windows draws the material behind a see-through UI page.
+  const applyGlass = () => {
+    const glass = settings.get<'off' | 'mica' | 'acrylic'>('appearance.glass');
+    try {
+      win.setBackgroundColor(glass === 'off' ? (nativeTheme.shouldUseDarkColors ? '#16181D' : '#F3F4F6') : '#00000000');
+      win.setBackgroundMaterial(glass === 'off' ? 'none' : glass);
+    } catch {
+      /* older Windows */
+    }
+  };
+  if (settings.get('appearance.glass') !== 'off') applyGlass();
+  listen(settings, 'change', (key: string) => {
+    if (key === 'appearance.glass' || key === '*') applyGlass();
+  });
   let privateFront = false;
   const tabs = new TabManager(win, PRELOAD_INTERNAL(app.getAppPath()), () => {
     send('ui:tabs', tabs.snapshot());
@@ -435,7 +453,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     const tab = tabs.release(tabId);
     if (tab) createBrowserWindow([], undefined, [], { adopt: tab });
   };
-  const context = { win, tabs, runAction, panel, moveToWindow };
+  const context = { win, tabs, runAction, panel, moveToWindow, popup };
   windows.push(context);
   win.on('focus', () => {
     windows.splice(windows.indexOf(context), 1);

@@ -9,6 +9,7 @@ export interface Tile {
   id: string;
   title: string;
   url: string;
+  folder?: string;
 }
 
 /** Quick access tiles on the new tab page (B5). Starts from the most visited sites. */
@@ -32,20 +33,21 @@ class TileService extends EventEmitter {
     return d.tiles;
   }
 
-  add(title: string, url: string): void {
+  add(title: string, url: string, folder = ''): void {
     if (!/^(https?|file|zelvo):/.test(url)) return;
     this.store.update(d => {
       d.seeded = true;
-      d.tiles.push({ id: crypto.randomUUID(), title: title.slice(0, 80) || url, url: url.slice(0, 4096) });
+      d.tiles.push({ id: crypto.randomUUID(), title: title.slice(0, 80) || url, url: url.slice(0, 4096), folder: folder.trim().slice(0, 40) });
     });
     this.emit('change');
   }
 
-  update(id: string, title: string, url: string): void {
+  update(id: string, title: string, url: string, folder = ''): void {
     this.store.update(d => {
       const t = d.tiles.find(x => x.id === id);
       if (!t) return;
       t.title = title.slice(0, 80) || t.title;
+      t.folder = folder.trim().slice(0, 40);
       if (/^(https?|file|zelvo):/.test(url)) t.url = url.slice(0, 4096);
     });
     this.emit('change');
