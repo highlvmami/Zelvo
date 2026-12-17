@@ -23,6 +23,7 @@ onSettings(async () => {
     $('#code').textContent = T('Bu adres zararlı yazılım veya oltalama listesinde. Şifre veya kart bilgisi girme.', 'This address is on a malware or phishing list. Do not enter passwords or card details.');
     $('#retry').textContent = T('Riski biliyorum, yine de aç', 'I understand the risk, open anyway');
     $('#retry').className = 'btn';
+    Object.assign($('#code').style, { fontFamily: 'inherit', fontSize: '13px', wordBreak: 'normal' });
   } else {
     $('#title').textContent = L(offline ? 'offline' : 'pageLoadFailed');
     $('#code').textContent = `${p.get('desc') ?? ''} (${code})`;

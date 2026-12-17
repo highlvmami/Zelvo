@@ -38,7 +38,8 @@ body.private .big-search { background: #3a2360; border-color: #8b5cf6; color: #c
 body.private .big-search input { color: #f5f3ff; }
 body.private .big-search input::placeholder { color: #c4b5fd; }
 
-#greeting { font-size: 28px; font-weight: 650; text-align: center; text-shadow: 0 2px 14px rgba(0,0,0,.25); }
+#greeting { font-size: 28px; font-weight: 650; text-align: center; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7), 0 2px 18px rgba(0,0,0,.55); }
+body.private #greeting { display: none; }
 body.layout-top .center { justify-content: flex-start; padding-top: 8vh; }
 #tiles.size-small { grid-template-columns: repeat(auto-fill, 86px); }
 #tiles.size-small .tile { height: 86px; gap: 6px; }
