@@ -95,6 +95,15 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       popup.show('preview', `<div class="t">${escHtml(t.title)}</div><div class="u">${escHtml(t.url)}</div>${t.image ? `<img src="${t.image}" style="margin-top:6px">` : ''}`, { x: num(x), y: num(y), width: 260, height: t.image ? 208 : 54 });
     },
     'tabs.previewHide': () => popup.hide('preview'),
+    'spaces.menu': () => {
+      const tr = settings.get('general.language') === 'tr';
+      const current = tabs.currentSpace();
+      Menu.buildFromTemplate([
+        ...tabs.spaceNames().map(n => ({ label: n.replace(/&/g, '&&'), type: 'radio' as const, checked: n === current, click: () => tabs.switchSpace(n) })),
+        { type: 'separator' },
+        { label: tr ? 'Alanları düzenle…' : 'Edit workspaces…', click: () => tabs.openInActiveOrNew('zelvo://settings/#tabs') },
+      ]).popup({ window: win });
+    },
     'tabs.mute': (id: unknown) => tabs.toggleMute(num(id)),
     'tabs.menu': (id: unknown) => {
       const tid = num(id);
@@ -107,6 +116,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
         { label: tr ? 'Yeni sekme' : 'New tab', click: () => tabs.create(NEWTAB_URL, { afterId: tid }) },
         { label: tr ? 'Yeniden yükle' : 'Reload', click: () => tabs.reload(tid) },
         { label: tr ? 'Çoğalt' : 'Duplicate', click: () => tabs.duplicate(tid) },
+        ...(tabs.spaceNames().length > 1 ? [{ label: tr ? 'Çalışma alanına taşı' : 'Move to workspace', submenu: tabs.spaceNames().filter(n => n !== tabs.currentSpace()).map(n => ({ label: n.replace(/&/g, '&&'), click: () => tabs.moveToSpace(tid, n) })) }] : []),
         { label: tr ? 'Yeni pencereye taşı' : 'Move to new window', enabled: snapNow.tabs.length > 1, click: () => moveToWindow(tid) },
         { label: tab.state.pinned ? (tr ? 'Sabitlemeyi kaldır' : 'Unpin') : (tr ? 'Sabitle' : 'Pin'), click: () => tabs.togglePin(tid) },
         { label: tab.state.muted ? (tr ? 'Sesi aç' : 'Unmute site') : (tr ? 'Sesi kapat' : 'Mute site'), click: () => tabs.toggleMute(tid) },
@@ -323,13 +333,14 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       const t = tabs.active();
       if (t) tabs.setMedia(t.id, { speed: typeof speed === 'number' ? speed : undefined, volume: typeof volume === 'number' ? volume : undefined });
     },
-    'command.search': (q: unknown) => {
+    'command.search': (q: unknown, onlyTabs: unknown) => {
       const query = str(q, 300).trim();
       const lq = query.toLocaleLowerCase('tr');
       const lang = settings.get<Lang>('general.language');
-      const tabsHit = tabs.snapshot().tabs.filter(x => !lq || x.title.toLocaleLowerCase('tr').includes(lq) || x.url.toLowerCase().includes(lq)).slice(0, 8)
+      // S2: the tab search lists every tab, in every workspace.
+      const tabsHit = (onlyTabs ? tabs.allStates() : tabs.snapshot().tabs).filter(x => !lq || x.title.toLocaleLowerCase('tr').includes(lq) || x.url.toLowerCase().includes(lq)).slice(0, onlyTabs ? 100 : 8)
         .map(x => ({ id: x.id, title: x.title, url: x.url, private: x.private }));
-      if (!query) return { tabs: tabsHit, items: [], pages: [], settings: [] };
+      if (!query || onlyTabs) return { tabs: tabsHit, items: [], pages: [], settings: [] };
       const items: Suggestion[] = [];
       const seen = new Set<string>();
       for (const b of bookmarks.list(query).slice(0, 5)) if (!seen.has(b.url)) { seen.add(b.url); items.push({ type: 'bookmark', url: b.url, title: b.title }); }

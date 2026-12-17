@@ -32,6 +32,7 @@ export const DEFAULT_SHORTCUTS: Record<string, string[]> = {
   'split.toggle': ['Ctrl+Shift+S'],
   'tab.newPrivate': ['Ctrl+Shift+N'],
   'window.new': ['Ctrl+N'],
+  'tab.search': ['Ctrl+Shift+A'],
   'ui.command': ['Ctrl+K'],
   'app.lock': ['Ctrl+Shift+L'],
   'page.screenshotFull': ['Ctrl+Shift+X'],

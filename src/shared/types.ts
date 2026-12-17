@@ -31,6 +31,8 @@ export interface TabsSnapshot {
   activeId: number;
   groups: TabGroup[];
   split: { a: number; b: number; ratio: number } | null;
+  /** Current workspace; '' when workspaces are off. */
+  space: string;
 }
 
 export interface SavedSession {

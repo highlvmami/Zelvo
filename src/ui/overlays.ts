@@ -57,7 +57,7 @@ function fold(s: string): string {
   return s.toLocaleLowerCase('tr').replace(/ı/g, 'i').replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c');
 }
 
-export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => void, unfreeze: () => void): { openCommand: () => void; setLocked: (on: boolean) => void } {
+export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => void, unfreeze: () => void): { openCommand: (mode?: string) => void; setLocked: (on: boolean) => void } {
   // ---------------------------------------------------------------- command bar
   const root = document.getElementById('cmdbar')!;
   const input = root.querySelector<HTMLInputElement>('input')!;
@@ -94,21 +94,22 @@ export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => 
     list.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
   };
 
+  let onlyTabs = false;
   const update = async () => {
     const q = input.value.trim();
     const my = ++seq;
     const lang = getLang();
-    const res = await api.invoke<CmdResult>('command.search', q);
+    const res = await api.invoke<CmdResult>('command.search', q, onlyTabs);
     if (my !== seq || !res) return;
     const fq = fold(q);
     const out: Row[] = [];
-    if (q) {
+    if (q && !onlyTabs) {
       out.push({ kind: 'search', icon: 'search', title: q, sub: lang === 'tr' ? 'Google\'da ara veya adrese git' : 'Search Google or go to address', run: nt => api.invoke(nt ? 'nav.goNewTab' : 'nav.go', q) });
     }
     for (const t of res.tabs) {
       out.push({ kind: 'tab', icon: t.private ? 'incognito' : 'tabs', title: t.title || t.url, sub: t.url, run: () => api.invoke('tabs.activate', t.id) });
     }
-    const cmds = COMMANDS.filter(c => !fq || fold(c[lang]).includes(fq) || c.id.includes(fq)).slice(0, q ? 6 : COMMANDS.length);
+    const cmds = onlyTabs ? [] : COMMANDS.filter(c => !fq || fold(c[lang]).includes(fq) || c.id.includes(fq)).slice(0, q ? 6 : COMMANDS.length);
     for (const c of cmds) out.push({ kind: 'action', icon: c.icon, title: c[lang], sub: c.keys ?? '', run: () => api.invoke('action', c.id) });
     for (const it of res.items) {
       out.push({ kind: 'url', icon: it.type === 'bookmark' ? 'star' : 'clock', title: it.title, sub: it.url, run: nt => api.invoke('nav.open', it.url, nt) });
@@ -150,8 +151,10 @@ export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => 
     if (e.target === root) close();
   });
 
-  const openCommand = () => {
+  const openCommand = (mode?: string) => {
+    onlyTabs = mode === 'tabs';
     if (open) {
+      update();
       input.select();
       return;
     }
@@ -159,7 +162,7 @@ export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => 
     freeze();
     root.hidden = false;
     input.value = '';
-    input.placeholder = getLang() === 'tr' ? 'Sekme, yer imi, geçmiş, ayar veya komut ara…' : 'Search tabs, bookmarks, history, settings or commands…';
+    input.placeholder = onlyTabs ? (getLang() === 'tr' ? 'Açık sekmelerde ara…' : 'Search open tabs…') : getLang() === 'tr' ? 'Sekme, yer imi, geçmiş, ayar veya komut ara…' : 'Search tabs, bookmarks, history, settings or commands…';
     input.focus();
     update();
   };

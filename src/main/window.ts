@@ -9,7 +9,8 @@ import { captureFull, captureVisible, extractArticle, putHandoff, qrSvg } from '
 import { dialog, app, BrowserWindow, Menu, nativeTheme, screen, type WebContents } from 'electron';
 import { JsonStore } from './store';
 import { Popup, escHtml } from './popup';
-import { TabManager, NEWTAB_URL, PRELOAD_INTERNAL } from './tabs';
+import { openPeek } from './peek';
+import { TabManager, NEWTAB_URL, PRELOAD_INTERNAL, PRIVATE_PARTITION } from './tabs';
 import { ShortcutMap } from './shortcuts';
 import { keymap } from './keymap';
 import { installGestures } from './gestures';
@@ -222,6 +223,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'tab.toNewWindow': if (tabs.active()) moveToWindow(tabs.active()!.id); break;
       case 'tab.new': tabs.create(NEWTAB_URL, { private: false }); send('ui:focus-address'); break;
       case 'tab.newPrivate': if (settings.get<boolean>('tabs.private')) { tabs.create(NEWTAB_URL, { private: true }); send('ui:focus-address'); } break;
+      case 'tab.search': ui.focus(); send('ui:command', 'tabs'); break;
       case 'ui.command': if (settings.get<boolean>('general.commandBar')) { ui.focus(); send('ui:command'); } break;
       case 'app.lock': lock.lockNow(); break;
       case 'page.screenshot': shot(false); break;
@@ -382,11 +384,41 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       const action = shortcuts.match(input);
       if (!action) return;
       e.preventDefault();
+      if ((action === 'tab.next' || action === 'tab.prev') && input.control && input.key === 'Tab' && settings.get<boolean>('tabs.switcher') && !lock.locked) return step(action === 'tab.next' ? 1 : -1);
       runAction(action);
     });
+    // S4: letting go of Ctrl picks the highlighted tab.
+    contents.on('before-input-event', (_e, input) => {
+      if (switching && input.type === 'keyUp' && input.key === 'Control') commit();
+    });
   };
+
+  let switching: { ids: number[]; sel: number } | null = null;
+  const commit = (id?: number) => {
+    const target = id ?? switching?.ids[switching.sel];
+    switching = null;
+    popup.hide('switcher');
+    if (target !== undefined) tabs.activate(target);
+  };
+  const step = (delta: number) => {
+    const list = tabs.recent().slice(0, 12);
+    if (list.length < 2) return;
+    switching ??= { ids: list.map(t => t.id), sel: 0 };
+    switching.sel = (switching.sel + delta + switching.ids.length) % switching.ids.length;
+    const cards = switching.ids.map((id, i) => {
+      const t = list.find(x => x.id === id);
+      if (!t) return '';
+      const img = tabs.thumbOf(id);
+      return `<div class="card${i === switching!.sel ? ' sel' : ''}" data-a="${id}"><div class="ph">${img ? `<img src="${img}">` : ''}</div><div class="t">${escHtml(t.title || t.url)}</div></div>`;
+    }).join('');
+    const [w, h] = win.getContentSize();
+    const height = Math.ceil(switching.ids.length / 4) * 146 + 20;
+    popup.show('switcher', `<div class="grid">${cards}</div>`, { x: (w - 760) / 2, y: (h - height) / 2, width: 760, height }, a => commit(Number(a)));
+  };
+  win.on('blur', () => switching && commit());
   onInput(ui);
   tabs.onContentsCreated = onInput;
+  tabs.onPeek = (url, priv) => openPeek(win, url, priv ? PRIVATE_PARTITION : undefined, u => tabs.create(u, { private: priv }), hidden);
   tabs.onPageReady = wc => {
     resetForcedDark(wc);
     applyForcedDark(wc);

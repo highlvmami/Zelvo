@@ -19,7 +19,7 @@ const sugEl = $('suggestions');
 const freezeShot = $('freeze-shot');
 
 let settings: SettingsValues = {};
-let snap: TabsSnapshot = { tabs: [], activeId: -1, groups: [], split: null };
+let snap: TabsSnapshot = { tabs: [], activeId: -1, groups: [], split: null, space: '' };
 let lang: Lang = 'tr';
 let editing = false;
 
@@ -258,6 +258,10 @@ function chipEl(g: TabGroup, count: number, existing: Map<string, HTMLElement>):
 }
 
 function renderTabs(): void {
+  const sb = $('btn-space');
+  sb.hidden = !snap.space;
+  sb.textContent = snap.space;
+  sb.title = lang === 'tr' ? 'Çalışma alanı' : 'Workspace';
   const existing = new Map<string, HTMLElement>();
   [...tabsEl.children].forEach(el => existing.set((el as HTMLElement).dataset.key ?? '', el as HTMLElement));
   const list: HTMLElement[] = [];
@@ -690,7 +694,8 @@ window.addEventListener('keydown', e => {
 
 // ---------------------------------------------------------------- command bar & lock screen
 const overlays = setupOverlays(api, () => lang, () => { freeze(); }, unfreeze);
-api.on('ui:command', () => overlays.openCommand());
+api.on('ui:command', (mode?: string) => overlays.openCommand(mode));
+$('btn-space').addEventListener('click', () => api.invoke('spaces.menu'));
 api.on('ui:lock', (on: boolean) => overlays.setLocked(on));
 
 // ---------------------------------------------------------------- toast & QR (E6)

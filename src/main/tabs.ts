@@ -1,3 +1,4 @@
+import { installPeek } from './peek';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { app, BrowserWindow, Menu, WebContentsView, clipboard, shell, type WebContents, type ContextMenuParams, type NavigationEntry } from 'electron';
@@ -31,6 +32,8 @@ interface Tab {
   state: TabState;
   lastActive: number;
   sleepData?: { entries: NavigationEntry[]; index: number };
+  /** S1: workspace name. */
+  space?: string;
 }
 
 let nextTabId = 1;
@@ -50,8 +53,10 @@ export class TabManager {
   private attached = new Set<WebContentsView>();
   private closedStack: string[] = [];
   private thumbs = new Map<number, string>();
+  private space = '';
   onContentsCreated?: (wc: WebContents) => void;
   onPageReady?: (wc: WebContents) => void;
+  onPeek?: (url: string, priv: boolean) => void;
   onAction?: (action: string) => void;
   /** Side panel view to lay out next to the pages (E1). */
   panelProvider?: () => { view: WebContentsView; bounds: Rect } | null;
@@ -66,6 +71,70 @@ export class TabManager {
   private onSetting = (key: string): void => {
     if (key === 'tabs.netLimit' || key === '*') this.limitNetwork();
   };
+
+  // ---- workspaces (S1) ----------------------------------------------------
+
+  spaceNames(): string[] {
+    if (!settings.get<boolean>('tabs.spacesEnabled')) return [''];
+    const names = [...new Set(settings.get<string>('tabs.spaces').split(',').map(x => x.trim().slice(0, 24)).filter(Boolean))].slice(0, 8);
+    return names.length ? names : [''];
+  }
+
+  currentSpace(): string {
+    const names = this.spaceNames();
+    return names.includes(this.space) ? this.space : names[0];
+  }
+
+  /** A tab whose workspace was renamed or removed shows up in the first one. */
+  private spaceOf(tab: Tab): string {
+    const names = this.spaceNames();
+    return names.includes(tab.space ?? '') ? tab.space! : names[0];
+  }
+
+  /** The tabs of the current workspace, in strip order. */
+  private mine(): Tab[] {
+    const space = this.currentSpace();
+    return this.tabs.filter(x => this.spaceOf(x) === space);
+  }
+
+  switchSpace(name: string): void {
+    if (!this.spaceNames().includes(name)) return;
+    this.space = name;
+    this.split = null;
+    const last = this.mine().sort((a, b) => b.lastActive - a.lastActive)[0];
+    if (last) this.activate(last.id);
+    else this.create(NEWTAB_URL);
+  }
+
+  moveToSpace(id: number, name: string): void {
+    const tab = this.get(id);
+    if (!tab || !this.spaceNames().includes(name) || this.spaceOf(tab) === name) return;
+    tab.space = name;
+    tab.state.groupId = '';
+    if (this.split && (this.split.a === id || this.split.b === id)) this.split = null;
+    this.pruneGroups();
+    if (this.activeId !== id) {
+      this.layout();
+      return this.emit();
+    }
+    const next = this.mine()[0];
+    if (next) this.activate(next.id);
+    else this.create(NEWTAB_URL);
+  }
+
+  /** Every tab of this window, whatever its workspace. */
+  allStates(): TabState[] {
+    return this.tabs.map(x => ({ ...x.state }));
+  }
+
+  /** S4: the current workspace's tabs, most recently used first. */
+  recent(): TabState[] {
+    return this.mine().sort((a, b) => Number(b.id === this.activeId) - Number(a.id === this.activeId) || b.lastActive - a.lastActive).map(x => ({ ...x.state }));
+  }
+
+  thumbOf(id: number): string {
+    return this.thumbs.get(id) ?? '';
+  }
 
   get lang(): Lang {
     return settings.get<Lang>('general.language');
@@ -108,6 +177,7 @@ export class TabManager {
       },
     };
 
+    tab.space = this.currentSpace();
     const afterIdx = this.tabs.findIndex(x => x.id === (opts.afterId ?? -1));
     if (afterIdx >= 0 && settings.get<boolean>('tabs.openNextToCurrent')) this.tabs.splice(afterIdx + 1, 0, tab);
     else this.tabs.push(tab);
@@ -148,7 +218,7 @@ export class TabManager {
     this.unwire.get(id)?.();
     this.unwire.delete(id);
     this.pruneGroups();
-    if (this.activeId === id) this.activate(this.tabs[Math.min(idx, this.tabs.length - 1)].id);
+    if (this.activeId === id) this.activate((this.mine()[0] ?? this.tabs[0]).id);
     else {
       this.layout();
       this.emit();
@@ -159,6 +229,7 @@ export class TabManager {
   /** Receives a tab released by another window; history, scroll position and forms stay as they were. */
   adopt(tab: Tab): void {
     tab.state.groupId = '';
+    tab.space = this.currentSpace();
     this.tabs.push(tab);
     if (!tab.state.sleeping) this.wireTracked(tab);
     this.activate(tab.id);
@@ -191,6 +262,7 @@ export class TabManager {
     });
     wc.on('dom-ready', () => {
       this.onPageReady?.(wc);
+      installPeek(wc, url => this.onPeek?.(url, s.private));
       if (!s.private) sitePrefs.applyText(wc);
       this.throttle(wc);
       elementHider.apply(wc);
@@ -291,6 +363,7 @@ export class TabManager {
   close(id: number): void {
     const idx = this.tabs.findIndex(x => x.id === id);
     if (idx < 0) return;
+    const at = this.mine().findIndex(x => x.id === id);
     const [tab] = this.tabs.splice(idx, 1);
     const url = tab.state.sleeping ? tab.state.url : tab.view.webContents.getURL();
     if (url && url !== NEWTAB_URL && !tab.state.private) {
@@ -302,12 +375,13 @@ export class TabManager {
     this.alive(tab)?.close();
     this.pruneGroups();
     if (tab.state.private && !TabManager.anyPrivate()) this.clearPrivate();
-    if (!this.tabs.length) {
+    const rest = this.mine();
+    if (!rest.length) {
       this.create(NEWTAB_URL);
       return;
     }
     if (this.activeId === id) {
-      const next = this.tabs[Math.min(idx, this.tabs.length - 1)];
+      const next = rest[Math.min(Math.max(at, 0), rest.length - 1)];
       this.activate(next.id);
     } else {
       this.layout();
@@ -332,12 +406,13 @@ export class TabManager {
   }
 
   closeOthers(id: number): void {
-    for (const tab of [...this.tabs]) if (tab.id !== id && !tab.state.pinned) this.close(tab.id);
+    for (const tab of this.mine()) if (tab.id !== id && !tab.state.pinned) this.close(tab.id);
   }
 
   closeToRight(id: number): void {
-    const idx = this.tabs.findIndex(x => x.id === id);
-    for (const tab of this.tabs.slice(idx + 1)) if (!tab.state.pinned) this.close(tab.id);
+    const list = this.mine();
+    const idx = list.findIndex(x => x.id === id);
+    for (const tab of list.slice(idx + 1)) if (!tab.state.pinned) this.close(tab.id);
   }
 
   reopenClosed(): void {
@@ -356,7 +431,7 @@ export class TabManager {
     const urlOf = (t: Tab) => (t.state.sleeping ? t.state.url : t.view.webContents.getURL() || t.state.url);
     const seen = new Set<string>();
     // The active tab goes first, so it is the copy that survives.
-    const ordered = [...this.tabs].sort((a, b) => Number(b.id === active || b.state.pinned) - Number(a.id === active || a.state.pinned));
+    const ordered = this.mine().sort((a, b) => Number(b.id === active || b.state.pinned) - Number(a.id === active || a.state.pinned));
     const extra: number[] = [];
     for (const t of ordered) {
       if (t.state.private) continue;
@@ -397,6 +472,7 @@ export class TabManager {
     const prev = this.get(this.activeId);
     if (prev && prev !== tab) void this.capture(prev);
     if (tab.state.sleeping) this.wake(tab);
+    this.space = this.spaceOf(tab);
     this.activeId = id;
     tab.lastActive = Date.now();
     this.layout();
@@ -405,14 +481,15 @@ export class TabManager {
   }
 
   activateRelative(delta: number): void {
-    const visible = this.tabs.filter(x => !this.isCollapsed(x) || x.id === this.activeId);
+    const visible = this.mine().filter(x => !this.isCollapsed(x) || x.id === this.activeId);
     const idx = visible.findIndex(x => x.id === this.activeId);
     if (idx < 0) return;
     this.activate(visible[(idx + delta + visible.length) % visible.length].id);
   }
 
   activateIndex(i: number): void {
-    const tab = i === 8 ? this.tabs[this.tabs.length - 1] : this.tabs[i];
+    const list = this.mine();
+    const tab = i === 8 ? list[list.length - 1] : list[i];
     if (tab) this.activate(tab.id);
   }
 
@@ -420,7 +497,10 @@ export class TabManager {
     const idx = this.tabs.findIndex(x => x.id === id);
     if (idx < 0) return;
     const [tab] = this.tabs.splice(idx, 1);
-    const to = Math.max(0, Math.min(this.tabs.length, toIndex));
+    // toIndex counts the tabs shown in the strip, which are only this workspace's.
+    const list = this.mine();
+    const at = Math.max(0, toIndex);
+    const to = at < list.length ? this.tabs.indexOf(list[at]) : list.length ? this.tabs.indexOf(list[list.length - 1]) + 1 : this.tabs.length;
     this.tabs.splice(to, 0, tab);
     // Dropping a tab between two tabs of a group joins that group; outside of groups leaves it.
     const left = this.tabs[to - 1]?.state.groupId ?? '';
@@ -868,7 +948,8 @@ export class TabManager {
 
   snapshot(): TabsSnapshot {
     return {
-      tabs: this.tabs.map(x => ({ ...x.state })),
+      tabs: this.mine().map(x => ({ ...x.state })),
+      space: this.currentSpace(),
       activeId: this.activeId,
       groups: this.groupList(),
       split: this.split ? { a: this.split.a, b: this.split.b, ratio: this.split.ratio } : null,
@@ -880,14 +961,14 @@ export class TabManager {
   }
 
   /** Serializable layout for session saving (A5). */
-  sessionData(): { url: string; title: string; pinned: boolean; group: string }[] {
+  sessionData(): { url: string; title: string; pinned: boolean; group: string; space: string }[] {
     return this.tabs.filter(x => !x.state.private && x.state.url && !x.state.url.startsWith('zelvo://error')).map(x => ({
-      url: x.state.url, title: x.state.title, pinned: x.state.pinned,
+      url: x.state.url, title: x.state.title, pinned: x.state.pinned, space: this.spaceOf(x),
       group: x.state.groupId ? JSON.stringify(this.groups.find(g => g.id === x.state.groupId) ?? {}) : '',
     }));
   }
 
-  restoreSession(items: { url: string; title?: string; pinned?: boolean; group?: string }[], replace: boolean): void {
+  restoreSession(items: { url: string; title?: string; pinned?: boolean; group?: string; space?: string }[], replace: boolean): void {
     const old = replace ? [...this.tabs] : [];
     const groupMap = new Map<string, string>();
     let first = -1;
@@ -896,6 +977,7 @@ export class TabManager {
       const id = first < 0 ? this.create(it.url, { active: false }) : this.create(it.url, { active: false, sleeping: true, title: it.title });
       if (first < 0) first = id;
       const tab = this.get(id)!;
+      if (it.space) tab.space = it.space;
       if (it.pinned) tab.state.pinned = true;
       if (it.group) {
         try {
@@ -1019,6 +1101,7 @@ export class TabManager {
       items.push(
         { label: tr ? 'Bağlantıyı yeni sekmede aç' : 'Open link in new tab', click: () => this.create(p.linkURL, { active: false, afterId: tab.id }) },
         { label: tr ? 'Bağlantıyı bölünmüş ekranda aç' : 'Open link in split view', click: () => { const id = this.create(p.linkURL, { active: false, afterId: tab.id }); this.splitWith(id); } },
+        ...(/^https?:/.test(p.linkURL) ? [{ label: tr ? 'Bağlantıyı önizle (Alt+tık)' : 'Preview link (Alt+click)', click: () => this.onPeek?.(p.linkURL, tab.state.private) }] : []),
         { label: tr ? 'Bağlantı adresini kopyala' : 'Copy link address', click: () => clipboard.writeText(p.linkURL) },
         { type: 'separator' },
       );
