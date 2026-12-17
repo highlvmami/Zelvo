@@ -19,6 +19,7 @@ import { timers } from './timers';
 import { offline } from './offline';
 import { stickies } from './stickies';
 import { vault } from './vault';
+import { pdf } from './pdf';
 import * as annotate from './annotate';
 import { pathToFileURL } from 'node:url';
 import { settings } from './settings-service';
@@ -145,6 +146,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   };
   tabs.onAction = a => runAction(a);
   focus.on('change', st => send('ui:focus', st));
+  pdf.init(() => (tabs.active()?.state.private || tabs.active()?.state.sleeping ? undefined : tabs.activeContents()));
   timers.onRing = text => send('ui:toast', { text, sticky: true });
   watcher.onOpen = () => {
     if (win.isDestroyed()) return;
@@ -241,6 +243,12 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'tab.closeDuplicates': {
         const n = tabs.closeDuplicates();
         toast(n ? (tr() ? `${n} yinelenen sekme kapatıldı.` : `Closed ${n} duplicate tabs.`) : (tr() ? 'Yinelenen sekme yok.' : 'No duplicate tabs.'));
+        break;
+      }
+      case 'pdf.mark': {
+        const wc = tabs.activeContents();
+        if (!wc || tabs.active()!.state.private) break;
+        pdf.toggleMark(wc).then(n => toast(!n ? (tr() ? 'Bu sekmede açık bir PDF yok.' : 'No PDF in this tab.') : n > 0 ? (tr() ? `${n}. sayfaya yer imi eklendi.` : `Bookmarked page ${n}.`) : (tr() ? `${-n}. sayfanın yer imi kaldırıldı.` : `Removed bookmark on page ${-n}.`)));
         break;
       }
       case 'open.macros': tabs.openInternal('macros'); break;

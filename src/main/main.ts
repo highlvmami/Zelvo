@@ -33,6 +33,8 @@ import { recorder } from './recorder';
 import { extensions } from './extensions';
 import { offline } from './offline';
 import { stickies } from './stickies';
+import { highlights } from './highlights';
+import { pdf } from './pdf';
 import { vault } from './vault';
 import { rss } from './rss';
 import { timers } from './timers';
@@ -130,6 +132,7 @@ app.whenReady().then(() => {
   extensions.init();
   offline.init();
   stickies.init();
+  highlights.init();
   vault.init();
   applyDns();
   settings.on('change', (key: string) => {
@@ -199,6 +202,8 @@ function flushAll(): void {
   extensions.flush();
   offline.flush();
   stickies.flush();
+  highlights.flush();
+  pdf.flush();
   rss.flush();
   timers.flush();
   sessionStore?.flush();

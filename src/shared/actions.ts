@@ -40,6 +40,7 @@ export const ACTION_LABELS: Record<string, [string, string]> = {
   'open.share': ['Telefon ve bilgisayarla paylaş', 'Share with devices'],
   'page.savePdf': ['PDF olarak kaydet', 'Save as PDF'],
   'tab.closeDuplicates': ['Yinelenen sekmeleri kapat', 'Close duplicate tabs'],
+  'pdf.mark': ['PDF: bu sayfaya yer imi ekle/kaldır', 'PDF: bookmark this page'],
   'open.board': ['Araştırma panosu', 'Research board'],
   'open.watch': ['Sayfa takipçisi', 'Page watcher'],
   'page.hideElement': ['Sayfadan öğe gizle', 'Hide a page element'],

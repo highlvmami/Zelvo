@@ -9,6 +9,7 @@ import { elementHider } from './elementhider';
 import { boards } from './board';
 import { extensions } from './extensions';
 import { stickies } from './stickies';
+import { highlights } from './highlights';
 import { applyMedia, togglePip } from './pagetools';
 import { session } from 'electron';
 import { settings } from './settings-service';
@@ -148,6 +149,7 @@ export class TabManager {
       if (!s.private) sitePrefs.applyText(wc);
       this.throttle(wc);
       elementHider.apply(wc);
+      if (!s.private) highlights.apply(wc);
       if (!s.private) stickies.apply(wc, settings.get('general.language') === 'tr');
       if (!s.private) extensions.apply(wc);
       if (s.speed !== 1 || s.volume !== 1) applyMedia(wc, s.speed, s.volume);
@@ -958,6 +960,7 @@ export class TabManager {
       items.push(
         { label: tr ? 'Kopyala' : 'Copy', role: 'copy' },
         { label: (tr ? 'Google\'da ara: "' : 'Search Google for "') + (q.length > 30 ? q.slice(0, 30) + '…' : q) + '"', click: () => this.create(r.kind === 'url' ? r.url : resolveInput(q, filtersFromSettings(settings.all())).url, { afterId: tab.id }) },
+        ...(tab.state.private || !/^(https?|file):/.test(wc.getURL()) ? [] : [{ label: tr ? 'Vurgula (kalıcı)' : 'Highlight (saved)', click: () => void highlights.addSelection(wc) }]),
         { label: tr ? 'Araştırma panosuna ekle' : 'Add to research board', click: () => boards.addCard('', { text: p.selectionText.trim(), url: wc.getURL(), title: wc.getTitle() }) },
         { type: 'separator' },
       );
@@ -991,6 +994,7 @@ export class TabManager {
       if (/^https?:/.test(p.srcURL)) items.push({ label: p.mediaType === 'video' ? (tr ? 'Videoyu indir' : 'Download video') : (tr ? 'Sesi indir' : 'Download audio'), click: () => wc.downloadURL(p.srcURL) });
       items.push(...this.mediaMenu(tab.id), { type: 'separator' });
     }
+    if (highlights.has(wc.getURL())) items.push({ label: tr ? 'Bu sayfadaki vurguları sil' : 'Remove highlights on this page', click: () => highlights.clear(wc) }, { type: 'separator' });
     if (!p.isEditable && /^https?:/.test(wc.getURL())) {
       items.push(
         { label: tr ? 'Ekran görüntüsü' : 'Screenshot', submenu: [

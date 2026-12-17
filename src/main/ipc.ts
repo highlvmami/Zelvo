@@ -13,6 +13,7 @@ import { extensions } from './extensions';
 import { offline } from './offline';
 import { rss } from './rss';
 import { vault } from './vault';
+import { pdf } from './pdf';
 import { share } from './share';
 import * as annotate from './annotate';
 import { timers } from './timers';
@@ -244,6 +245,10 @@ export function registerIpc(ctx: BrowserWindowContext): void {
           { label: tr ? 'Üzerine çiz (PDF, görsel, sayfa)' : 'Draw on it (PDF, image, page)', click: () => runAction('page.annotate') },
           { label: tr ? 'Dosya aç…' : 'Open file…', click: () => runAction('file.open') },
           { label: tr ? 'PDF olarak kaydet…' : 'Save as PDF…', click: () => runAction('page.savePdf') },
+          ...(/\.pdf($|[?#])/i.test(tabs.activeContents()?.getURL() ?? '') ? [
+            { label: tr ? 'PDF: bu sayfaya yer imi ekle/kaldır' : 'PDF: bookmark this page', click: () => runAction('pdf.mark') },
+            { label: tr ? 'PDF yer imleri' : 'PDF bookmarks', enabled: pdf.marks(tabs.activeContents()!.getURL()).length > 0, submenu: pdf.marks(tabs.activeContents()!.getURL()).map(p => ({ label: (tr ? 'Sayfa ' : 'Page ') + (p + 1), click: () => pdf.goTo(tabs.activeContents()!, p) })) },
+          ] : []),
           { label: tr ? 'Şifreler' : 'Passwords', click: () => runAction('open.passwords') },
           { label: tr ? 'Geliştirici araçları' : 'Developer tools', click: () => runAction('open.kit') },
           { label: tr ? 'Çevrimdışı okumaya kaydet' : 'Save for offline reading', click: () => runAction('page.saveOffline') },
