@@ -19,7 +19,7 @@ const sugEl = $('suggestions');
 const freezeShot = $('freeze-shot');
 
 let settings: SettingsValues = {};
-let snap: TabsSnapshot = { tabs: [], activeId: -1, groups: [], split: null, space: '' };
+let snap: TabsSnapshot = { tabs: [], activeId: -1, groups: [], split: null, space: '', media: false };
 let lang: Lang = 'tr';
 let editing = false;
 
@@ -259,6 +259,8 @@ function chipEl(g: TabGroup, count: number, existing: Map<string, HTMLElement>):
 
 function renderTabs(): void {
   const sb = $('btn-space');
+  $('btn-media').hidden = !snap.media;
+  $('btn-media').title = lang === 'tr' ? 'Mini oynatıcı' : 'Mini player';
   sb.hidden = !snap.space;
   sb.textContent = snap.space;
   sb.title = lang === 'tr' ? 'Çalışma alanı' : 'Workspace';
@@ -696,6 +698,13 @@ window.addEventListener('keydown', e => {
 const overlays = setupOverlays(api, () => lang, () => { freeze(); }, unfreeze);
 api.on('ui:command', (mode?: string) => overlays.openCommand(mode));
 $('btn-space').addEventListener('click', () => api.invoke('spaces.menu'));
+$('btn-media').innerHTML = icon('music', 18);
+const openPlayer = () => {
+  const r = $($('btn-media').hidden ? 'btn-downloads' : 'btn-media').getBoundingClientRect();
+  api.invoke('media.player', r.right, r.bottom + 4);
+};
+$('btn-media').addEventListener('click', openPlayer);
+api.on('ui:player', openPlayer);
 api.on('ui:lock', (on: boolean) => overlays.setLocked(on));
 
 // ---------------------------------------------------------------- toast & QR (E6)

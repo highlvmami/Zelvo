@@ -245,6 +245,8 @@ export const SETTINGS: SettingDef[] = [
       { value: 'trebuchet', tr: 'Trebuchet', en: 'Trebuchet' }, { value: 'georgia', tr: 'Georgia', en: 'Georgia' }, { value: 'consolas', tr: 'Consolas', en: 'Consolas' },
     ],
     tr: { label: 'Arayüz yazı tipi' }, en: { label: 'Interface font' } },
+  { key: 'privacy.cleanLinks', category: 'privacy', type: 'boolean', default: true,
+    tr: { label: 'Bağlantılardaki takip parametrelerini temizle', desc: 'utm, fbclid, gclid gibi parametreler sayfa açılmadan silinir.' }, en: { label: 'Strip tracking parameters from links', desc: 'Removes utm, fbclid, gclid and the like before the page opens.' } },
   { key: 'menu.hidden', category: 'input', type: 'text', default: '', hidden: true,
     tr: { label: 'Sağ tık menüsü' }, en: { label: 'Context menu' } },
   { key: 'tabs.spacesEnabled', category: 'tabs', type: 'boolean', default: true,

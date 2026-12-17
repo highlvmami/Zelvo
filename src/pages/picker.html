@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    .bar { position: sticky; top: 0; display: flex; gap: 10px; align-items: center; padding: 10px 0; background: rgb(var(--bg)); }
+    #swatch { width: 40px; height: 28px; border-radius: 8px; border: 1px solid var(--border); }
+    code { font: 14px Consolas, monospace; }
+    canvas { max-width: 100%; cursor: crosshair; border: 1px solid var(--border); border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="page-head"><h1 id="h"></h1></div>
+    <p id="hint"></p>
+    <div class="bar"><div id="swatch"></div><code id="value"></code></div>
+    <canvas id="c"></canvas>
+  </div>
+  <script src="picker.js"></script>
+</body>
+</html>

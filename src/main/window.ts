@@ -10,6 +10,7 @@ import { dialog, app, BrowserWindow, Menu, nativeTheme, screen, type WebContents
 import { JsonStore } from './store';
 import { Popup, escHtml } from './popup';
 import { openPeek } from './peek';
+import { mediaFrame, mediaLoop, videoRect } from './media';
 import { TabManager, NEWTAB_URL, PRELOAD_INTERNAL, PRIVATE_PARTITION } from './tabs';
 import { ShortcutMap } from './shortcuts';
 import { keymap } from './keymap';
@@ -59,8 +60,8 @@ let wired = false;
 function wireGlobals(): void {
   if (wired) return;
   wired = true;
-  adblock.onBlocked = id => {
-    for (const c of windows) c.tabs.countBlocked(id);
+  adblock.onBlocked = (id, host) => {
+    for (const c of windows) c.tabs.countBlocked(id, host);
     stats.blocked();
   };
   pdf.init(() => {
@@ -161,8 +162,12 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     if (key === 'appearance.glass' || key === '*') applyGlass();
   });
   let privateFront = false;
+  let frontTab = -1;
   const tabs = new TabManager(win, PRELOAD_INTERNAL(app.getAppPath()), () => {
     send('ui:tabs', tabs.snapshot());
+    const front = tabs.active()?.id ?? -1;
+    if (front !== frontTab && popup.kind !== 'switcher') popup.hide();
+    frontTab = front;
     const priv = !!tabs.active()?.state.private;
     if (priv === privateFront) return;
     privateFront = priv;
@@ -223,6 +228,31 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'tab.toNewWindow': if (tabs.active()) moveToWindow(tabs.active()!.id); break;
       case 'tab.new': tabs.create(NEWTAB_URL, { private: false }); send('ui:focus-address'); break;
       case 'tab.newPrivate': if (settings.get<boolean>('tabs.private')) { tabs.create(NEWTAB_URL, { private: true }); send('ui:focus-address'); } break;
+      case 'video.shot': {
+        if (!wc) break;
+        videoRect(wc).then(async r => {
+          if (!r) return toast(tr() ? 'Bu sayfada görünen bir video yok.' : 'No visible video on this page.');
+          const z = wc.getZoomFactor();
+          const img = await wc.capturePage({ x: Math.round(r.x * z), y: Math.round(r.y * z), width: Math.round(r.width * z), height: Math.round(r.height * z) });
+          tabs.create('zelvo://shot/?id=' + putHandoff({ data: img.toDataURL(), title: wc.getTitle(), url: wc.getURL() }), { afterId: tabs.active()?.id });
+        });
+        break;
+      }
+      case 'video.prevFrame': if (wc) mediaFrame(wc, -1); break;
+      case 'video.nextFrame': if (wc) mediaFrame(wc, 1); break;
+      case 'video.a': case 'video.b': case 'video.off': {
+        if (!wc) break;
+        mediaLoop(wc, action.slice(6) as 'a' | 'b' | 'off').then(r => toast(r === 'a' ? (tr() ? 'Başlangıç işaretlendi. Şimdi bitişi seç.' : 'Start marked. Now pick the end.')
+          : r === 'loop' ? (tr() ? 'A-B tekrarı açık.' : 'A-B repeat is on.') : r === 'no-a' ? (tr() ? 'Önce başlangıcı işaretle.' : 'Mark the start first.')
+          : r === 'off' ? (tr() ? 'Tekrar kapatıldı.' : 'Repeat is off.') : (tr() ? 'Video bulunamadı.' : 'No video found.')));
+        break;
+      }
+      case 'tool.picker': {
+        const t = tabs.active();
+        if (!wc || !t || t.state.sleeping) break;
+        captureVisible(wc).then(s => tabs.create('zelvo://picker/?id=' + putHandoff(s), { afterId: t.id })).catch(() => toast(tr() ? 'Sayfanın görüntüsü alınamadı.' : 'Could not capture the page.'));
+        break;
+      }
       case 'tab.search': ui.focus(); send('ui:command', 'tabs'); break;
       case 'ui.command': if (settings.get<boolean>('general.commandBar')) { ui.focus(); send('ui:command'); } break;
       case 'app.lock': lock.lockNow(); break;
@@ -311,6 +341,8 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
         pdf.toggleMark(wc).then(n => toast(!n ? (tr() ? 'Bu sekmede açık bir PDF yok.' : 'No PDF in this tab.') : n > 0 ? (tr() ? `${n}. sayfaya yer imi eklendi.` : `Bookmarked page ${n}.`) : (tr() ? `${-n}. sayfanın yer imi kaldırıldı.` : `Removed bookmark on page ${-n}.`)));
         break;
       }
+      case 'open.convert': tabs.openInternal('convert'); break;
+      case 'open.games': tabs.openInternal('games'); break;
       case 'open.macros': tabs.openInternal('macros'); break;
       case 'macro.record': {
         if (recorder.recording) {
@@ -417,7 +449,12 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   };
   win.on('blur', () => switching && commit());
   onInput(ui);
-  tabs.onContentsCreated = onInput;
+  // Floating views close when the user goes back to a page or presses Escape.
+  tabs.onContentsCreated = wc => {
+    onInput(wc);
+    wc.on('focus', () => popup.kind !== 'switcher' && popup.hide());
+    wc.on('before-input-event', (_e, input) => input.key === 'Escape' && popup.hide());
+  };
   tabs.onPeek = (url, priv) => openPeek(win, url, priv ? PRIVATE_PARTITION : undefined, u => tabs.create(u, { private: priv }), hidden);
   tabs.onPageReady = wc => {
     resetForcedDark(wc);

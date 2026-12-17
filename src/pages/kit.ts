@@ -11,7 +11,7 @@ function render(): void {
   $('#mini').textContent = T('Sıkıştır', 'Minify');
   $('#copy').textContent = T('Kopyala', 'Copy');
   $('#h-color').textContent = T('Renk seçici', 'Colour picker');
-  $('#pick').textContent = T('Ekrandan seç', 'Pick from screen');
+  $('#pick').hidden = true; // picking from a page is Menu > Tools > Colour picker
   $('#h-ruler').textContent = T('Cetvel', 'Ruler');
   $('#ruler').textContent = T('Bir web sayfasında Menü → Araçlar → “Cetvel” de, sonra sürükleyerek ölç. Esc ile kapat.', 'On a web page choose Menu → Tools → “Ruler”, then drag to measure. Esc closes it.');
   color();

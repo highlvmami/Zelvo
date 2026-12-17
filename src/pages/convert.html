@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    .box { padding: 16px 18px; margin-bottom: 14px; }
+    h2 { font-size: 15px; margin: 0 0 10px; }
+    input, textarea { width: 100%; box-sizing: border-box; background: var(--panel); color: inherit; border: 1px solid var(--border); border-radius: 8px; padding: 10px; font: 13px Consolas, monospace; }
+    textarea { min-height: 180px; }
+    .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    #ans { font-size: 20px; font-weight: 650; margin-top: 10px; }
+    #out { font: 13px Consolas, monospace; white-space: pre-wrap; margin-top: 10px; }
+    #out .add { background: rgba(34,197,94,.2); }
+    #out .del { background: rgba(239,68,68,.2); }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="page-head"><h1 id="h"></h1></div>
+    <div class="card box"><h2 id="h-units"></h2><input id="q" spellcheck="false" /><div id="ans"></div></div>
+    <div class="card box"><h2 id="h-diff"></h2><div class="two"><textarea id="a" spellcheck="false"></textarea><textarea id="b" spellcheck="false"></textarea></div><div id="out"></div></div>
+  </div>
+  <script src="convert.js"></script>
+</body>
+</html>

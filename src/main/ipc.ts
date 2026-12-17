@@ -48,6 +48,7 @@ import { resolveInput, googleSearchUrl } from '../shared/url';
 import { filtersFromSettings, parseSets, saveSet, describeFilters, SET_KEYS, SEARCH_LANGS, SEARCH_COUNTRIES } from '../shared/search';
 import { quickAnswer } from '../shared/calc';
 import { escHtml } from './popup';
+import { mediaState, mediaToggle, mediaSeek } from './media';
 import { NEWTAB_URL, GROUP_COLORS, PRIVATE_PARTITION } from './tabs';
 import { sessions } from './sessions';
 import { tiles } from './tiles';
@@ -95,6 +96,33 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       popup.show('preview', `<div class="t">${escHtml(t.title)}</div><div class="u">${escHtml(t.url)}</div>${t.image ? `<img src="${t.image}" style="margin-top:6px">` : ''}`, { x: num(x), y: num(y), width: 260, height: t.image ? 208 : 54 });
     },
     'tabs.previewHide': () => popup.hide('preview'),
+    'media.player': async (x: unknown, y: unknown) => {
+      if (popup.kind === 'player') return popup.hide();
+      const tr = settings.get('general.language') === 'tr';
+      const draw = async () => {
+        const list = tabs.mediaTabs();
+        const rows = await Promise.all(list.map(async t => {
+          const m = await mediaState(t.wc);
+          const time = m ? `${Math.floor(m.time / 60)}:${String(Math.floor(m.time % 60)).padStart(2, '0')}` : '';
+          return `<div class="row"><div class="t" data-a="go:${t.id}">${escHtml(t.title)}</div><span class="u">${time}</span></div>
+            <div class="row"><button data-a="back:${t.id}">« 10</button><button data-a="play:${t.id}">${!m || m.paused ? '▶' : '❚❚'}</button><button data-a="fwd:${t.id}">10 »</button><button data-a="mute:${t.id}">${t.muted ? (tr ? 'Sesi aç' : 'Unmute') : (tr ? 'Sessiz' : 'Mute')}</button></div>`;
+        }));
+        popup.show('player', rows.join('') || `<div class="u">${tr ? 'Oynatılan bir şey yok.' : 'Nothing is playing.'}</div>`, { x: num(x) - 300, y: num(y), width: 300, height: Math.max(48, list.length * 68 + 18) }, async a => {
+          const [act, id] = a.split(':');
+          const t = tabs.mediaTabs().find(m => m.id === Number(id));
+          if (!t) return popup.hide();
+          if (act === 'go') {
+            popup.hide();
+            return tabs.activate(t.id);
+          }
+          if (act === 'play') await mediaToggle(t.wc);
+          else if (act === 'mute') tabs.toggleMute(t.id);
+          else await mediaSeek(t.wc, act === 'fwd' ? 10 : -10);
+          setTimeout(() => popup.kind === 'player' && void draw(), 150);
+        });
+      };
+      await draw();
+    },
     'spaces.menu': () => {
       const tr = settings.get('general.language') === 'tr';
       const current = tabs.currentSpace();
@@ -273,6 +301,11 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
           { label: tr ? 'Araştırma panosu' : 'Research board', click: () => runAction('open.board') },
           { label: recorder.recording ? (tr ? 'Kaydı bitir' : 'Stop recording') : (tr ? 'Kaydı başlat' : 'Start recording'), click: () => runAction('macro.record') },
           { label: tr ? 'Otomasyonlar' : 'Automations', click: () => runAction('open.macros') },
+          { label: tr ? 'Oyunlar' : 'Games', click: () => runAction('open.games') },
+          { label: tr ? 'Renk damlalığı (bu sayfa)' : 'Colour picker (this page)', click: () => runAction('tool.picker') },
+          { label: tr ? 'Videodan ekran görüntüsü' : 'Video screenshot', click: () => runAction('video.shot') },
+          { label: tr ? 'Mini oynatıcı' : 'Mini player', click: () => send('ui:player') },
+          { label: tr ? 'Karşılaştır ve dönüştür' : 'Compare and convert', click: () => runAction('open.convert') },
           { label: tr ? 'Telefon ve bilgisayarla paylaş' : 'Share with devices', click: () => runAction('open.share') },
           { label: tr ? 'Üzerine çiz (PDF, görsel, sayfa)' : 'Draw on it (PDF, image, page)', click: () => runAction('page.annotate') },
           { label: tr ? 'Dosya aç…' : 'Open file…', click: () => runAction('file.open') },
@@ -365,6 +398,20 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       Menu.buildFromTemplate([
         { label: tr ? `Bu sayfada ${t?.state.blocked ?? 0} istek engellendi` : `${t?.state.blocked ?? 0} requests blocked on this page`, enabled: false },
         { type: 'separator' },
+        { label: tr ? 'Gizlilik raporu' : 'Privacy report', enabled: !!host, click: async () => {
+          const url = tabs.active()!.state.url;
+          const blocked = tabs.blockedOn();
+          const cookies = await session.defaultSession.cookies.get({ url });
+          const origin = new URL(url).origin;
+          const perms = permissions.list().filter(p => p.origin.replace(/\/$/, '') === origin);
+          const [w] = win.getContentSize();
+          popup.show('report', `<div class="t">${escHtml(host)}</div><div class="u">${url.startsWith('https:') ? (tr ? 'Bağlantı şifreli (HTTPS)' : 'Encrypted connection (HTTPS)') : (tr ? 'Bağlantı ŞİFRESİZ' : 'Connection NOT encrypted')}</div>
+            <div class="row"><span class="t">${tr ? 'Çerez' : 'Cookies'}</span><span>${tabs.active()!.state.private ? '—' : cookies.length}</span></div>
+            <div class="row"><span class="t">${tr ? 'Site izinleri' : 'Site permissions'}</span><span>${escHtml(perms.map(p => p.permission + (p.allow ? ' ✓' : ' ✗')).join(', ') || (tr ? 'yok' : 'none'))}</span></div>
+            <div class="row"><span class="t">${tr ? 'Engellenen istek' : 'Blocked requests'}</span><span>${tabs.active()!.state.blocked}</span></div>
+            ${blocked.slice(0, 40).map(([h, n]) => `<div class="row"><span class="u">${escHtml(h)}</span><span style="margin-left:auto">${n}</span></div>`).join('')}
+            <div class="row"><button data-a="close">${tr ? 'Kapat' : 'Close'}</button></div>`, { x: w - 360, y: num(y) + 4, width: 340, height: Math.min(440, 160 + blocked.length * 24) }, () => popup.hide());
+        } },
         { label: tr ? 'Bu sitede engelleyici açık' : 'Blocking on for this site', type: 'checkbox', checked: on && !siteOff, enabled: on && !!host, click: () => runAction('adblock.toggleSite') },
         { label: tr ? 'Reklamları engelle' : 'Block ads', type: 'checkbox', checked: settings.get<boolean>('privacy.adblock'), click: () => settings.set('privacy.adblock', !settings.get<boolean>('privacy.adblock')) },
         { label: tr ? 'İzleyicileri engelle' : 'Block trackers', type: 'checkbox', checked: settings.get<boolean>('privacy.trackers'), click: () => settings.set('privacy.trackers', !settings.get<boolean>('privacy.trackers')) },

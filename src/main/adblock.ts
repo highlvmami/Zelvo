@@ -16,7 +16,7 @@ const DAY = 86_400_000;
 class AdBlocker {
   private sets: Record<ListId | 'builtin', FilterSet> = { ads: emptyFilters(), trackers: emptyFilters(), builtin: emptyFilters() };
   private dir = '';
-  onBlocked?: (webContentsId: number) => void;
+  onBlocked?: (webContentsId: number, host: string) => void;
 
   init(): void {
     this.dir = path.join(app.getPath('userData'), 'filters');
@@ -94,7 +94,7 @@ class AdBlocker {
     if (this.allowedSite(pageHost)) return false;
     const hit = (ads && (shouldBlock(this.sets.ads, host, pageHost) || shouldBlock(this.sets.builtin, host, pageHost))) ||
       (trackers && shouldBlock(this.sets.trackers, host, pageHost));
-    if (hit && webContentsId !== undefined) this.onBlocked?.(webContentsId);
+    if (hit && webContentsId !== undefined) this.onBlocked?.(webContentsId, host);
     return hit;
   }
 

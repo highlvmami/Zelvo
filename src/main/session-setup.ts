@@ -1,3 +1,4 @@
+import { cleanUrl } from '../shared/cleanurl';
 import { app, dialog, BrowserWindow, type Session } from 'electron';
 import { settings } from './settings-service';
 import { downloads } from './downloads';
@@ -37,6 +38,10 @@ export function setupSession(ses: Session, opts: { ephemeral?: boolean } = {}): 
   ses.webRequest.onBeforeRequest((details, cb) => {
     if (details.resourceType === 'mainFrame' && focus.blocks(details.url)) {
       return cb({ redirectURL: 'zelvo://error/?' + new URLSearchParams({ code: 'focus', url: details.url }) });
+    }
+    if (details.resourceType === 'mainFrame' && details.method === 'GET' && settings.get<boolean>('privacy.cleanLinks')) {
+      const clean = cleanUrl(details.url);
+      if (clean !== details.url) return cb({ redirectURL: clean });
     }
     const page = details.webContents && !details.webContents.isDestroyed() ? details.webContents.getURL() : '';
     cb({ cancel: adblock.check(details.url, page, details.resourceType, details.webContentsId) });

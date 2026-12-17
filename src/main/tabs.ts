@@ -32,6 +32,10 @@ interface Tab {
   state: TabState;
   lastActive: number;
   sleepData?: { entries: NavigationEntry[]; index: number };
+  /** G2: blocked hosts on the current page, with counts. */
+  blockedHosts?: Map<string, number>;
+  /** M1: the current page has played sound or video. */
+  media?: boolean;
   /** S1: workspace name. */
   space?: string;
 }
@@ -128,6 +132,18 @@ export class TabManager {
   }
 
   /** S4: the current workspace's tabs, most recently used first. */
+  blockedOn(id = this.activeId): [string, number][] {
+    return [...(this.get(id)?.blockedHosts ?? [])].sort((a, b) => b[1] - a[1]);
+  }
+
+  /** M1: tabs, in any workspace, that have media to control. */
+  mediaTabs(): { id: number; title: string; muted: boolean; wc: WebContents }[] {
+    return this.tabs.flatMap(t => {
+      const wc = this.alive(t);
+      return wc && (t.media || t.state.audible) ? [{ id: t.id, title: t.state.title, muted: t.state.muted, wc }] : [];
+    });
+  }
+
   recent(): TabState[] {
     return this.mine().sort((a, b) => Number(b.id === this.activeId) - Number(a.id === this.activeId) || b.lastActive - a.lastActive).map(x => ({ ...x.state }));
   }
@@ -284,6 +300,8 @@ export class TabManager {
       s.favicon = '';
       if (isInternal(url)) s.title = this.internalTitle(url);
       s.blocked = 0;
+      tab.blockedHosts = undefined;
+      tab.media = false;
       if (!s.private) {
         history.record(url, wc.getTitle());
         stats.page(url);
@@ -299,6 +317,10 @@ export class TabManager {
       sync();
     });
     wc.on('audio-state-changed', sync);
+    wc.on('media-started-playing', () => {
+      tab.media = true;
+      this.emit();
+    });
     wc.on('did-fail-load', (_e, code, desc, url, isMainFrame) => {
       if (!isMainFrame || code === -3 || isInternal(url)) return; // -3 = aborted
       const q = new URLSearchParams({ code: String(code), desc, url });
@@ -950,6 +972,7 @@ export class TabManager {
     return {
       tabs: this.mine().map(x => ({ ...x.state })),
       space: this.currentSpace(),
+      media: this.tabs.some(x => !x.state.sleeping && (x.media || x.state.audible)),
       activeId: this.activeId,
       groups: this.groupList(),
       split: this.split ? { a: this.split.a, b: this.split.b, ratio: this.split.ratio } : null,
@@ -1061,10 +1084,12 @@ export class TabManager {
   }
 
   private blockTimer: NodeJS.Timeout | null = null;
-  countBlocked(webContentsId: number): void {
+  countBlocked(webContentsId: number, host = ''): void {
     const tab = this.tabs.find(x => !x.state.sleeping && !x.view.webContents.isDestroyed() && x.view.webContents.id === webContentsId);
     if (!tab) return;
     tab.state.blocked++;
+    const hosts = (tab.blockedHosts ??= new Map());
+    if (host) hosts.set(host, (hosts.get(host) ?? 0) + 1);
     if (!this.blockTimer) this.blockTimer = setTimeout(() => { this.blockTimer = null; this.emit(); }, 400);
   }
 
@@ -1153,7 +1178,12 @@ export class TabManager {
     if (p.mediaType === 'video' || p.mediaType === 'audio') {
       // Only plain files; streamed (blob:/MSE) and DRM media is left alone.
       if (/^https?:/.test(p.srcURL)) items.push({ label: p.mediaType === 'video' ? (tr ? 'Videoyu indir' : 'Download video') : (tr ? 'Sesi indir' : 'Download audio'), click: () => wc.downloadURL(p.srcURL) });
-      items.push(...this.mediaMenu(tab.id), { type: 'separator' });
+      items.push(...this.mediaMenu(tab.id));
+      if (p.mediaType === 'video') items.push({ label: tr ? 'Video araçları' : 'Video tools', submenu: ([
+        ['video.shot', 'Ekran görüntüsü al', 'Take a screenshot'], ['video.prevFrame', 'Bir kare geri', 'Previous frame'], ['video.nextFrame', 'Bir kare ileri', 'Next frame'],
+        ['video.a', 'Tekrar: başlangıç (A)', 'Repeat: start (A)'], ['video.b', 'Tekrar: bitiş (B) ve döngü', 'Repeat: end (B) and loop'], ['video.off', 'Tekrarı kapat', 'Stop repeating'],
+      ] as const).map(([id, a, b]) => ({ label: tr ? a : b, click: () => this.onAction?.(id) })) });
+      items.push({ type: 'separator' });
     }
     if (highlights.has(wc.getURL())) items.push({ label: tr ? 'Bu sayfadaki vurguları sil' : 'Remove highlights on this page', click: () => highlights.clear(wc) }, { type: 'separator' });
     if (!p.isEditable && /^https?:/.test(wc.getURL())) {

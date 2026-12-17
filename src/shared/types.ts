@@ -33,6 +33,8 @@ export interface TabsSnapshot {
   split: { a: number; b: number; ratio: number } | null;
   /** Current workspace; '' when workspaces are off. */
   space: string;
+  /** Some tab has media to control. */
+  media: boolean;
 }
 
 export interface SavedSession {
