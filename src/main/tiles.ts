@@ -10,7 +10,11 @@ export interface Tile {
   title: string;
   url: string;
   folder?: string;
+  /** G2: the user's own small picture, as a data URL. */
+  icon?: string;
 }
+
+const okIcon = (s: string) => /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(s) && s.length < 200_000;
 
 /** Quick access tiles on the new tab page (B5). Starts from the most visited sites. */
 class TileService extends EventEmitter {
@@ -33,22 +37,33 @@ class TileService extends EventEmitter {
     return d.tiles;
   }
 
-  add(title: string, url: string, folder = ''): void {
+  add(title: string, url: string, folder = '', icon = ''): void {
     if (!/^(https?|file|zelvo):/.test(url)) return;
     this.store.update(d => {
       d.seeded = true;
-      d.tiles.push({ id: crypto.randomUUID(), title: title.slice(0, 80) || url, url: url.slice(0, 4096), folder: folder.trim().slice(0, 40) });
+      d.tiles.push({ id: crypto.randomUUID(), title: title.slice(0, 80) || url, url: url.slice(0, 4096), folder: folder.trim().slice(0, 40), icon: okIcon(icon) ? icon : undefined });
     });
     this.emit('change');
   }
 
-  update(id: string, title: string, url: string, folder = ''): void {
+  /** An icon of '-' removes it; an empty one keeps it. */
+  update(id: string, title: string, url: string, folder = '', icon = ''): void {
     this.store.update(d => {
       const t = d.tiles.find(x => x.id === id);
       if (!t) return;
       t.title = title.slice(0, 80) || t.title;
       t.folder = folder.trim().slice(0, 40);
+      if (icon === '-') t.icon = undefined;
+      else if (okIcon(icon)) t.icon = icon;
       if (/^(https?|file|zelvo):/.test(url)) t.url = url.slice(0, 4096);
+    });
+    this.emit('change');
+  }
+
+  setFolder(id: string, folder: string): void {
+    this.store.update(d => {
+      const t = d.tiles.find(x => x.id === id);
+      if (t) t.folder = folder.trim().slice(0, 40);
     });
     this.emit('change');
   }

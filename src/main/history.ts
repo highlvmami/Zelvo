@@ -55,13 +55,16 @@ class HistoryService {
     }
   }
 
-  list(query = '', offset = 0, limit = 200): HistoryEntry[] {
+  /** `day` (a time within it) narrows the list to that calendar day. */
+  list(query = '', offset = 0, limit = 200, day = 0): HistoryEntry[] {
+    const from = day ? new Date(day).setHours(0, 0, 0, 0) : 0;
     const q = query.trim().toLowerCase();
     const out: HistoryEntry[] = [];
     const entries = this.store.get().entries;
     let skipped = 0;
     for (let i = entries.length - 1; i >= 0 && out.length < limit; i--) {
       const e = entries[i];
+      if (from && (e.visitedAt < from || e.visitedAt >= from + DAY)) continue;
       if (q && !e.title.toLowerCase().includes(q) && !e.url.toLowerCase().includes(q)) continue;
       if (skipped++ < offset) continue;
       out.push(e);

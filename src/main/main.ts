@@ -1,3 +1,4 @@
+import { readingList } from './readinglist';
 import { initLogin } from './prompts';
 import { safety } from './safety';
 import { initPasswords } from './passwords';
@@ -70,9 +71,10 @@ if (!app.requestSingleInstanceLock()) {
 settings.init();
 if (!settings.get<boolean>('advanced.hardwareAcceleration')) app.disableHardwareAcceleration();
 if (!settings.get<boolean>('advanced.smoothScrolling')) app.commandLine.appendSwitch('disable-smooth-scrolling');
+if (settings.get<boolean>('advanced.middleScroll')) app.commandLine.appendSwitch('enable-blink-features', 'MiddleClickAutoscroll');
 
 function urlsFromArgv(argv: string[]): string[] {
-  return argv.slice(1).filter(a => /^(https?|file):/i.test(a) || /^zelvo:\/\/(newtab|settings|history|bookmarks|downloads|notes|tasks|stats|sessions|watch|board|macros|games|picker|convert|share|annotate|passwords|kit|offline|rss|timers)\//.test(a) || (/\.(html?|pdf|svg|png|jpe?g|gif|webp)$/i.test(a) && fs.existsSync(a)))
+  return argv.slice(1).filter(a => /^(https?|file):/i.test(a) || /^zelvo:\/\/(newtab|settings|history|bookmarks|downloads|notes|tasks|stats|sessions|watch|board|macros|games|reading|whatsnew|picker|convert|share|annotate|passwords|kit|offline|rss|timers)\//.test(a) || (/\.(html?|pdf|svg|png|jpe?g|gif|webp)$/i.test(a) && fs.existsSync(a)))
     .map(a => (/^(https?|file|zelvo):/i.test(a) ? a : 'file:///' + path.resolve(a).replace(/\\/g, '/')));
 }
 
@@ -120,6 +122,7 @@ app.whenReady().then(() => {
   downloads.init();
   sessions.init();
   tiles.init();
+  readingList.init();
   fulltext.init();
   permissions.init();
   adblock.init();
@@ -211,6 +214,7 @@ function flushAll(): void {
   downloads.flush();
   sessions.flush();
   tiles.flush();
+  readingList.flush();
   fulltext.flush();
   permissions.flush();
   notes.flush();

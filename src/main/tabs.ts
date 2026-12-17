@@ -1,3 +1,6 @@
+import { readingList } from './readinglist';
+import { imageViewer } from './pagetweaks';
+import { textLink } from '../shared/textlink';
 import { watchBluetooth } from './prompts';
 import { installPeek } from './peek';
 import path from 'node:path';
@@ -172,6 +175,7 @@ export class TabManager {
         nodeIntegration: false,
         webSecurity: true,
         plugins: true, // Chromium's built-in PDF viewer
+        autoplayPolicy: settings.get<boolean>('media.blockAutoplay') ? 'document-user-activation-required' : 'no-user-gesture-required',
         safeDialogs: true,
         spellcheck: settings.get<boolean>('advanced.spellcheck'),
         scrollBounce: false,
@@ -403,6 +407,7 @@ export class TabManager {
   close(id: number): void {
     const idx = this.tabs.findIndex(x => x.id === id);
     if (idx < 0) return;
+    if (this.tabs[idx].state.locked) return void this.onAction?.('tab.lockedNotice');
     // H2: let a page with unsaved work ask first. A second close, or a page that does not answer, closes anyway.
     const pending = this.tabs[idx];
     const live = this.alive(pending);
@@ -570,6 +575,14 @@ export class TabManager {
     if (left && left === right) tab.state.groupId = left;
     else if (tab.state.groupId && tab.state.groupId !== left && tab.state.groupId !== right) tab.state.groupId = '';
     this.pruneGroups();
+    this.emit();
+  }
+
+  /** A1-A3: the user's own name, color and lock for a tab. */
+  setMark(id: number, mark: { name?: string; color?: string; locked?: boolean }): void {
+    const tab = this.get(id);
+    if (!tab) return;
+    Object.assign(tab.state, mark);
     this.emit();
   }
 
@@ -1024,14 +1037,14 @@ export class TabManager {
   }
 
   /** Serializable layout for session saving (A5). */
-  sessionData(): { url: string; title: string; pinned: boolean; group: string; space: string }[] {
+  sessionData(): { url: string; title: string; pinned: boolean; group: string; space: string; name?: string; color?: string; locked?: boolean }[] {
     return this.tabs.filter(x => !x.state.private && x.state.url && !x.state.url.startsWith('zelvo://error')).map(x => ({
-      url: x.state.url, title: x.state.title, pinned: x.state.pinned, space: this.spaceOf(x),
+      url: x.state.url, title: x.state.title, pinned: x.state.pinned, space: this.spaceOf(x), name: x.state.name, color: x.state.color, locked: x.state.locked,
       group: x.state.groupId ? JSON.stringify(this.groups.find(g => g.id === x.state.groupId) ?? {}) : '',
     }));
   }
 
-  restoreSession(items: { url: string; title?: string; pinned?: boolean; group?: string; space?: string }[], replace: boolean): void {
+  restoreSession(items: { url: string; title?: string; pinned?: boolean; group?: string; space?: string; name?: string; color?: string; locked?: boolean }[], replace: boolean): void {
     const old = replace ? [...this.tabs] : [];
     const groupMap = new Map<string, string>();
     let first = -1;
@@ -1042,6 +1055,9 @@ export class TabManager {
       const tab = this.get(id)!;
       if (it.space) tab.space = it.space;
       if (it.pinned) tab.state.pinned = true;
+      if (it.name) tab.state.name = String(it.name).slice(0, 80);
+      if (it.color) tab.state.color = String(it.color);
+      if (it.locked) tab.state.locked = true;
       if (it.group) {
         try {
           const g = JSON.parse(it.group) as TabGroup;
@@ -1156,7 +1172,14 @@ export class TabManager {
 
   // ---- context menu ---------------------------------------------------------
 
+  /** Set while the right button is being used with the wheel, so releasing it opens no menu. */
+  static skipMenuUntil = 0;
+
   private contextMenu(tab: Tab, p: ContextMenuParams): void {
+    if (Date.now() < TabManager.skipMenuUntil) {
+      TabManager.skipMenuUntil = 0;
+      return;
+    }
     const wc = tab.view.webContents;
     const tr = this.lang === 'tr';
     const items: Electron.MenuItemConstructorOptions[] = [];
@@ -1168,6 +1191,7 @@ export class TabManager {
         { label: tr ? 'Bağlantıyı bölünmüş ekranda aç' : 'Open link in split view', click: () => { const id = this.create(p.linkURL, { active: false, afterId: tab.id }); this.splitWith(id); } },
         ...(/^https?:/.test(p.linkURL) ? [{ label: tr ? 'Bağlantıyı önizle (Alt+tık)' : 'Preview link (Alt+click)', click: () => this.onPeek?.(p.linkURL, tab.state.private) }] : []),
         { label: tr ? 'Bağlantı adresini kopyala' : 'Copy link address', click: () => clipboard.writeText(p.linkURL) },
+        ...(/^https?:/.test(p.linkURL) ? [{ label: tr ? 'Okuma listesine ekle' : 'Add to reading list', click: () => void readingList.add(p.linkURL, p.linkText) }] : []),
         { type: 'separator' },
       );
     }
@@ -1177,6 +1201,7 @@ export class TabManager {
         { label: tr ? 'Görseli farklı kaydet…' : 'Save image as…', click: () => wc.downloadURL(p.srcURL) },
         { label: tr ? 'Görseli kopyala' : 'Copy image', click: () => wc.copyImageAt(p.x, p.y) },
         { label: tr ? 'Görsel adresini kopyala' : 'Copy image address', click: () => clipboard.writeText(p.srcURL) },
+        { label: tr ? 'Döndür ve büyüt' : 'Rotate and zoom', click: () => void imageViewer(wc, p.srcURL) },
         { type: 'separator' },
       );
     }
@@ -1185,6 +1210,7 @@ export class TabManager {
       const r = resolveInput(q);
       items.push(
         { label: tr ? 'Kopyala' : 'Copy', role: 'copy' },
+        ...(/^https?:/.test(wc.getURL()) ? [{ label: tr ? 'Seçimin bağlantısını kopyala' : 'Copy link to selection', click: () => void clipboard.writeText(textLink(wc.getURL(), p.selectionText)) }] : []),
         ...(off.has('search') ? [] : [{ label: (tr ? 'Google\'da ara: "' : 'Search Google for "') + (q.length > 30 ? q.slice(0, 30) + '…' : q) + '"', click: () => this.create(r.kind === 'url' ? r.url : resolveInput(q, filtersFromSettings(settings.all())).url, { afterId: tab.id }) }]),
         ...(tab.state.private || !/^(https?|file):/.test(wc.getURL()) ? [] : [{ label: tr ? 'Vurgula (kalıcı)' : 'Highlight (saved)', click: () => void highlights.addSelection(wc) }]),
         ...(off.has('board') ? [] : [{ label: tr ? 'Araştırma panosuna ekle' : 'Add to research board', click: () => boards.addCard('', { text: p.selectionText.trim(), url: wc.getURL(), title: wc.getTitle() }) }]),
@@ -1221,6 +1247,7 @@ export class TabManager {
       if (/^https?:/.test(p.srcURL)) items.push({ label: p.mediaType === 'video' ? (tr ? 'Videoyu indir' : 'Download video') : (tr ? 'Sesi indir' : 'Download audio'), click: () => wc.downloadURL(p.srcURL) });
       items.push(...this.mediaMenu(tab.id));
       if (p.mediaType === 'video') items.push({ label: tr ? 'Video araçları' : 'Video tools', submenu: ([
+        ['video.faster', 'Hızlandır', 'Faster'], ['video.slower', 'Yavaşlat', 'Slower'], ['video.normal', 'Normal hız', 'Normal speed'], ['video.boost', 'Sesi yükselt (%150-%300)', 'Boost volume (150-300%)'], ['page.cinema', 'Sinema modu', 'Cinema mode'],
         ['video.shot', 'Ekran görüntüsü al', 'Take a screenshot'], ['video.prevFrame', 'Bir kare geri', 'Previous frame'], ['video.nextFrame', 'Bir kare ileri', 'Next frame'],
         ['video.a', 'Tekrar: başlangıç (A)', 'Repeat: start (A)'], ['video.b', 'Tekrar: bitiş (B) ve döngü', 'Repeat: end (B) and loop'], ['video.off', 'Tekrarı kapat', 'Stop repeating'],
       ] as const).map(([id, a, b]) => ({ label: tr ? a : b, click: () => this.onAction?.(id) })) });
@@ -1240,6 +1267,23 @@ export class TabManager {
         ...(tab.state.private ? [] : [{ label: tr ? 'Bu site için CSS…' : 'CSS for this site…', click: () => this.openInActiveOrNew('zelvo://settings/?css=' + encodeURIComponent(new URL(wc.getURL()).hostname) + '#appearance') }]),
         { type: 'separator' },
       );
+    }
+    if (!p.isEditable && /^(https?|file):/.test(wc.getURL()) && !off.has('page')) {
+      const site = sitePrefs.get(wc.getURL());
+      const flip = (patch: { noJs?: boolean; noImages?: boolean }) => {
+        sitePrefs.set(wc.getURL(), patch);
+        wc.reload();
+      };
+      items.push({ label: tr ? 'Sayfa araçları' : 'Page tools', submenu: [
+        ...([['page.autoScroll', 'Otomatik kaydır', 'Auto scroll'], ['page.unlock', 'Seçme ve kopyalamayı aç', 'Allow select and copy'], ['page.magnifier', 'Büyüteç', 'Magnifier'], ['page.cinema', 'Sinema modu', 'Cinema mode'],
+          ['reading.add', 'Okuma listesine ekle', 'Add to reading list']] as const)
+          .map(([id, a, b]) => ({ label: tr ? a : b, click: () => this.onAction?.(id) })),
+        ...(/^https?:/.test(wc.getURL()) ? [
+          { type: 'separator' as const },
+          { label: tr ? 'Bu sitede JavaScript kapalı' : 'JavaScript off on this site', type: 'checkbox' as const, checked: !!site.noJs, click: () => flip({ noJs: !site.noJs }) },
+          { label: tr ? 'Bu sitede resimler kapalı' : 'Images off on this site', type: 'checkbox' as const, checked: !!site.noImages, click: () => flip({ noImages: !site.noImages }) },
+        ] : []),
+      ] });
     }
     if (settings.get<boolean>('advanced.devtools')) {
       items.push({ label: tr ? 'İncele' : 'Inspect', click: () => wc.inspectElement(p.x, p.y) });

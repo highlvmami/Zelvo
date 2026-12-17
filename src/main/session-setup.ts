@@ -1,3 +1,6 @@
+import { sitePrefs } from './siteprefs';
+import { siteOf } from '../shared/thirdparty';
+import type { WebContents } from 'electron';
 import { watchDevices } from './prompts';
 import { safety, watchCertificates } from './safety';
 import { cleanUrl } from '../shared/cleanurl';
@@ -55,8 +58,41 @@ export function setupSession(ses: Session, opts: { ephemeral?: boolean } = {}): 
   watchCertificates(ses);
   watchDevices(ses);
 
+  /** I3: is this request for a different site than the page in the tab? */
+  const thirdParty = (url: string, wc: WebContents | undefined, type: string): boolean => {
+    if (type === 'mainFrame' || !wc || wc.isDestroyed() || !settings.get<boolean>('privacy.blockThirdCookies')) return false;
+    try {
+      const page = new URL(wc.getURL());
+      return /^https?:$/.test(page.protocol) && siteOf(new URL(url).hostname) !== siteOf(page.hostname);
+    } catch {
+      return false;
+    }
+  };
+
+  // I1/I2: scripts or images switched off for a site, through a policy header on its pages.
+  ses.webRequest.onHeadersReceived((details, cb) => {
+    const headers = details.responseHeaders ?? {};
+    let changed = false;
+    if (thirdParty(details.url, details.webContents, details.resourceType)) {
+      for (const k of Object.keys(headers)) if (k.toLowerCase() === 'set-cookie') {
+        delete headers[k];
+        changed = true;
+      }
+    }
+    if (details.resourceType === 'mainFrame') {
+      const p = sitePrefs.get(details.url);
+      const rules = [p.noJs ? "script-src 'none'" : '', p.noImages ? "img-src 'none'" : ''].filter(Boolean);
+      if (rules.length) {
+        headers['Content-Security-Policy'] = [...(headers['Content-Security-Policy'] ?? []), rules.join('; ')];
+        changed = true;
+      }
+    }
+    cb(changed ? { responseHeaders: headers } : {});
+  });
+
   ses.webRequest.onBeforeSendHeaders((details, cb) => {
     const h = details.requestHeaders;
+    if (thirdParty(details.url, details.webContents, details.resourceType)) delete h['Cookie'];
     if (settings.get<boolean>('privacy.doNotTrack')) h['DNT'] = '1';
     if (settings.get<boolean>('privacy.gpc')) h['Sec-GPC'] = '1';
     cb({ requestHeaders: h });

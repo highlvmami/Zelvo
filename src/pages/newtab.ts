@@ -4,7 +4,8 @@ import { icon } from '../shared/icons';
 import { resolveInput } from '../shared/url';
 import { filtersFromSettings } from '../shared/search';
 
-interface Tile { id: string; title: string; url: string; folder?: string }
+interface Tile { id: string; title: string; url: string; folder?: string; icon?: string }
+let pickedIcon = '';
 
 $('.sicon').innerHTML = icon('search', 20);
 const seed = Math.random();
@@ -20,7 +21,7 @@ function tileHtml(t: Tile): string {
   const host = hostOf(t.url);
   const letter = esc((t.title || host || '?').trim().charAt(0).toUpperCase());
   // T2: the site's large touch icon first, its favicon as the fallback.
-  const img = /^https?:/.test(t.url) ? `<img src="https://${esc(host)}/apple-touch-icon.png" data-alt="https://${esc(host)}/favicon.ico" alt="" />` : '';
+  const img = t.icon ? `<img src="${esc(t.icon)}" alt="" />` : /^https?:/.test(t.url) ? `<img src="https://${esc(host)}/apple-touch-icon.png" data-alt="https://${esc(host)}/favicon.ico" alt="" />` : '';
   return `<a class="tile" href="${esc(t.url)}" draggable="true" data-id="${esc(t.id)}" title="${esc(t.title)}\n${esc(t.url)}">
     <button class="icon-btn tm" data-edit="${esc(t.id)}">${icon('edit', 14)}</button>
     <span class="ti">${img || letter}</span><span class="tt">${esc(t.title || host)}</span></a>`;
@@ -100,16 +101,53 @@ function openDialog(t: Tile | null): void {
   $<HTMLInputElement>('#t-url').value = t?.url ?? '';
   $<HTMLInputElement>('#t-folder').value = t?.folder ?? '';
   $<HTMLInputElement>('#t-folder').placeholder = settings['general.language'] === 'en' ? 'Folder (optional)' : 'Klasör (isteğe bağlı)';
+  pickedIcon = '';
+  $<HTMLInputElement>('#t-icon').value = '';
+  const tr = settings['general.language'] !== 'en';
+  $('#t-icon-label').textContent = tr ? 'Kendi simgen (isteğe bağlı)' : 'Your own icon (optional)';
+  $('#t-icon-clear').textContent = tr ? 'Simgeyi kaldır' : 'Remove icon';
+  $('#t-icon-clear').hidden = !t?.icon;
   dlg.showModal();
 }
+$('#t-icon').addEventListener('change', async () => {
+  const f = $<HTMLInputElement>('#t-icon').files?.[0];
+  if (!f) return;
+  const bmp = await createImageBitmap(f).catch(() => null);
+  if (!bmp) return;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 96;
+  const side = Math.min(bmp.width, bmp.height);
+  cv.getContext('2d')!.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 96, 96);
+  pickedIcon = cv.toDataURL('image/png');
+});
+$('#t-icon-clear').addEventListener('click', () => {
+  pickedIcon = '-';
+  $('#t-icon-clear').hidden = true;
+});
+
+// G3: a note that stays on this computer.
+const note = $<HTMLTextAreaElement>('#note');
+note.value = localStorage.getItem('zelvo.note') ?? '';
+note.addEventListener('input', () => localStorage.setItem('zelvo.note', note.value));
+
+// G4: 1-9 open the tiles (with Alt while typing in the search box).
+addEventListener('keydown', e => {
+  const n = Number(e.key);
+  if (!n || e.ctrlKey || e.metaKey || dlg.open || document.body.classList.contains('private')) return;
+  if (!e.altKey && (e.target as HTMLElement).closest('input, textarea')) return;
+  const t = $('#tiles').querySelectorAll<HTMLAnchorElement>('a.tile')[n - 1];
+  if (!t) return;
+  e.preventDefault();
+  location.href = t.href;
+});
 dlg.addEventListener('close', async () => {
   if (dlg.returnValue !== 'ok') return;
   const title = $<HTMLInputElement>('#t-title').value.trim();
   const url = $<HTMLInputElement>('#t-url').value.trim();
   if (!url) return;
   const folder = $<HTMLInputElement>('#t-folder').value;
-  if (editing) await api.invoke('tiles.update', editing.id, title, url, folder);
-  else await api.invoke('tiles.add', title, url, folder);
+  if (editing) await api.invoke('tiles.update', editing.id, title, url, folder, pickedIcon);
+  else await api.invoke('tiles.add', title, url, folder, pickedIcon);
 });
 
 $('#tiles').addEventListener('click', e => {
@@ -145,6 +183,13 @@ $('#tiles').addEventListener('dragover', e => {
 });
 $('#tiles').addEventListener('drop', e => {
   e.preventDefault();
+  // G1: dropping on a folder puts the tile inside it.
+  const into = (e.target as HTMLElement).closest<HTMLElement>('[data-folder]');
+  if (into && dragId) {
+    api.invoke('tiles.folder', dragId, into.dataset.folder);
+    dragId = '';
+    return;
+  }
   const over = (e.target as HTMLElement).closest<HTMLElement>('.tile[data-id]');
   if (over && dragId && over.dataset.id !== dragId) api.invoke('tiles.move', dragId, tiles.findIndex(t => t.id === over.dataset.id));
   dragId = '';
@@ -171,6 +216,8 @@ onSettings(() => {
   paintBg();
   applyLayout();
   renderTiles();
+  note.hidden = settings['newtab.note'] !== true || document.body.classList.contains('private');
+  note.placeholder = settings['general.language'] === 'en' ? 'Quick note…' : 'Hızlı not…';
 });
 onEvent(name => name === 'tiles' && loadTiles());
 $('#search').addEventListener('submit', e => {

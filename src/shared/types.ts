@@ -17,6 +17,10 @@ export interface TabState {
   blocked: number;
   speed: number;
   volume: number;
+  /** The user's own tab name, color and close protection. */
+  name?: string;
+  color?: string;
+  locked?: boolean;
 }
 
 export interface TabGroup {

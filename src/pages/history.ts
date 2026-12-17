@@ -70,11 +70,34 @@ async function load(reset = true): Promise<void> {
     items = [];
     done = false;
   }
-  const more = await api.invoke<HistoryEntry[]>('history.list', q.value, items.length);
+  const day = dayBox.value ? new Date(dayBox.value + 'T12:00').getTime() : 0;
+  const more = await api.invoke<HistoryEntry[]>('history.list', q.value, items.length, day);
   if (more.length < 200) done = true;
   items = items.concat(more);
   render();
 }
+
+// E4-E6: one day, the last hour, and the most visited sites.
+const tools = document.createElement('div');
+tools.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px';
+tools.innerHTML = '<input type="date" id="day" class="btn" /><button class="btn" id="hour"></button><button class="btn" id="top"></button>';
+list.before(tools);
+const dayBox = tools.querySelector<HTMLInputElement>('#day')!;
+dayBox.addEventListener('change', () => load());
+tools.querySelector('#hour')!.addEventListener('click', async () => {
+  if (!confirm(lang === 'tr' ? 'Son 1 saatlik geçmiş silinsin mi?' : 'Delete the last hour of history?')) return;
+  await api.invoke('history.clear', Date.now() - 3_600_000);
+  load();
+});
+tools.querySelector('#top')!.addEventListener('click', async () => {
+  const sites = await api.invoke<{ url: string; title: string; score: number }[]>('history.top');
+  done = true;
+  list.innerHTML = sites.length ? `<div class="card">${sites.map((s, i) => `<div class="list-row"><span class="time">${i + 1}</span><div class="main"><div class="t" data-open="${esc(s.url)}">${esc(s.title || s.url)}</div><div class="u">${esc(s.url)} · ${s.score} ${lang === 'tr' ? 'ziyaret' : 'visits'}</div></div></div>`).join('')}</div>` : `<div class="empty">${esc(L('empty'))}</div>`;
+});
+onSettings(() => {
+  tools.querySelector('#hour')!.textContent = lang === 'tr' ? 'Son 1 saati sil' : 'Delete last hour';
+  tools.querySelector('#top')!.textContent = lang === 'tr' ? 'En çok ziyaret edilenler' : 'Most visited';
+});
 
 list.addEventListener('click', async e => {
   const t = e.target as HTMLElement;

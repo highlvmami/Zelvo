@@ -1,4 +1,4 @@
-import { api, boot, onSettings, onEvent, L, esc, $, formatBytes, dayLabel } from './common';
+import { api, boot, onSettings, onEvent, settings, L, esc, $, formatBytes, dayLabel } from './common';
 import { icon } from '../shared/icons';
 import type { DownloadInfo } from '../shared/types';
 
@@ -51,6 +51,19 @@ function render(): void {
       ${btns.join('')}</div>`;
   }).join('') + '</div>';
 }
+
+const pauseAll = document.createElement('button');
+const resumeAll = document.createElement('button');
+for (const [b, what] of [[pauseAll, 'pause'], [resumeAll, 'resume']] as const) {
+  b.className = 'btn';
+  b.addEventListener('click', () => api.invoke('downloads.all', what));
+  list.before(b, ' ');
+}
+onSettings(() => {
+  const tr = settings['general.language'] !== 'en';
+  pauseAll.textContent = tr ? 'Tümünü duraklat' : 'Pause all';
+  resumeAll.textContent = tr ? 'Tümünü sürdür' : 'Resume all';
+});
 
 async function load(): Promise<void> {
   items = await api.invoke<DownloadInfo[]>('downloads.list');

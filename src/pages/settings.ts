@@ -60,6 +60,18 @@ function dataWidgets(): string {
 }
 
 // ---- shortcuts & gestures (H4) ----
+let keyFilter = '';
+function filterKeys(): void {
+  const f = keyFilter.trim().toLocaleLowerCase();
+  document.querySelectorAll<HTMLElement>('#key-rows .krow').forEach(r => (r.hidden = !!f && !r.textContent!.toLocaleLowerCase().includes(f)));
+}
+document.addEventListener('input', e => {
+  const t = e.target as HTMLInputElement;
+  if (t.id !== 'key-filter') return;
+  keyFilter = t.value;
+  filterKeys();
+});
+new MutationObserver(() => keyFilter && filterKeys()).observe(document.body, { childList: true, subtree: true });
 interface KeymapData { shortcuts: Record<string, string[]>; defaults: Record<string, string[]>; gestures: Record<string, string>; defaultGestures: Record<string, string>; labels: Record<string, [string, string]> }
 let km: KeymapData | null = null;
 let recording = '';
@@ -85,7 +97,7 @@ function inputWidgets(): string {
     return `<div class="krow"><span>${esc(label(a))}</span><span class="kchips">${rec ? `<kbd class="rec">${tr ? 'Tuşlara bas… (Esc: iptal, Delete: kaldır)' : 'Press keys… (Esc: cancel, Delete: remove)'}</kbd>` : keys.length ? keys.map(k => `<kbd>${esc(k)}</kbd>`).join('') : `<span class="d">${tr ? 'atanmamış' : 'not set'}</span>`}</span>
       <span class="kact"><button class="btn ghost" data-act="key-rec" data-a="${esc(a)}">${tr ? 'Değiştir' : 'Change'}</button>${changed ? `<button class="btn ghost" data-act="key-reset" data-a="${esc(a)}" title="${tr ? 'Varsayılana dön' : 'Reset'}">${icon('refresh', 14)}</button>` : ''}</span></div>`;
   }).join('');
-  const keys = `<div class="row col"><div class="lbl"><div>${tr ? 'Klavye kısayolları' : 'Keyboard shortcuts'}</div><div class="d">${tr ? 'Bir kısayol başka bir komutta kullanılıyorsa oradan kaldırılır. Ctrl+1…9 sekme seçimi sabittir.' : 'A shortcut already used by another command is moved here. Ctrl+1…9 tab selection is fixed.'}</div></div><div class="keys">${rows}</div>
+  const keys = `<div class="row col"><div class="lbl"><div>${tr ? 'Klavye kısayolları' : 'Keyboard shortcuts'}</div><div class="d">${tr ? 'Bir kısayol başka bir komutta kullanılıyorsa oradan kaldırılır. Ctrl+1…9 sekme seçimi sabittir.' : 'A shortcut already used by another command is moved here. Ctrl+1…9 tab selection is fixed.'}</div></div><input type="search" id="key-filter" placeholder="${tr ? 'Komut veya tuş ara' : 'Find a command or key'}" value="${esc(keyFilter)}" /><div class="keys" id="key-rows">${rows}</div>
     <div><button class="btn" data-act="key-resetall">${tr ? 'Tüm kısayolları ve hareketleri sıfırla' : 'Reset all shortcuts and gestures'}</button></div></div>`;
   return gest + keys;
 }
@@ -145,6 +157,12 @@ const PRESETS: [string, string, string, string, boolean][] = [
   ['Gül', 'Rose', 'light', '#E11D48', true],
   ['Okyanus', 'Ocean', 'dark', '#06B6D4', true],
   ['Sade', 'Plain', 'light', '#334155', false],
+  ['Lavanta', 'Lavender', 'light', '#8B5CF6', true],
+  ['Nane', 'Mint', 'light', '#14B8A6', true],
+  ['Kehribar', 'Amber', 'dark', '#F59E0B', true],
+  ['Vişne', 'Cherry', 'dark', '#F43F5E', true],
+  ['Gök', 'Sky', 'light', '#0EA5E9', true],
+  ['Kömür', 'Charcoal', 'dark', '#94A3B8', false],
 ];
 const presetWidgets = () => `<div class="row col"><div class="lbl"><div>${lang === 'tr' ? 'Hazır temalar' : 'Theme presets'}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap">${PRESETS.map((p, i) => `<button class="btn" data-act="preset" data-o="${i}"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${p[3]};margin-right:6px"></span>${lang === 'tr' ? p[0] : p[1]}</button>`).join('')}</div></div>`;
 

@@ -42,6 +42,13 @@ Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [ver
 
 ### Özellikler (şu an çalışanlar — v1.1)
 
+**v1.6 ile gelenler**
+- Sekmeye ad, renk ve kilit; "yapıştır ve git", kısa adres görünümü, adresi yer imi çubuğuna sürükleme
+- Otomatik kaydırma, kopyalama engelini kaldırma, büyüteç, seçimin bağlantısını kopyalama; video hızı, ses yükseltme, sinema modu, görsel döndürme
+- Okuma listesi, geçmişte güne göre bakma ve en çok ziyaret edilenler, indirmeleri türüne göre klasörleme ve bildirim
+- Yeni temalar, gizlenen araç çubuğu, kaydırma çubuğu seçenekleri; yeni sekmede hızlı not, kendi simgen, 1-9 tuşları
+- Siteye özel JavaScript/resim kapatma, üçüncü taraf çerez engeli, çerez penceresi gizleme, panik tuşu (Ctrl+Shift+Space), neler yeni sayfası
+
 **v1.5 ile gelenler**
 - Kullanıcı adı/şifre isteyen siteler için giriş penceresi, kaydedilmemiş değişiklik uyarısı, şifreleri CSV'den içe aktarma
 - Fare tekerleğiyle sekme değiştirme, Ctrl/Shift+tık ile çoklu sekme seçme, USB / seri port / Bluetooth cihaz seçimi
@@ -230,6 +237,13 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png), [setup wizard](docs/screenshots/welcome.png), [data and profiles](docs/screenshots/data-profiles.png), [gestures](docs/screenshots/gestures.png)).
 
 ### Features (working today — v1.1)
+
+**New in v1.6**
+- Tab names, colors and locking; paste and go, short address view, dragging the address to the bookmarks bar
+- Auto scroll, allow copying, magnifier, link to selected text; video speed, volume boost, cinema mode, image rotation
+- Reading list, history by day and most visited, downloads sorted into folders with notifications
+- More themes, auto-hiding toolbar, scrollbar styles; quick note, custom tile icons and 1-9 keys on the new tab
+- Per-site JavaScript/image switch, third-party cookie blocking, cookie banner hiding, panic key (Ctrl+Shift+Space), what's-new page
 
 **New in v1.5**
 - Sign-in window for sites that ask for a user name and password, unsaved-changes warning, password import from CSV

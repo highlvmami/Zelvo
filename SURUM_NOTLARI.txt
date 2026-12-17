@@ -1,6 +1,33 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v1.6.0 — Küçük ama işe yarar ayrıntılar (17.12.2026)
+----------------------------------------------------
+Sekmeler ve adres çubuğu
+- Sekmeye ad ve renk verme, sekmeyi kilitleme (sekme sağ tık menüsü).
+- Yapıştır ve git; https ve www gizleme; kilit simgesini yer imleri çubuğuna sürükleme.
+Sayfa ve medya
+- Otomatik kaydırma, seçme/kopyalama engelini kaldırma, büyüteç (sayfa sağ tık → Sayfa araçları).
+- Seçili metnin bağlantısını kopyalama.
+- Video hızı (Alt+. ve Alt+,), ses yükseltme, sinema modu, otomatik oynatma engeli, görsel döndürme ve büyütme.
+İndirme, yer imi, geçmiş
+- Tümünü duraklat/sürdür, bitince bildirim, türüne göre klasörleme.
+- Okuma listesi, güne göre geçmiş, son 1 saati silme, en çok ziyaret edilenler.
+Görünüm ve yeni sekme
+- Yeni hazır temalar, araç çubuğunu otomatik gizleme, bağlantı adresi göstergesi, kapatma düğmesinin yeri, kaydırma çubuğu.
+- Kutuyu klasöre sürükleme, kutuya kendi simgen, hızlı not, 1-9 tuşları.
+Gizlilik ve kullanım
+- Siteye özel JavaScript ve resim kapatma, üçüncü taraf çerez engeli, çerez penceresi gizleme.
+- Panik tuşu: Ctrl+Shift+Space tüm pencereleri küçültür ve sesi kapatır.
+- Kısayol listesinde arama, orta tıkla kaydırma, sağ tık + tekerlekle sekme, "Neler yeni" sayfası.
+Not
+- Ayarlarda arama, indirmelerde arama ve ilk açılış turu zaten vardı.
+Sınırlamalar
+- Çerez pencereleri yalnızca bilinen sağlayıcılarda gizlenir; hiçbir şey onaylanmaz.
+- Üçüncü taraf çerez engeli başlıkları siler; çerçeve içindeki betiklerin yazdığı çerezleri engellemez.
+- Ses yükseltme, başka adresten gelen bazı videolarda çalışmaz.
+- Denenemedi: sağ tık + tekerlek, orta tıkla kaydırma, sinema modu, görsel döndürme, ses yükseltme.
+
 v1.5.0 — Giriş penceresi, uyarılar ve cihazlar (17.12.2026)
 ----------------------------------------------------------
 - Kullanıcı adı/şifre isteyen siteler ve vekil sunucular için giriş penceresi.

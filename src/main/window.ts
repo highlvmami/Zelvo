@@ -10,6 +10,10 @@ import { dialog, app, BrowserWindow, Menu, nativeTheme, screen, type WebContents
 import { JsonStore } from './store';
 import { Popup, escHtml } from './popup';
 import { openPeek } from './peek';
+import { autoScroll, unlockSelection, magnifier, cinema, videoSpeed, volumeBoost } from './pagetweaks';
+import { styleExtras, linkStatus, rightWheel } from './pageextras';
+import { readingList } from './readinglist';
+import { versionChanged } from './whatsnew';
 import { fillForm } from './forms';
 import { mediaFrame, mediaLoop, videoRect } from './media';
 import { TabManager, NEWTAB_URL, PRELOAD_INTERNAL, PRIVATE_PARTITION } from './tabs';
@@ -254,6 +258,32 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
         captureVisible(wc).then(s => tabs.create('zelvo://picker/?id=' + putHandoff(s), { afterId: t.id })).catch(() => toast(tr() ? 'Sayfanın görüntüsü alınamadı.' : 'Could not capture the page.'));
         break;
       }
+      case 'page.autoScroll': if (wc) void autoScroll(wc); break;
+      case 'page.unlock': if (wc) unlockSelection(wc).then(ok => toast(ok ? (tr() ? 'Seçme ve kopyalama açıldı.' : 'Selecting and copying are allowed.') : (tr() ? 'Bu sayfada yapılamıyor.' : 'Not possible on this page.'))); break;
+      case 'page.magnifier': if (wc) magnifier(wc).then(on => on && toast(tr() ? 'Büyüteç açık. Kapatmak için Esc.' : 'Magnifier on. Esc closes it.')); break;
+      case 'page.cinema': if (wc) cinema(wc).then(r => r === 'none' && toast(tr() ? 'Bu sayfada video yok.' : 'No video on this page.')); break;
+      case 'video.faster': case 'video.slower': case 'video.normal':
+        if (wc) videoSpeed(wc, action === 'video.faster' ? 0.25 : action === 'video.slower' ? -0.25 : 0).then(r => toast(r ? `${tr() ? 'Hız' : 'Speed'}: ${r}x` : (tr() ? 'Video bulunamadı.' : 'No video found.')));
+        break;
+      case 'video.boost':
+        if (wc) volumeBoost(wc).then(r => toast(r === 'cors' ? (tr() ? 'Bu sitede ses yükseltilemiyor.' : 'Volume cannot be boosted on this site.') : r ? `${tr() ? 'Ses' : 'Volume'}: %${r}` : (tr() ? 'Video bulunamadı.' : 'No video found.')));
+        break;
+      case 'tab.rename': if (tabs.active()) { ui.focus(); send('ui:tab-rename', tabs.active()!.id); } break;
+      case 'tab.lock': { const t = tabs.active(); if (t) tabs.setMark(t.id, { locked: !t.state.locked }); break; }
+      case 'tab.lockedNotice': toast(tr() ? 'Bu sekme kilitli. Kapatmak için önce kilidini aç.' : 'This tab is locked. Unlock it to close it.'); break;
+      case 'app.panic':
+        for (const c of windows) {
+          c.tabs.allContents().forEach(x => x.setAudioMuted(true));
+          c.win.minimize();
+        }
+        break;
+      case 'reading.add': {
+        const t = tabs.active();
+        if (t) toast(readingList.add(t.state.url, t.state.title) ? (tr() ? 'Okuma listesine eklendi.' : 'Added to the reading list.') : (tr() ? 'Bu sayfa listede ya da eklenemiyor.' : 'Already listed, or it cannot be added.'));
+        break;
+      }
+      case 'open.reading': tabs.openInternal('reading'); break;
+      case 'open.whatsnew': tabs.openInternal('whatsnew'); break;
       case 'tab.search': ui.focus(); send('ui:command', 'tabs'); break;
       case 'ui.command': if (settings.get<boolean>('general.commandBar')) { ui.focus(); send('ui:command'); } break;
       case 'app.lock': lock.lockNow(); break;
@@ -446,6 +476,8 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       wc.print();
     }
   };
+  const status = new Popup(win);
+  offs.push(() => status.destroy());
   let switching: { ids: number[]; sel: number } | null = null;
   const commit = (id?: number) => {
     const target = id ?? switching?.ids[switching.sel];
@@ -473,6 +505,11 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   // Floating views close when the user goes back to a page or presses Escape.
   tabs.onContentsCreated = wc => {
     onInput(wc);
+    linkStatus(win, wc, status);
+    rightWheel(wc, dir => {
+      TabManager.skipMenuUntil = Date.now() + 2000;
+      tabs.activateRelative(dir);
+    });
     wc.on('focus', () => popup.kind !== 'switcher' && popup.kind !== 'save' && popup.hide());
     wc.on('before-input-event', (_e, input) => input.key === 'Escape' && popup.hide());
   };
@@ -480,6 +517,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   tabs.onPageReady = wc => {
     resetForcedDark(wc);
     applyForcedDark(wc);
+    styleExtras(wc);
     installGestures(wc, code => {
       const action = keymap.gestures()[code];
       if (action) runAction(action);
@@ -521,6 +559,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   });
   win.loadFile(path.join(app.getAppPath(), 'dist', 'ui', 'index.html'));
   ui.once('did-finish-load', () => {
+    if (versionChanged()) send('ui:toast', { text: settings.get('general.language') === 'en' ? 'Zelvo was updated.' : 'Zelvo güncellendi.', action: { label: settings.get('general.language') === 'en' ? "What's new" : 'Neler yeni', id: 'open.whatsnew' }, sticky: true });
     if (extra.adopt) return extra.adopt.forEach(t => tabs.adopt(t));
     if (restore?.length) return tabs.restoreSession(restore, false);
     const urls = initialUrls.length ? initialUrls : [NEWTAB_URL];

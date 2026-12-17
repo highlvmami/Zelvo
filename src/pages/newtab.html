@@ -16,12 +16,15 @@
       <input id="q" name="q" data-i18n-ph="addressPlaceholder" autofocus spellcheck="false" />
     </form>
     <div id="tiles"></div>
+    <textarea id="note" maxlength="4000" spellcheck="false" hidden></textarea>
   </main>
   <dialog id="tile-dlg">
     <form method="dialog" id="tile-form">
       <input id="t-title" data-i18n-ph="title" maxlength="80" />
       <input id="t-url" data-i18n-ph="address" required />
       <input id="t-folder" maxlength="40" />
+      <label class="t-icon-row"><span id="t-icon-label"></span><input id="t-icon" type="file" accept="image/*" /></label>
+      <button type="button" class="btn ghost" id="t-icon-clear" hidden></button>
       <div class="dlg-btns"><button value="cancel" class="btn ghost" data-i18n="cancel" formnovalidate></button><button value="ok" class="btn primary" data-i18n="save"></button></div>
     </form>
   </dialog>

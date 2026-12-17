@@ -1,3 +1,4 @@
+import { readingList } from './readinglist';
 import { safety, certificateFor } from './safety';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -171,6 +172,25 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       ]).popup({ window: win });
     },
     'tabs.mute': (id: unknown) => tabs.toggleMute(num(id)),
+    'tabs.rename': (id: unknown, name: unknown) => tabs.setMark(num(id), { name: str(name, 80).trim() || undefined }),
+    'address.menu': () => {
+      const tr = settings.get('general.language') === 'tr';
+      Menu.buildFromTemplate([
+        { label: tr ? 'Kes' : 'Cut', role: 'cut' },
+        { label: tr ? 'Kopyala' : 'Copy', role: 'copy' },
+        { label: tr ? 'Yapıştır' : 'Paste', role: 'paste' },
+        { label: tr ? 'Yapıştır ve git' : 'Paste and go', click: async () => {
+          const text = (await clipboard.readText()).trim();
+          if (text) tabs.navigate(text);
+        } },
+        { type: 'separator' },
+        { label: tr ? 'Tümünü seç' : 'Select all', role: 'selectAll' },
+      ]).popup({ window: win });
+    },
+    'bookmarks.drop': (url: unknown, title: unknown) => {
+      const u = str(url, 4096);
+      if (/^(https?|file):/.test(u) && !bookmarks.find(u)) bookmarks.add(u, str(title, 300) || u);
+    },
     'tabs.menuMany': (list: unknown) => {
       const ids = (Array.isArray(list) ? list.map(num) : []).filter(i => tabs.get(i));
       if (ids.length < 2) return;
@@ -201,6 +221,9 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
         { label: tr ? 'Yeni sekme' : 'New tab', click: () => tabs.create(NEWTAB_URL, { afterId: tid }) },
         { label: tr ? 'Yeniden yükle' : 'Reload', click: () => tabs.reload(tid) },
         { label: tr ? 'Çoğalt' : 'Duplicate', click: () => tabs.duplicate(tid) },
+        { label: tr ? 'Ad ver…' : 'Rename…', click: () => send('ui:tab-rename', tid) },
+        { label: tr ? 'Renk' : 'Color', submenu: [['', 'Yok', 'None'], ['#ef4444', 'Kırmızı', 'Red'], ['#f97316', 'Turuncu', 'Orange'], ['#eab308', 'Sarı', 'Yellow'], ['#22c55e', 'Yeşil', 'Green'], ['#3b82f6', 'Mavi', 'Blue'], ['#a855f7', 'Mor', 'Purple']].map(([c, a, b]) => ({ label: tr ? a : b, type: 'radio' as const, checked: (tab.state.color ?? '') === c, click: () => tabs.setMark(tid, { color: c || undefined }) })) },
+        { label: tr ? 'Kilitle (kapanmasın)' : 'Lock (keep open)', type: 'checkbox', checked: !!tab.state.locked, click: () => tabs.setMark(tid, { locked: !tab.state.locked }) },
         ...(tabs.spaceNames().length > 1 ? [{ label: tr ? 'Çalışma alanına taşı' : 'Move to workspace', submenu: tabs.spaceNames().filter(n => n !== tabs.currentSpace()).map(n => ({ label: n.replace(/&/g, '&&'), click: () => tabs.moveToSpace(tid, n) })) }] : []),
         { label: tr ? 'Yeni pencereye taşı' : 'Move to new window', enabled: snapNow.tabs.length > 1, click: () => moveToWindow(tid) },
         { label: tab.state.pinned ? (tr ? 'Sabitlemeyi kaldır' : 'Unpin') : (tr ? 'Sabitle' : 'Pin'), click: () => tabs.togglePin(tid) },
@@ -362,6 +385,8 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
           { label: tr ? 'Renk damlalığı (bu sayfa)' : 'Colour picker (this page)', click: () => runAction('tool.picker') },
           { label: tr ? 'Videodan ekran görüntüsü' : 'Video screenshot', click: () => runAction('video.shot') },
           { label: tr ? 'Mini oynatıcı' : 'Mini player', click: () => send('ui:player') },
+          { label: tr ? 'Okuma listesi' : 'Reading list', click: () => runAction('open.reading') },
+          { label: tr ? 'Neler yeni' : "What's new", click: () => runAction('open.whatsnew') },
           { label: tr ? 'Karşılaştır ve dönüştür' : 'Compare and convert', click: () => runAction('open.convert') },
           { label: tr ? 'Telefon ve bilgisayarla paylaş' : 'Share with devices', click: () => runAction('open.share') },
           { label: tr ? 'Üzerine çiz (PDF, görsel, sayfa)' : 'Draw on it (PDF, image, page)', click: () => runAction('page.annotate') },
@@ -486,7 +511,17 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       removeCustom(str(id, 200));
       if (settings.get('background.custom') === id) settings.set('background.custom', '');
     },
-    'history.list': (q: unknown, offset: unknown) => history.list(str(q, 500), num(offset)),
+    'history.list': (q: unknown, offset: unknown, day: unknown) => history.list(str(q, 500), num(offset), 200, day ? num(day) : 0),
+    'history.top': () => history.topSites(30),
+    'reading.list': () => readingList.list(),
+    'reading.toggle': (url: unknown) => readingList.toggle(str(url)),
+    'reading.remove': (url: unknown) => readingList.remove(str(url)),
+    'downloads.all': (what: unknown) => {
+      for (const d of downloads.list()) {
+        if (what === 'pause' && d.state === 'progressing') downloads.pause(d.id);
+        if (what === 'resume' && (d.state === 'paused' || (d.state === 'interrupted' && d.canResume))) downloads.resume(d.id);
+      }
+    },
     'history.remove': (id: unknown) => history.remove(num(id)),
     'history.clear': (sinceMs: unknown) => {
       history.clear(num(sinceMs) || undefined);
@@ -717,8 +752,9 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'sessions.rename': (id: unknown, name: unknown) => sessions.rename(str(id, 100), str(name, 80)),
     'sessions.remove': (id: unknown) => sessions.remove(str(id, 100)),
     'tiles.list': () => tiles.list(),
-    'tiles.add': (title: unknown, url: unknown, folder: unknown) => tiles.add(str(title, 80), resolveInput(str(url)).url, str(folder, 40)),
-    'tiles.update': (id: unknown, title: unknown, url: unknown, folder: unknown) => tiles.update(str(id, 100), str(title, 80), resolveInput(str(url)).url, str(folder, 40)),
+    'tiles.add': (title: unknown, url: unknown, folder: unknown, icon: unknown) => tiles.add(str(title, 80), resolveInput(str(url)).url, str(folder, 40), str(icon ?? '', 200_000)),
+    'tiles.update': (id: unknown, title: unknown, url: unknown, folder: unknown, icon: unknown) => tiles.update(str(id, 100), str(title, 80), resolveInput(str(url)).url, str(folder, 40), str(icon ?? '', 200_000)),
+    'tiles.folder': (id: unknown, folder: unknown) => tiles.setFolder(str(id, 100), str(folder, 40)),
     'tiles.remove': (id: unknown) => tiles.remove(str(id, 100)),
     'tiles.move': (id: unknown, to: unknown) => tiles.move(str(id, 100), num(to)),
     'theme.export': () => exportTheme(win),

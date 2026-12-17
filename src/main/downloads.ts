@@ -1,9 +1,10 @@
+import { downloadFolder } from '../shared/downloadkind';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { app, dialog, shell, type DownloadItem, type Session, BrowserWindow } from 'electron';
+import { app, dialog, shell, Notification, type DownloadItem, type Session, BrowserWindow } from 'electron';
 import { JsonStore } from './store';
 import { settings } from './settings-service';
 import type { DownloadInfo } from '../shared/types';
@@ -83,7 +84,15 @@ class DownloadService extends EventEmitter {
       } catch {
         /* ignore */
       }
-      item.setSavePath(this.uniquePath(dir, name));
+      // D3: a sub-folder by file type.
+      const kind = settings.get<boolean>('downloads.sortByType') ? downloadFolder(name, settings.get('general.language') !== 'en') : '';
+      const target = kind ? path.join(dir, kind) : dir;
+      try {
+        fs.mkdirSync(target, { recursive: true });
+      } catch {
+        /* ignore */
+      }
+      item.setSavePath(this.uniquePath(target, name));
     }
     const info: DownloadInfo = {
       id, url: item.getURL(), filename: name, savePath: item.getSavePath(), received: 0,
@@ -137,6 +146,11 @@ class DownloadService extends EventEmitter {
       this.store.update(() => {});
       this.emit('change');
       this.emit('done', info);
+      if (info.state === 'completed' && settings.get<boolean>('downloads.notify') && Notification.isSupported()) {
+        const n = new Notification({ title: settings.get('general.language') === 'en' ? 'Download finished' : 'İndirme bitti', body: info.filename });
+        n.on('click', () => void this.open(info.id));
+        n.show();
+      }
       this.updateTaskbar();
     });
   }

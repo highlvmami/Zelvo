@@ -58,6 +58,8 @@ function applySettings(s: SettingsValues): void {
   document.body.classList.toggle('bg-ui', s['background.enabled'] === true && s['background.behindUI'] === true);
   document.body.classList.toggle('no-bmbar', s['appearance.showBookmarksBar'] === false);
   document.body.classList.toggle('close-hover', s['tabs.closeButtonOnHover'] === true);
+  document.body.classList.toggle('close-left', s['appearance.closeButton'] === 'left');
+  document.body.classList.toggle('autohide', s['appearance.autoHideToolbar'] === true);
   document.documentElement.style.setProperty('--tab-min', `${s['tabs.minWidth']}px`);
   document.documentElement.style.setProperty('--tab-max', `${s['tabs.maxWidth']}px`);
   $('btn-home').hidden = s['general.showHomeButton'] === false;
@@ -223,7 +225,10 @@ function tabEl(tab: TabState, existing: Map<string, HTMLElement>): HTMLElement {
   el.classList.toggle('collapsed', !!group?.collapsed && tab.id !== snap.activeId);
   el.style.setProperty('--gc', group ? `var(--g-${group.color})` : 'transparent');
   el.setAttribute('aria-selected', String(tab.id === snap.activeId));
-  const title = tab.title || tab.url || L('newTab');
+  const title = tab.name || tab.title || tab.url || L('newTab');
+  el.classList.toggle('locked', !!tab.locked);
+  el.classList.toggle('colored', !!tab.color);
+  el.style.setProperty('--tc', tab.color ?? 'transparent');
   el.title = tab.sleeping ? `${title}\n(${lang === 'tr' ? 'uyuyor' : 'sleeping'})` : title;
   const fav = el.querySelector('.fav')!;
   const favKey = `${tab.private}|${tab.loading}|${tab.favicon}|${tab.url.startsWith('zelvo://')}`;
@@ -231,7 +236,8 @@ function tabEl(tab: TabState, existing: Map<string, HTMLElement>): HTMLElement {
     fav.innerHTML = favHtml(tab);
     fav.setAttribute('data-k', favKey);
   }
-  el.querySelector('.title')!.textContent = title;
+  const label = el.querySelector('.title')!;
+  if (!label.querySelector('input')) label.textContent = (tab.locked ? '🔒 ' : '') + title;
   const audio = el.querySelector<HTMLButtonElement>('.audio')!;
   audio.hidden = !(tab.audible || tab.muted);
   audio.innerHTML = icon(tab.muted ? 'mute' : 'volume', 14);
@@ -456,7 +462,9 @@ async function renderToolbar(): Promise<void> {
   $('btn-reload').innerHTML = icon(tab?.loading ? 'stop' : 'reload', 18);
   $('btn-reload').title = L(tab?.loading ? 'stop' : 'reload');
   const url = tab?.url ?? '';
-  if (!editing) address.value = url.startsWith('zelvo://newtab') ? '' : url;
+  // B4: the short form is only for reading; the full address comes back on focus.
+  const shown = settings['appearance.fullAddress'] === false ? url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') : url;
+  if (!editing) address.value = url.startsWith('zelvo://newtab') ? '' : shown;
   const site = $('site-icon');
   const secure = url.startsWith('https://');
   site.className = secure ? 'secure' : '';
@@ -560,6 +568,8 @@ function renderSuggestions(): void {
 
 address.addEventListener('focus', () => {
   editing = true;
+  const full = activeTab()?.url ?? '';
+  if (!full.startsWith('zelvo://newtab')) address.value = full;
   requestAnimationFrame(() => address.select());
 });
 address.addEventListener('blur', () => {
@@ -920,3 +930,67 @@ function splash(): void {
   document.body.append(el);
   setTimeout(() => el.remove(), 750);
 }
+
+// B1: the address bar's own menu, with "paste and go".
+address.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  address.focus();
+  api.invoke('address.menu');
+});
+
+// B6: drag the lock icon onto the bookmarks bar.
+const lockIcon = $('site-icon');
+lockIcon.draggable = true;
+lockIcon.addEventListener('dragstart', e => {
+  const tab = activeTab();
+  if (!tab || !e.dataTransfer) return;
+  e.dataTransfer.setData('application/x-zelvo-page', JSON.stringify([tab.url, tab.title]));
+  e.dataTransfer.setData('text/uri-list', tab.url);
+});
+$('bookmarksbar').addEventListener('dragover', e => {
+  if (e.dataTransfer?.types.includes('application/x-zelvo-page')) e.preventDefault();
+});
+$('bookmarksbar').addEventListener('drop', e => {
+  const data = e.dataTransfer?.getData('application/x-zelvo-page');
+  if (!data) return;
+  e.preventDefault();
+  const [url, title] = JSON.parse(data) as [string, string];
+  api.invoke('bookmarks.drop', url, title);
+});
+
+// A1: type a name straight into the tab. An empty name goes back to the page title.
+api.on('ui:tab-rename', (id: number) => setTimeout(() => {
+  const label = tabsEl.querySelector<HTMLElement>(`.tab[data-id="${id}"] .title`);
+  const tab = snap.tabs.find(t => t.id === id);
+  if (!label || !tab) return;
+  const input = document.createElement('input');
+  input.className = 'gedit';
+  input.maxLength = 80;
+  input.value = tab.name ?? '';
+  input.placeholder = tab.title;
+  label.replaceChildren(input);
+  input.focus();
+  const done = (save: boolean) => {
+    const v = input.value;
+    input.remove();
+    if (save) api.invoke('tabs.rename', id, v);
+    renderTabs();
+  };
+  input.addEventListener('mousedown', e => e.stopPropagation());
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') done(true);
+    if (e.key === 'Escape') done(false);
+  });
+  input.addEventListener('blur', () => input.isConnected && done(true));
+}, 50));
+
+// F3: the toolbar comes back while the pointer is on the top area or the address bar is in use.
+let concealTimer: ReturnType<typeof setTimeout> | undefined;
+$('chrome').addEventListener('mouseenter', () => {
+  clearTimeout(concealTimer);
+  document.body.classList.add('reveal');
+});
+$('chrome').addEventListener('mouseleave', () => {
+  concealTimer = setTimeout(() => document.body.classList.remove('reveal'), 700);
+});
+address.addEventListener('focus', () => document.body.classList.add('reveal'));
