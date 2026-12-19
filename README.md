@@ -47,7 +47,7 @@ Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [ver
 - Google sonuçlarındaki reklamları gizleme (açıp kapatılabilir)
 - Yan panelde geniş siteler panele sığacak şekilde küçülür, tutma kenarı kalınlaştı
 
-**v1.7.2 ile gelenler**
+**v1.7.1 ile gelenler**
 - Her zaman görünen kenar çubuğu: yeni sekmede dahil her sayfada simge şeridi; sol/sağ konum, simge boyutu, yazılı etiket, hangi kısayolların olacağı ayarlardan seçilir
 
 **v1.7 ile gelenler**
@@ -256,7 +256,7 @@ See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/scr
 - Option to hide ads in Google results
 - Wide sites shrink to fit the side panel; the resize handle is thicker
 
-**New in v1.7.2**
+**New in v1.7.1**
 - Always-visible sidebar: an icon strip on every page including the new tab; position, icon size, labels and which shortcuts it holds are set in settings
 
 **New in v1.7**
