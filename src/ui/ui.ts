@@ -836,8 +836,55 @@ function sendPanelBounds(): void {
   api.invoke('panel.show', panelApp, { x: r.x, y: r.y, width: r.width, height: r.height });
 }
 
+// The always-visible strip: panel apps first, then quick links.
+const RAIL_LINKS: { key: string; action: string; icon: string; tr: string; en: string }[] = [
+  { key: 'panel.railHistory', action: 'open.history', icon: 'clock', tr: 'Geçmiş', en: 'History' },
+  { key: 'panel.railBookmarks', action: 'open.bookmarks', icon: 'star', tr: 'Yer imleri', en: 'Bookmarks' },
+  { key: 'panel.railDownloads', action: 'open.downloads', icon: 'download', tr: 'İndirmeler', en: 'Downloads' },
+  { key: 'panel.railReading', action: 'open.reading', icon: 'file', tr: 'Okuma', en: 'Reading' },
+  { key: 'panel.railTasks', action: 'open.tasks', icon: 'cpu', tr: 'Görevler', en: 'Tasks' },
+  { key: 'panel.railSettings', action: 'open.settings', icon: 'menu', tr: 'Ayarlar', en: 'Settings' },
+];
+const rail = $('rail');
+async function renderRail(): Promise<void> {
+  const on = settings['panel.rail'] !== false && settings['panel.enabled'] !== false;
+  rail.hidden = !on;
+  document.body.classList.toggle('rail-right', settings['panel.side'] === 'right');
+  document.documentElement.style.setProperty('--rail', (Number(settings['panel.railSize']) || 36) + 'px');
+  if (!on) return;
+  if (!panelApps.length) panelApps = (await api.invoke<PanelApp[]>('panel.apps')) ?? [];
+  const labels = settings['panel.railLabels'] === true;
+  const lab = (t: string) => (labels ? `<span>${esc(t)}</span>` : '');
+  const apps = panelApps.map(a => {
+    let fav = icon(a.icon, 20);
+    if (a.id.startsWith('c:')) {
+      try { fav = `<img src="https://${esc(new URL(a.url).hostname)}/favicon.ico" alt="" />`; } catch { /* ignore */ }
+    }
+    return `<button class="rb${panelOpen && a.id === panelApp ? ' on' : ''}" data-app="${esc(a.id)}" title="${esc(a.title)}">${fav}${lab(a.title)}</button>`;
+  }).join('');
+  const links = RAIL_LINKS.filter(l => settings[l.key] !== false && (l.key !== 'panel.railTasks' || settings[l.key] === true))
+    .map(l => `<button class="rb" data-action="${l.action}" title="${esc(lang === 'tr' ? l.tr : l.en)}">${icon(l.icon, 20)}${lab(lang === 'tr' ? l.tr : l.en)}</button>`).join('');
+  rail.innerHTML = apps + (apps && links ? '<div class="sep"></div>' : '') + links;
+  rail.querySelectorAll<HTMLImageElement>('img').forEach(img => img.addEventListener('error', () => img.replaceWith(document.createRange().createContextualFragment(icon('globe', 20)))));
+}
+rail.addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('.rb');
+  if (!b) return;
+  if (b.dataset.action) return void api.invoke('action', b.dataset.action);
+  const id = b.dataset.app!;
+  if (panelOpen && panelApp === id) return void setPanel(false);
+  panelApp = id;
+  localStorage.setItem('zelvo.panelApp', panelApp);
+  if (panelOpen) {
+    sidepanel.querySelectorAll('.papp').forEach(x => x.classList.toggle('on', (x as HTMLElement).dataset.app === id));
+    sendPanelBounds();
+    renderRail();
+  } else setPanel(true);
+});
+
 async function setPanel(open: boolean): Promise<void> {
   panelOpen = open && settings['panel.enabled'] !== false;
+  renderRail();
   sidepanel.hidden = !panelOpen;
   $('btn-panel').classList.toggle('on', panelOpen);
   if (panelOpen) {
@@ -875,7 +922,8 @@ sidepanel.querySelector('.grip')!.addEventListener('pointerdown', ev => {
   const startW = sidepanel.getBoundingClientRect().width;
   freeze();
   const move = (e: PointerEvent) => {
-    sidepanel.style.width = Math.min(760, Math.max(280, startW + (startX - e.clientX))) + 'px';
+    const dx = settings['panel.side'] === 'right' ? startX - e.clientX : e.clientX - startX;
+    sidepanel.style.width = Math.min(760, Math.max(280, startW + dx)) + 'px';
   };
   const up = () => {
     window.removeEventListener('pointermove', move);
@@ -887,6 +935,7 @@ sidepanel.querySelector('.grip')!.addEventListener('pointerdown', ev => {
   window.addEventListener('pointerup', up);
 });
 window.addEventListener('zelvo-settings', () => {
+  renderRail();
   $('btn-panel').hidden = settings['panel.enabled'] === false;
   $('btn-panel').title = lang === 'tr' ? 'Yan panel (Ctrl+Shift+E)' : 'Side panel (Ctrl+Shift+E)';
   if (!panelOpen) return;

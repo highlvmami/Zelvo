@@ -42,6 +42,9 @@ Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [ver
 
 ### Özellikler (şu an çalışanlar — v1.1)
 
+**v1.7.1 ile gelenler**
+- Her zaman görünen kenar çubuğu: yeni sekmede dahil her sayfada simge şeridi; sol/sağ konum, simge boyutu, yazılı etiket, hangi kısayolların olacağı ayarlardan seçilir
+
 **v1.7 ile gelenler**
 - Sekmeyi video olarak kaydetme (WebM, sesiyle birlikte), misafir penceresi
 - Araçlar menüsü gruplandı; ayarlarda az kullanılan seçenekler "Ayrıntıları göster" ile açılır (arama hepsini bulur)
@@ -242,6 +245,9 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png), [setup wizard](docs/screenshots/welcome.png), [data and profiles](docs/screenshots/data-profiles.png), [gestures](docs/screenshots/gestures.png)).
 
 ### Features (working today — v1.1)
+
+**New in v1.7.1**
+- Always-visible sidebar: an icon strip on every page including the new tab; position, icon size, labels and which shortcuts it holds are set in settings
 
 **New in v1.7**
 - Record the tab as video (WebM, with sound), guest window

@@ -1,6 +1,13 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v1.7.1 — Her zaman görünen kenar çubuğu (19.12.2026)
+----------------------------------------------------
+- Ekranın kenarında dar bir simge şeridi artık hep duruyor; yeni sekmede ve her sayfada görünür. Panel uygulamaları (notlar, WhatsApp, Spotify, eklediğin siteler) ve kısayollar (geçmiş, yer imleri, indirmeler, okuma listesi, görev yöneticisi, ayarlar) orada.
+- Ayarlar → Araçlar: şerit açık/kapalı, sol/sağ konum, simge boyutu, simge altında yazı, hangi kısayolların görüneceği. Panel genişliği sürüklenerek de ayarlanır.
+- Not: şerit varsayılan olarak solda ve açık. Kapatmak için "Kenar çubuğu her zaman görünsün" ayarını kapat. Odak modunda şerit gizlenir.
+- Denendi: şerit geometrisi, uygulamaya tıklayınca panelin açılması, sağ konum, kapatma, kısayolla geçmiş sayfası. Görünüm ekran görüntüsüyle denenemedi.
+
 v1.7.0 — Kayıt, misafir penceresi, sadeleştirme (19.12.2026)
 ----------------------------------------------------
 - Sekme ekran kaydı: Araçlar → Video ve ses → "Sekmeyi video olarak kaydet". Resim ve ses WebM olarak indirilenler klasörüne kaydedilir; bitirmek için aynı komut.
