@@ -42,6 +42,11 @@ Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [ver
 
 ### Özellikler (şu an çalışanlar — v1.1)
 
+**v1.7 ile gelenler**
+- Sekmeyi video olarak kaydetme (WebM, sesiyle birlikte), misafir penceresi
+- Araçlar menüsü gruplandı; ayarlarda az kullanılan seçenekler "Ayrıntıları göster" ile açılır (arama hepsini bulur)
+- Tanıtım sitesi: https://highlvmami.github.io/Zelvo/
+
 **v1.6 ile gelenler**
 - Sekmeye ad, renk ve kilit; "yapıştır ve git", kısa adres görünümü, adresi yer imi çubuğuna sürükleme
 - Otomatik kaydırma, kopyalama engelini kaldırma, büyüteç, seçimin bağlantısını kopyalama; video hızı, ses yükseltme, sinema modu, görsel döndürme
@@ -237,6 +242,11 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png), [setup wizard](docs/screenshots/welcome.png), [data and profiles](docs/screenshots/data-profiles.png), [gestures](docs/screenshots/gestures.png)).
 
 ### Features (working today — v1.1)
+
+**New in v1.7**
+- Record the tab as video (WebM, with sound), guest window
+- Tools menu grouped; rarely used settings sit behind "Show details" (search still finds them)
+- Website: https://highlvmami.github.io/Zelvo/
 
 **New in v1.6**
 - Tab names, colors and locking; paste and go, short address view, dragging the address to the bookmarks bar

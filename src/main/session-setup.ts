@@ -103,11 +103,14 @@ export function setupSession(ses: Session, opts: { ephemeral?: boolean } = {}): 
     // H6: devices are only reachable after the user picks one in the chooser.
     if ((permission === 'usb' || permission === 'hid' || permission === 'serial') && origin.startsWith('https:')) return true;
     if (origin.startsWith('zelvo://')) return true;
+    if (permission === 'display-capture' && origin.startsWith('file:')) return true;
     return permissions.get(origin, permission, eph) === true;
   });
 
   ses.setPermissionRequestHandler(async (wc, permission, callback, details) => {
     if (ALWAYS_ALLOW.has(permission)) return callback(true);
+    // U3: only the browser's own window may record a tab, and only while a recording was started.
+    if (permission === 'display-capture' && BrowserWindow.getAllWindows().some(w => w.webContents === wc)) return callback(true);
     const origin = originOf(details.requestingUrl || wc.getURL());
     if (!ASKABLE.has(permission) || !settings.get<boolean>('privacy.askPermissions') || !origin) return callback(false);
     const known = permissions.get(origin, permission, eph);

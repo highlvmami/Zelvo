@@ -187,7 +187,7 @@ export class TabManager {
 
   create(url = NEWTAB_URL, opts: { active?: boolean; afterId?: number; groupId?: string; sleeping?: boolean; title?: string; private?: boolean } = {}): number {
     const opener = this.get(opts.afterId ?? -1);
-    const priv = (opts.private ?? opener?.state.private ?? false) && settings.get<boolean>('tabs.private');
+    const priv = (this.guest || (opts.private ?? opener?.state.private ?? false)) && settings.get<boolean>('tabs.private');
     const view = this.makeView(priv);
     const id = nextTabId++;
     const tab: Tab = {
@@ -1171,6 +1171,9 @@ export class TabManager {
   }
 
   // ---- context menu ---------------------------------------------------------
+
+  /** A guest window opens every tab as a private one. */
+  guest = false;
 
   /** Set while the right button is being used with the wheel, so releasing it opens no menu. */
   static skipMenuUntil = 0;

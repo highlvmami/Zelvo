@@ -1,6 +1,19 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v1.7.0 — Kayıt, misafir penceresi, sadeleştirme (19.12.2026)
+----------------------------------------------------
+- Sekme ekran kaydı: Araçlar → Video ve ses → "Sekmeyi video olarak kaydet". Resim ve ses WebM olarak indirilenler klasörüne kaydedilir; bitirmek için aynı komut.
+- Misafir penceresi: Menü → Misafir penceresi. Pencerede açılan her sekme gizli sekmedir; kapanınca iz kalmaz.
+- Araçlar menüsü başlıklara bölündü (Sayfa, Video ve ses, Takip ve okuma, Otomasyon, Küçük araçlar).
+- Ayarlarda az kullanılan seçenekler varsayılan olarak gizli; her kategorinin sonundaki "Ayrıntıları göster" ile açılır. Arama her zaman hepsini bulur.
+- Tanıtım sitesi: https://highlvmami.github.io/Zelvo/
+- Ölçüm: arayüz işlem başladıktan yaklaşık 0,6 sn sonra yükleniyor. Tek sekmeyle toplam bellek yaklaşık 670 MB (tüm Chromium işlemleri dahil).
+- Tüm iç sayfalar açılıp hata kaydı olmadığı denetlendi.
+Sınırlamalar
+- Kayıt, korumalı (DRM) videolarda ve uyuyan sekmelerde çalışmaz; sekme görünür olmasa da kaydeder ama sistem sesi karışmaz.
+- Misafir penceresi için ayarlardaki gizli sekmeler açık olmalı.
+
 v1.6.0 — Küçük ama işe yarar ayrıntılar (17.12.2026)
 ----------------------------------------------------
 Sekmeler ve adres çubuğu

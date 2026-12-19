@@ -107,6 +107,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       <div class="row"><button data-a="close">${tr ? 'Kapat' : 'Close'}</button></div>`, { x, y: y + 4, width: 340, height: Math.min(460, (cert ? 230 : 160) + blocked.length * 24) }, () => popup.hide());
   };
 
+  let recordFile = '';
   const uiApi: Record<string, Handler> = {
     'ready': () => ({ settings: settings.all(), tabs: tabs.snapshot(), app: appInfo(), update: updater.status, downloads: downloads.activeCount() }),
     'tabs.new': (url?: unknown) => tabs.create(str(url) || NEWTAB_URL),
@@ -172,6 +173,24 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       ]).popup({ window: win });
     },
     'tabs.mute': (id: unknown) => tabs.toggleMute(num(id)),
+    'record.state': (on: unknown) => {
+      if (on) {
+        const dir = settings.get<string>('downloads.directory') || app.getPath('downloads');
+        const d = new Date();
+        const stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(2, '0')}`;
+        recordFile = path.join(dir, `Zelvo-kayit-${stamp}.webm`);
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(recordFile, '');
+        return true;
+      }
+      const f = recordFile;
+      recordFile = '';
+      if (f) shell.showItemInFolder(f);
+      return f;
+    },
+    'record.chunk': (data: unknown) => {
+      if (recordFile && data instanceof Uint8Array) fs.appendFileSync(recordFile, data);
+    },
     'tabs.rename': (id: unknown, name: unknown) => tabs.setMark(num(id), { name: str(name, 80).trim() || undefined }),
     'address.menu': () => {
       const tr = settings.get('general.language') === 'tr';
@@ -355,6 +374,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       Menu.buildFromTemplate([
         { label: tr ? 'Yeni sekme' : 'New tab', accelerator: 'Ctrl+T', click: () => runAction('tab.new') },
         { label: tr ? 'Yeni pencere' : 'New window', accelerator: 'Ctrl+N', click: () => runAction('window.new') },
+        { label: tr ? 'Misafir penceresi' : 'Guest window', click: () => runAction('window.guest') },
         { label: tr ? 'Yeni gizli sekme' : 'New private tab', accelerator: 'Ctrl+Shift+N', visible: settings.get<boolean>('tabs.private'), click: () => runAction('tab.newPrivate') },
         { label: tr ? 'Komut çubuğu' : 'Command bar', accelerator: 'Ctrl+K', visible: settings.get<boolean>('general.commandBar'), click: () => runAction('ui.command') },
         { label: tr ? 'Kapatılan sekmeyi geri aç' : 'Reopen closed tab', accelerator: 'Ctrl+Shift+T', click: () => runAction('tab.reopen') },
@@ -371,47 +391,65 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
           { label: tr ? 'Profilleri yönet…' : 'Manage profiles…', click: () => tabs.openInternal('settings', '#data') },
         ] },
         { label: tr ? 'Araçlar' : 'Tools', submenu: [
-          { label: tr ? 'Ekran görüntüsü: görünen alan' : 'Screenshot: visible area', click: () => runAction('page.screenshot') },
-          { label: tr ? 'Ekran görüntüsü: tüm sayfa' : 'Screenshot: full page', accelerator: 'Ctrl+Shift+X', click: () => runAction('page.screenshotFull') },
-          { label: tr ? 'Okuma modu' : 'Reader mode', accelerator: 'Alt+R', click: () => runAction('page.reader') },
-          { label: tr ? 'Telefona gönder (QR kod)' : 'Send to phone (QR code)', click: () => runAction('page.qr') },
-          { label: tr ? 'Sayfadan öğe gizle…' : 'Hide a page element…', click: () => runAction('page.hideElement') },
-          { label: tr ? 'Bu sayfayı takip et' : 'Watch this page', click: () => runAction('page.watch') },
-          { label: tr ? 'Sayfa takipçisi' : 'Page watcher', click: () => runAction('open.watch') },
-          { label: tr ? 'Araştırma panosu' : 'Research board', click: () => runAction('open.board') },
-          { label: recorder.recording ? (tr ? 'Kaydı bitir' : 'Stop recording') : (tr ? 'Kaydı başlat' : 'Start recording'), click: () => runAction('macro.record') },
-          { label: tr ? 'Otomasyonlar' : 'Automations', click: () => runAction('open.macros') },
-          { label: tr ? 'Oyunlar' : 'Games', click: () => runAction('open.games') },
-          { label: tr ? 'Renk damlalığı (bu sayfa)' : 'Colour picker (this page)', click: () => runAction('tool.picker') },
-          { label: tr ? 'Videodan ekran görüntüsü' : 'Video screenshot', click: () => runAction('video.shot') },
-          { label: tr ? 'Mini oynatıcı' : 'Mini player', click: () => send('ui:player') },
-          { label: tr ? 'Okuma listesi' : 'Reading list', click: () => runAction('open.reading') },
-          { label: tr ? 'Neler yeni' : "What's new", click: () => runAction('open.whatsnew') },
-          { label: tr ? 'Karşılaştır ve dönüştür' : 'Compare and convert', click: () => runAction('open.convert') },
-          { label: tr ? 'Telefon ve bilgisayarla paylaş' : 'Share with devices', click: () => runAction('open.share') },
-          { label: tr ? 'Üzerine çiz (PDF, görsel, sayfa)' : 'Draw on it (PDF, image, page)', click: () => runAction('page.annotate') },
-          { label: tr ? 'Dosya aç…' : 'Open file…', click: () => runAction('file.open') },
-          { label: tr ? 'PDF olarak kaydet…' : 'Save as PDF…', click: () => runAction('page.savePdf') },
+          { label: tr ? 'Sayfa' : 'Page', submenu: [
+            { label: tr ? 'Ekran görüntüsü: görünen alan' : 'Screenshot: visible area', click: () => runAction('page.screenshot') },
+            { label: tr ? 'Ekran görüntüsü: tüm sayfa' : 'Screenshot: full page', accelerator: 'Ctrl+Shift+X', click: () => runAction('page.screenshotFull') },
+            { label: tr ? 'Okuma modu' : 'Reader mode', accelerator: 'Alt+R', click: () => runAction('page.reader') },
+            { label: tr ? 'Telefona gönder (QR kod)' : 'Send to phone (QR code)', click: () => runAction('page.qr') },
+            { label: tr ? 'PDF olarak kaydet…' : 'Save as PDF…', click: () => runAction('page.savePdf') },
+            { label: tr ? 'Çevrimdışı okumaya kaydet' : 'Save for offline reading', click: () => runAction('page.saveOffline') },
+            { label: tr ? 'Okuma listesine ekle' : 'Add to reading list', click: () => runAction('reading.add') },
+            { type: 'separator' },
+            { label: tr ? 'Sayfadan öğe gizle…' : 'Hide a page element…', click: () => runAction('page.hideElement') },
+            { label: tr ? 'Sayfaya yapışkan not ekle' : 'Add a sticky note', click: () => runAction('page.sticky') },
+            { label: tr ? 'Üzerine çiz (PDF, görsel, sayfa)' : 'Draw on it (PDF, image, page)', click: () => runAction('page.annotate') },
+            { label: tr ? 'Cetvel' : 'Ruler', click: () => runAction('page.ruler') },
+            { label: tr ? 'Renk damlalığı (bu sayfa)' : 'Colour picker (this page)', click: () => runAction('tool.picker') },
+            { label: tr ? 'Otomatik kaydır' : 'Auto scroll', click: () => runAction('page.autoScroll') },
+            { label: tr ? 'Seçme ve kopyalamayı aç' : 'Allow select and copy', click: () => runAction('page.unlock') },
+            { label: tr ? 'Büyüteç' : 'Magnifier', click: () => runAction('page.magnifier') },
+          ] },
+          { label: tr ? 'Video ve ses' : 'Video and audio', submenu: [
+            { label: tr ? 'Mini oynatıcı' : 'Mini player', click: () => send('ui:player') },
+            { label: tr ? 'Videodan ekran görüntüsü' : 'Video screenshot', click: () => runAction('video.shot') },
+            { label: tr ? 'Sinema modu' : 'Cinema mode', click: () => runAction('page.cinema') },
+            { label: tr ? 'Sekmeyi video olarak kaydet' : 'Record the tab as video', click: () => runAction('tab.record') },
+            { type: 'separator' },
+            { label: tr ? 'Medya' : 'Media', enabled: !!tabs.active(), submenu: tabs.active() ? tabs.mediaMenu(tabs.active()!.id) : [] },
+          ] },
+          { label: tr ? 'Takip ve okuma' : 'Watch and read', submenu: [
+            { label: tr ? 'Okuma listesi' : 'Reading list', click: () => runAction('open.reading') },
+            { label: tr ? 'Çevrimdışı sayfalar' : 'Offline pages', click: () => runAction('open.offline') },
+            { label: tr ? 'RSS okuyucu' : 'RSS reader', click: () => runAction('open.rss') },
+            { label: tr ? 'Bu sayfayı takip et' : 'Watch this page', click: () => runAction('page.watch') },
+            { label: tr ? 'Sayfa takipçisi' : 'Page watcher', click: () => runAction('open.watch') },
+            { label: tr ? 'Araştırma panosu' : 'Research board', click: () => runAction('open.board') },
+          ] },
+          { label: tr ? 'Otomasyon' : 'Automation', submenu: [
+            { label: recorder.recording ? (tr ? 'Kaydı bitir' : 'Stop recording') : (tr ? 'Kaydı başlat' : 'Start recording'), click: () => runAction('macro.record') },
+            { label: tr ? 'Otomasyonlar' : 'Automations', click: () => runAction('open.macros') },
+            { label: tr ? 'Zamanlayıcı ve alarm' : 'Timers and alarms', click: () => runAction('open.timers') },
+          ] },
+          { label: tr ? 'Küçük araçlar' : 'Small tools', submenu: [
+            { label: tr ? 'Karşılaştır ve dönüştür' : 'Compare and convert', click: () => runAction('open.convert') },
+            { label: tr ? 'Geliştirici araçları' : 'Developer tools', click: () => runAction('open.kit') },
+            { label: tr ? 'Telefon ve bilgisayarla paylaş' : 'Share with devices', click: () => runAction('open.share') },
+            { label: tr ? 'Oyunlar' : 'Games', click: () => runAction('open.games') },
+          ] },
           ...(/\.pdf($|[?#])/i.test(tabs.activeContents()?.getURL() ?? '') ? [
             { label: tr ? 'PDF: bu sayfaya yer imi ekle/kaldır' : 'PDF: bookmark this page', click: () => runAction('pdf.mark') },
             { label: tr ? 'PDF yer imleri' : 'PDF bookmarks', enabled: pdf.marks(tabs.activeContents()!.getURL()).length > 0, submenu: pdf.marks(tabs.activeContents()!.getURL()).map(p => ({ label: (tr ? 'Sayfa ' : 'Page ') + (p + 1), click: () => pdf.goTo(tabs.activeContents()!, p) })) },
           ] : []),
-          { label: tr ? 'Şifreler' : 'Passwords', click: () => runAction('open.passwords') },
-          { label: tr ? 'Geliştirici araçları' : 'Developer tools', click: () => runAction('open.kit') },
-          { label: tr ? 'Çevrimdışı okumaya kaydet' : 'Save for offline reading', click: () => runAction('page.saveOffline') },
-          { label: tr ? 'Sayfaya yapışkan not ekle' : 'Add a sticky note', click: () => runAction('page.sticky') },
-          { label: tr ? 'Cetvel' : 'Ruler', click: () => runAction('page.ruler') },
-          { label: tr ? 'Şifreyi doldur' : 'Fill password', click: () => runAction('page.fillPassword') },
-          { label: tr ? 'Çevrimdışı sayfalar' : 'Offline pages', click: () => runAction('open.offline') },
-          { label: tr ? 'RSS okuyucu' : 'RSS reader', click: () => runAction('open.rss') },
-          { label: tr ? 'Zamanlayıcı ve alarm' : 'Timers and alarms', click: () => runAction('open.timers') },
           { type: 'separator' },
-          { label: tr ? 'Medya' : 'Media', enabled: !!tabs.active(), submenu: tabs.active() ? tabs.mediaMenu(tabs.active()!.id) : [] },
+          { label: tr ? 'Şifreler' : 'Passwords', click: () => runAction('open.passwords') },
+          { label: tr ? 'Şifreyi doldur' : 'Fill password', click: () => runAction('page.fillPassword') },
+          { label: tr ? 'Dosya aç…' : 'Open file…', click: () => runAction('file.open') },
           { type: 'separator' },
           { label: tr ? 'Yan panel' : 'Side panel', accelerator: 'Ctrl+Shift+E', visible: settings.get<boolean>('panel.enabled'), click: () => runAction('panel.toggle') },
           { label: tr ? 'Odak modu' : 'Focus mode', accelerator: 'F10', click: () => runAction('focus.toggle') },
           { label: tr ? 'Görev yöneticisi' : 'Task manager', accelerator: 'Shift+Escape', click: () => runAction('open.tasks') },
           { label: tr ? 'İstatistikler' : 'Statistics', click: () => runAction('open.stats') },
+          { label: tr ? 'Neler yeni' : "What's new", click: () => runAction('open.whatsnew') },
         ] },
         { type: 'separator' },
         { label: tr ? 'Bölünmüş ekran' : 'Split view', accelerator: 'Ctrl+Shift+S', click: () => runAction('split.toggle') },

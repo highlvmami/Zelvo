@@ -2,7 +2,7 @@ import { parseSets, saveSet, removeSet, SET_KEYS } from '../shared/search';
 import { api, boot, onSettings, onEvent, settings, lang, L, esc, $ } from './common';
 import { applyBackground } from '../shared/background';
 import { icon } from '../shared/icons';
-import { CATEGORIES, SETTINGS, searchSettings, type CategoryId, type SettingDef } from '../shared/settings';
+import { CATEGORIES, SETTINGS, DETAIL_KEYS, searchSettings, type CategoryId, type SettingDef } from '../shared/settings';
 import type { UpdateStatus } from '../shared/types';
 
 interface Img { id: string; url: string }
@@ -284,6 +284,8 @@ function aboutSection(): string {
     <div class="v">${esc(msg[st])}</div></div>${btn}</div>`;
 }
 
+let showDetail = localStorage.getItem('zelvo.settingsDetail') === '1';
+
 function render(): void {
   const q = qInput.value.trim();
   $('#cats').innerHTML = CATEGORIES.map(c => `<button class="cat${!q && c.id === activeCat ? ' active' : ''}" data-cat="${c.id}">${icon(c.icon, 18)}<span>${esc(c[lang])}</span></button>`).join('');
@@ -294,7 +296,10 @@ function render(): void {
     return;
   }
   main.innerHTML = cats.map(c => {
-    const rows = matches.filter(m => m.category === c.id).map(d => rowHtml(d, q)).join('');
+    const all = matches.filter(m => m.category === c.id);
+    const shown = q || showDetail ? all : all.filter(d => !DETAIL_KEYS.has(d.key));
+    const hiddenCount = all.length - shown.length;
+    const rows = shown.map(d => rowHtml(d, q)).join('') + (hiddenCount ? `<div class="row"><div class="lbl"><div class="d">${lang === 'tr' ? `${hiddenCount} ayrıntılı ayar gizli.` : `${hiddenCount} detailed settings are hidden.`}</div></div><div class="ctl"><button class="btn" data-act="detail">${lang === 'tr' ? 'Ayrıntıları göster' : 'Show details'}</button></div></div>` : '');
     const extra = !q && c.id === 'background' ? backgroundWidgets() : '';
     const about = !q && c.id === 'updates' ? aboutSection() : '';
     const priv = !q && c.id === 'privacy' ? privacyWidgets() : !q && c.id === 'data' ? dataWidgets() : !q && c.id === 'input' ? inputWidgets() + menuWidgets() : !q && c.id === 'advanced' ? advancedWidgets() : !q && c.id === 'general' ? defaultWidgets() : !q && c.id === 'search' ? setWidgets() : !q && c.id === 'tools' ? extWidgets() + hiddenWidgets() : '';
@@ -393,6 +398,11 @@ main.addEventListener('click', async e => {
     render();
   } else if (act === 'choose-dir') api.invoke('downloads.chooseDir');
   else if (act === 'check') api.invoke('update.check');
+  else if (act === 'detail') {
+    showDetail = true;
+    localStorage.setItem('zelvo.settingsDetail', '1');
+    render();
+  }
   else if (act === 'theme-export') api.invoke('theme.export');
   else if (act === 'ad-refresh') {
     (t.closest('button') as HTMLButtonElement).disabled = true;

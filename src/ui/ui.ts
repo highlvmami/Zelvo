@@ -994,3 +994,27 @@ $('chrome').addEventListener('mouseleave', () => {
   concealTimer = setTimeout(() => document.body.classList.remove('reveal'), 700);
 });
 address.addEventListener('focus', () => document.body.classList.add('reveal'));
+
+// U3: records the active tab's picture and sound with the browser's own capture, to a WebM file.
+let tabRec: MediaRecorder | null = null;
+api.on('ui:record', async (what: string) => {
+  if (what === 'stop') return void tabRec?.stop();
+  try {
+    const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+    await api.invoke('record.state', true);
+    const rec = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp9,opus' });
+    tabRec = rec;
+    rec.ondataavailable = async e => e.data.size && api.invoke('record.chunk', new Uint8Array(await e.data.arrayBuffer()));
+    rec.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      tabRec = null;
+      await new Promise(r => setTimeout(r, 300));
+      await api.invoke('record.state', false);
+      api.invoke('action', 'tab.recordDone');
+    };
+    stream.getVideoTracks()[0].addEventListener('ended', () => rec.state !== 'inactive' && rec.stop());
+    rec.start(1000);
+  } catch {
+    api.invoke('action', 'tab.recordFail');
+  }
+});

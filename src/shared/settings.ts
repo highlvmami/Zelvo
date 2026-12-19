@@ -544,3 +544,16 @@ export function searchSettings(query: string, lang: Lang): SettingDef[] {
     return q.split(/\s+/).every(w => hay.includes(w));
   });
 }
+
+/** Rarely changed settings; the settings page lists them only on request (search always finds them). */
+export const DETAIL_KEYS = new Set([
+  'appearance.colorFrame', 'appearance.colorTab', 'appearance.colorPanel', 'appearance.colorText', 'appearance.iconSize', 'appearance.font',
+  'appearance.uiOpacity', 'appearance.animations', 'appearance.startupAnimation', 'appearance.sounds', 'appearance.toolbarOrder', 'appearance.forceDarkExclude',
+  'newtab.logoSize', 'newtab.searchWidth', 'newtab.tileSize', 'newtab.position', 'sites.defaultZoom', 'sites.rememberZoom',
+  'search.dateFrom', 'search.dateTo', 'search.lessonSites', 'search.codeSites', 'search.blacklistEnabled', 'search.blacklist',
+  'background.blur', 'background.dim', 'background.brightness', 'background.fit', 'background.rotate', 'background.videoMuted', 'background.behindUI',
+  'tabs.verticalWidth', 'tabs.memoryLimit', 'tabs.netLimit', 'tabs.minWidth', 'tabs.maxWidth', 'tabs.sleepPinned', 'tabs.showGroupNames', 'tabs.showMemory',
+  'privacy.adblockAllow', 'privacy.adblockUpdate', 'privacy.adblockBadge', 'privacy.historyDays', 'privacy.lockIdle', 'history.fullText', 'privacy.rememberPermissions',
+  'advanced.hardwareAcceleration', 'advanced.smoothScrolling', 'updates.prerelease',
+  'panel.width', 'reader.theme', 'reader.font', 'reader.size', 'reader.width', 'focus.minutes', 'focus.block', 'focus.sites',
+]);

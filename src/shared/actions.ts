@@ -17,6 +17,8 @@ export const ACTION_LABELS: Record<string, [string, string]> = {
   'video.normal': ['Videoda normal hız', 'Video: normal speed'],
   'video.boost': ['Video sesini yükselt', 'Video: boost volume'],
   'tab.rename': ['Sekmeye ad ver', 'Rename tab'],
+  'tab.record': ['Sekmeyi video olarak kaydet', 'Record the tab as video'],
+  'window.guest': ['Misafir penceresi', 'Guest window'],
   'tab.lock': ['Sekmeyi kilitle / aç', 'Lock / unlock tab'],
   'app.panic': ['Her şeyi gizle (panik)', 'Hide everything (panic)'],
   'reading.add': ['Okuma listesine ekle', 'Add to reading list'],

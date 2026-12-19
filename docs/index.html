@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Zelvo — Hızlı, gizli ve tamamen senin tarayıcın</title>
+<meta name="description" content="Zelvo: Windows için hızlı, gizlilik odaklı, baştan sona özelleştirilebilir, ücretsiz web tarayıcısı." />
+<link rel="icon" href="logo.svg" type="image/svg+xml" />
+<style>
+:root { --bg: #0b1114; --panel: #131c21; --line: #22303a; --text: #e8f1f2; --mute: #93a8ad; --acc: #2dd4bf; --acc2: #10b981; }
+@media (prefers-color-scheme: light) { :root { --bg: #f6fbfa; --panel: #fff; --line: #d6e4e2; --text: #0f2326; --mute: #4d6a6e; --acc: #0d9488; --acc2: #059669; } }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; font: 16px/1.6 "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); }
+a { color: var(--acc); }
+.wrap { width: min(1080px, 92vw); margin: 0 auto; }
+header { display: flex; align-items: center; gap: 12px; padding: 18px 0; }
+header img { width: 34px; height: 34px; }
+header b { font-size: 20px; letter-spacing: .3px; }
+header nav { margin-left: auto; display: flex; gap: 18px; align-items: center; font-size: 14px; }
+header nav a { color: var(--mute); text-decoration: none; }
+header nav a:hover { color: var(--text); }
+button.lang { background: none; border: 1px solid var(--line); color: var(--text); padding: 4px 10px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px; }
+.hero { text-align: center; padding: 56px 0 36px; }
+.hero h1 { font-size: clamp(34px, 6vw, 58px); line-height: 1.1; margin: 0 0 16px; }
+.hero h1 span { background: linear-gradient(90deg, var(--acc), var(--acc2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero p { color: var(--mute); max-width: 640px; margin: 0 auto 26px; font-size: 18px; }
+.btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.btn { display: inline-block; padding: 12px 22px; border-radius: 12px; text-decoration: none; font-weight: 600; border: 1px solid var(--line); color: var(--text); }
+.btn.main { background: linear-gradient(90deg, var(--acc), var(--acc2)); color: #04211c; border: 0; }
+.note { color: var(--mute); font-size: 13px; margin-top: 12px; }
+.shot { margin: 34px auto 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
+.shot img { display: block; width: 100%; height: auto; }
+h2 { font-size: 28px; margin: 64px 0 18px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+.card h3 { margin: 0 0 6px; font-size: 16px; }
+.card p { margin: 0; color: var(--mute); font-size: 14px; }
+.gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.gal figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.gal img { display: block; width: 100%; height: auto; }
+.gal figcaption { padding: 10px 14px; font-size: 14px; color: var(--mute); }
+.rules li { margin: 6px 0; color: var(--mute); }
+footer { border-top: 1px solid var(--line); margin-top: 70px; padding: 26px 0 40px; color: var(--mute); font-size: 14px; display: flex; gap: 18px; flex-wrap: wrap; }
+[data-en] { display: none; }
+html[lang="en"] [data-en] { display: revert; }
+html[lang="en"] [data-tr] { display: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="logo.svg" alt="" /><b>Zelvo</b>
+    <nav>
+      <a href="#ozellikler"><span data-tr>Özellikler</span><span data-en>Features</span></a>
+      <a href="#ekran"><span data-tr>Ekran görüntüleri</span><span data-en>Screenshots</span></a>
+      <a href="https://github.com/highlvmami/Zelvo">GitHub</a>
+      <button class="lang" id="lang" type="button">EN</button>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <h1><span data-tr>Hızlı, gizli ve tamamen senin.</span><span data-en>Fast, private and truly yours.</span></h1>
+    <p><span data-tr>Windows için ücretsiz web tarayıcısı. Kota yok, API anahtarı yok, yapay zekâ yok. Arama doğrudan Google'ın kendi sayfasında.</span><span data-en>A free web browser for Windows. No quotas, no API keys, no AI. Search goes straight to Google's own page.</span></p>
+    <div class="btns">
+      <a class="btn main" href="https://github.com/highlvmami/Zelvo/releases/latest"><span data-tr>Windows için indir</span><span data-en>Download for Windows</span></a>
+      <a class="btn" href="https://github.com/highlvmami/Zelvo"><span data-tr>Kaynak kodu</span><span data-en>Source code</span></a>
+    </div>
+    <div class="note"><span data-tr>Windows 10 ve 11. Kurulum dosyası kod imzalı olmadığı için SmartScreen uyarı verebilir: Ek bilgi → Yine de çalıştır.</span><span data-en>Windows 10 and 11. The installer is not code-signed, so SmartScreen may warn: More info → Run anyway.</span></div>
+    <div class="shot"><img src="screenshots/newtab.png" alt="Zelvo" /></div>
+  </section>
+
+  <h2 id="ozellikler"><span data-tr>Neler var?</span><span data-en>What's inside</span></h2>
+  <div class="grid">
+    <div class="card"><h3><span data-tr>Sekmeler</span><span data-en>Tabs</span></h3><p><span data-tr>Gruplar, çalışma alanları, dikey sekmeler, bölünmüş ekran, sekme adı, rengi ve kilidi, uyuyan sekmeler.</span><span data-en>Groups, workspaces, vertical tabs, split view, tab names, colors and locks, sleeping tabs.</span></p></div>
+    <div class="card"><h3><span data-tr>Gizlilik</span><span data-en>Privacy</span></h3><p><span data-tr>Reklam ve izleyici engelleme, üçüncü taraf çerez engeli, kötü amaçlı site uyarısı, gizli ve misafir pencereleri, kilit ekranı.</span><span data-en>Ad and tracker blocking, third-party cookie blocking, malware warnings, private and guest windows, lock screen.</span></p></div>
+    <div class="card"><h3><span data-tr>Özelleştirme</span><span data-en>Customization</span></h3><p><span data-tr>Temalar, renkler, arka plan, kısayol ve fare hareketleri, araç çubuğu düzeni; ayarlarda arama.</span><span data-en>Themes, colors, backgrounds, shortcuts and mouse gestures, toolbar layout; search in settings.</span></p></div>
+    <div class="card"><h3><span data-tr>Araçlar</span><span data-en>Tools</span></h3><p><span data-tr>Okuma modu, ekran görüntüsü ve işaretleme, sekme ekran kaydı, mini oynatıcı, PDF araçları, okuma listesi, sayfa takipçisi.</span><span data-en>Reader mode, screenshots and markup, tab recording, mini player, PDF tools, reading list, page watcher.</span></p></div>
+    <div class="card"><h3><span data-tr>Parolalar</span><span data-en>Passwords</span></h3><p><span data-tr>Şifreleri kaydet ve doldur, ana parola, CSV içe aktarma, form doldurma. Veriler bilgisayarında kalır.</span><span data-en>Save and fill passwords, master password, CSV import, form fill. Data stays on your computer.</span></p></div>
+    <div class="card"><h3><span data-tr>Güvenlik</span><span data-en>Security</span></h3><p><span data-tr>Sandbox, contextIsolation, sitelere Node erişimi yok, güncel Electron; kendini otomatik günceller.</span><span data-en>Sandbox, context isolation, no Node access for sites, current Electron; updates itself.</span></p></div>
+  </div>
+
+  <h2><span data-tr>Söz</span><span data-en>Promises</span></h2>
+  <ul class="rules">
+    <li><span data-tr>Tüm özellikler ücretsiz ve sınırsız; ücretli ya da kotalı API kullanılmaz.</span><span data-en>Every feature is free and unlimited; no paid or quota-limited APIs.</span></li>
+    <li><span data-tr>Yapay zekâ özelliği yok.</span><span data-en>No AI features.</span></li>
+    <li><span data-tr>Arama doğrudan Google'ın sayfasında yapılır; sonuçlar kazınmaz, Google gizlenmez.</span><span data-en>Search happens on Google's own page; results are not scraped and Google is not hidden.</span></li>
+    <li><span data-tr>Açık kaynak (MIT). Yalnızca Windows için; macOS ve Linux sürümü yok.</span><span data-en>Open source (MIT). Windows only; there are no macOS or Linux builds.</span></li>
+  </ul>
+
+  <h2 id="ekran"><span data-tr>Ekran görüntüleri</span><span data-en>Screenshots</span></h2>
+  <div class="gal">
+    <figure><img src="screenshots/settings.png" alt="" loading="lazy" /><figcaption><span data-tr>Ayarlar</span><span data-en>Settings</span></figcaption></figure>
+    <figure><img src="screenshots/split-groups.png" alt="" loading="lazy" /><figcaption><span data-tr>Gruplar ve bölünmüş ekran</span><span data-en>Groups and split view</span></figcaption></figure>
+    <figure><img src="screenshots/vertical-tabs.png" alt="" loading="lazy" /><figcaption><span data-tr>Dikey sekmeler</span><span data-en>Vertical tabs</span></figcaption></figure>
+    <figure><img src="screenshots/command-bar.png" alt="" loading="lazy" /><figcaption><span data-tr>Ctrl+K komut çubuğu</span><span data-en>Ctrl+K command bar</span></figcaption></figure>
+    <figure><img src="screenshots/side-panel.png" alt="" loading="lazy" /><figcaption><span data-tr>Yan panel</span><span data-en>Side panel</span></figcaption></figure>
+    <figure><img src="screenshots/reader.png" alt="" loading="lazy" /><figcaption><span data-tr>Okuma modu</span><span data-en>Reader mode</span></figcaption></figure>
+  </div>
+
+  <footer>
+    <span>Zelvo · MIT</span>
+    <a href="https://github.com/highlvmami/Zelvo/releases">Sürümler / Releases</a>
+    <a href="https://github.com/highlvmami/Zelvo/issues">Sorun bildir / Issues</a>
+  </footer>
+</div>
+<script>
+const root = document.documentElement;
+const set = l => { root.lang = l; document.getElementById('lang').textContent = l === 'tr' ? 'EN' : 'TR'; localStorage.setItem('lang', l); };
+set(localStorage.getItem('lang') || ((navigator.language || 'tr').toLowerCase().startsWith('tr') ? 'tr' : 'en'));
+document.getElementById('lang').addEventListener('click', () => set(root.lang === 'tr' ? 'en' : 'tr'));
+</script>
+</body>
+</html>

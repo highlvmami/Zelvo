@@ -94,7 +94,7 @@ function titleBarColors(priv = false): { color: string; symbolColor: string; hei
   return { color: '#00000000', symbolColor: own || (dark ? '#E5E7EB' : '#1F2937'), height: settings.get<boolean>('appearance.compact') ? 34 : 40 };
 }
 
-export function createBrowserWindow(initialUrls: string[], restore?: { url: string; pinned?: boolean; group?: string }[], crashed: { url: string; pinned?: boolean; group?: string }[] = [], extra: { adopt?: Parameters<TabManager['adopt']>[0][] } = {}): BrowserWindowContext {
+export function createBrowserWindow(initialUrls: string[], restore?: { url: string; pinned?: boolean; group?: string }[], crashed: { url: string; pinned?: boolean; group?: string }[] = [], extra: { adopt?: Parameters<TabManager['adopt']>[0][]; guest?: boolean } = {}): BrowserWindowContext {
   wireGlobals();
   const offs: (() => void)[] = [];
   const listen = (emitter: NodeJS.EventEmitter, event: string, fn: (...a: any[]) => void) => {
@@ -225,11 +225,27 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   offs.push(lock.attach({ setLocked: on => tabs.setLocked(on), send: on => send('ui:lock', on) }));
   win.webContents.on('did-finish-load', () => send('ui:lock', lock.locked));
 
+  let recording = false;
   const runAction = (action: string): void => {
     if (lock.locked && action !== 'app.quit' && action !== 'app.devtoolsUI') return;
     const wc = tabs.activeContents();
     switch (action) {
       case 'window.new': createBrowserWindow([NEWTAB_URL]); break;
+      case 'window.guest':
+        if (!settings.get<boolean>('tabs.private')) { toast(tr() ? 'Misafir penceresi için gizli sekmeler açık olmalı.' : 'Guest windows need private tabs to be turned on.'); break; }
+        createBrowserWindow([NEWTAB_URL], undefined, [], { guest: true });
+        break;
+      case 'tab.record': {
+        if (recording) { send('ui:record', 'stop'); break; }
+        const t = tabs.active();
+        if (!wc || !t || t.state.sleeping) break;
+        win.webContents.session.setDisplayMediaRequestHandler((_req, cb) => cb({ video: wc.mainFrame, audio: wc.mainFrame }));
+        recording = true;
+        send('ui:record', 'start');
+        break;
+      }
+      case 'tab.recordDone': recording = false; toast(tr() ? 'Kayıt kaydedildi.' : 'Recording saved.'); break;
+      case 'tab.recordFail': recording = false; toast(tr() ? 'Bu sekme kaydedilemedi.' : 'This tab could not be recorded.'); break;
       case 'tab.toNewWindow': if (tabs.active()) moveToWindow(tabs.active()!.id); break;
       case 'tab.new': tabs.create(NEWTAB_URL, { private: false }); send('ui:focus-address'); break;
       case 'tab.newPrivate': if (settings.get<boolean>('tabs.private')) { tabs.create(NEWTAB_URL, { private: true }); send('ui:focus-address'); } break;
@@ -560,6 +576,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   win.loadFile(path.join(app.getAppPath(), 'dist', 'ui', 'index.html'));
   ui.once('did-finish-load', () => {
     if (versionChanged()) send('ui:toast', { text: settings.get('general.language') === 'en' ? 'Zelvo was updated.' : 'Zelvo güncellendi.', action: { label: settings.get('general.language') === 'en' ? "What's new" : 'Neler yeni', id: 'open.whatsnew' }, sticky: true });
+    if (extra.guest) tabs.guest = true;
     if (extra.adopt) return extra.adopt.forEach(t => tabs.adopt(t));
     if (restore?.length) return tabs.restoreSession(restore, false);
     const urls = initialUrls.length ? initialUrls : [NEWTAB_URL];
