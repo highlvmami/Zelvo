@@ -73,7 +73,7 @@ function applySettings(s: SettingsValues): void {
   const active = mode !== 'none' || (s['search.time'] && s['search.time'] !== 'any') || (s['search.filetype'] && s['search.filetype'] !== 'any')
     || ['search.lang', 'search.country'].some(k => s[k] && s[k] !== 'any') || !!(s['search.dateFrom'] || s['search.dateTo']);
   fl.classList.toggle('on', !!active);
-  const names: Record<string, [string, string]> = { none: ['Normal', 'Normal'], lesson: ['Ders', 'Study'], code: ['Kod', 'Code'], shopping: ['Alışveriş', 'Shopping'], academic: ['Akademik', 'Academic'] };
+  const names: Record<string, [string, string]> = { none: ['Genel', 'General'], lesson: ['Okul', 'School'], work: ['İş', 'Work'], code: ['Kod', 'Code'], shopping: ['Alışveriş', 'Shopping'], academic: ['Akademik', 'Academic'] };
   $('filter-label').textContent = mode !== 'none' ? names[mode]?.[lang === 'tr' ? 0 : 1] ?? '' : '';
   fl.title = lang === 'tr' ? 'Arama filtreleri' : 'Search filters';
   applyI18n();

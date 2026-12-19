@@ -70,9 +70,27 @@ export class PanelManager {
     return { view, bounds: this.bounds };
   }
 
+  /** Wide sites (Spotify, WhatsApp) break in a narrow panel; shrink them instead of clipping. */
+  private fit(view: WebContentsView, app: PanelApp, bounds: Rect): void {
+    const wc = view.webContents;
+    if (wc.isDestroyed() || app.url.startsWith('zelvo://')) return;
+    const pref = String(settings.get('panel.scale') ?? 'auto');
+    const scale = pref === 'auto' ? Math.min(1, Math.max(0.5, bounds.width / 760)) : (Number(pref) / 100 || 1);
+    // Device emulation is per page, so the same site in an ordinary tab keeps its own size.
+    if (scale >= 0.99) return wc.disableDeviceEmulation();
+    const w = Math.round(bounds.width / scale);
+    const h = Math.round(bounds.height / scale);
+    wc.enableDeviceEmulation({ screenPosition: 'desktop', screenSize: { width: w, height: h }, viewPosition: { x: 0, y: 0 }, viewSize: { width: w, height: h }, deviceScaleFactor: 0, scale });
+  }
+
   show(id: string, bounds: Rect | null): void {
     this.current = id;
     this.bounds = bounds;
+    const app = panelApps().find(a => a.id === id);
+    if (app && bounds && bounds.width >= 50) {
+      const view = this.views.get(id) ?? this.make(app);
+      this.fit(view, app, bounds);
+    }
     this.hooks.relayout();
   }
 

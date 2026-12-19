@@ -2,7 +2,7 @@
 // Only Google's own operators and URL parameters are used; results are never scraped.
 import type { SettingsValues } from './settings';
 
-export type SearchMode = 'none' | 'lesson' | 'code' | 'shopping' | 'academic';
+export type SearchMode = 'none' | 'lesson' | 'work' | 'code' | 'shopping' | 'academic';
 
 export interface SearchFilters {
   mode: SearchMode;
@@ -11,6 +11,7 @@ export interface SearchFilters {
   blacklist: string[];
   lessonSites: string[];
   codeSites: string[];
+  workSites?: string[];
   shortcuts?: string;
   /** Result language (F1) and country (F2): 'any' or an ISO code. */
   lang?: string;
@@ -60,7 +61,7 @@ const usDate = (v: string) => `${Number(v.slice(5, 7))}/${Number(v.slice(8))}/${
 
 /** A short description of the current filters, used as the default name of a set. */
 export function describeFilters(s: Record<string, unknown>, tr: boolean): string {
-  const modes: Record<string, [string, string]> = { lesson: ['Ders', 'Study'], code: ['Kod', 'Code'], shopping: ['Alışveriş', 'Shopping'], academic: ['Akademik', 'Academic'] };
+  const modes: Record<string, [string, string]> = { lesson: ['Okul', 'School'], work: ['İş', 'Work'], code: ['Kod', 'Code'], shopping: ['Alışveriş', 'Shopping'], academic: ['Akademik', 'Academic'] };
   const i = tr ? 1 : 2;
   const parts = [
     modes[String(s['search.mode'])]?.[tr ? 0 : 1],
@@ -84,6 +85,7 @@ export function filtersFromSettings(s: SettingsValues): SearchFilters {
     blacklist: s['search.blacklistEnabled'] === false ? [] : splitList(s['search.blacklist']),
     lessonSites: splitList(s['search.lessonSites']),
     codeSites: splitList(s['search.codeSites']),
+    workSites: splitList(s['search.workSites']),
     shortcuts: String(s['search.shortcuts'] || ''),
     lang: String(s['search.lang'] || 'any'),
     country: String(s['search.country'] || 'any'),
@@ -102,6 +104,7 @@ export function buildGoogleUrl(query: string, f?: Partial<SearchFilters>): strin
   const mode = f?.mode ?? 'none';
   if (mode === 'lesson' && f?.lessonSites?.length) parts.push(siteGroup(f.lessonSites));
   if (mode === 'code' && f?.codeSites?.length) parts.push(siteGroup(f.codeSites));
+  if (mode === 'work' && f?.workSites?.length) parts.push(siteGroup(f.workSites));
   if (f?.filetype && f.filetype !== 'any') parts.push(`filetype:${f.filetype}`);
   for (const b of f?.blacklist ?? []) parts.push(`-site:${b}`);
   const params = new URLSearchParams({ q: parts.filter(Boolean).join(' ') });
@@ -119,4 +122,37 @@ export function buildGoogleUrl(query: string, f?: Partial<SearchFilters>): strin
   if (from || to) params.set('tbs', ['cdr:1', from && 'cd_min:' + usDate(from), to && 'cd_max:' + usDate(to)].filter(Boolean).join(','));
   else if (f?.time && f.time !== 'any') params.set('tbs', `qdr:${f.time}`);
   return 'https://www.google.com/search?' + params.toString();
+}
+
+/**
+ * A search typed into Google's own results page: adds the active filters the same way the address bar does.
+ * Returns null when nothing is to be added (already filtered, other kind of search, or no filters on).
+ */
+export function refilterGoogle(raw: string, f: Partial<SearchFilters>): string | null {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (!/^(www\.)?google\.[a-z.]+$/.test(u.hostname) || u.pathname !== '/search') return null;
+  const q = (u.searchParams.get('q') ?? '').trim();
+  if (!q || u.searchParams.has('tbm') || u.searchParams.has('udm')) return null;
+  const built = new URL(buildGoogleUrl(q, f));
+  if (built.hostname !== u.hostname && built.hostname !== 'www.google.com') return null;
+  if (built.pathname !== '/search') return null;
+  const bq = built.searchParams.get('q') ?? '';
+  const ops = bq.startsWith(q) ? bq.slice(q.length).trim() : '';
+  if (ops && q.includes(ops)) return null;
+  let changed = false;
+  if (ops) {
+    u.searchParams.set('q', bq);
+    changed = true;
+  }
+  for (const [k, v] of built.searchParams) {
+    if (k === 'q' || u.searchParams.has(k)) continue;
+    u.searchParams.set(k, v);
+    changed = true;
+  }
+  return changed ? u.toString() : null;
 }

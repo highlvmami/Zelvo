@@ -4,8 +4,12 @@ import { Popup, escHtml } from './popup';
 import { COOKIE_CSS, scrollbarCss } from './pagetweaks';
 
 /** F6 and I5: style sheets added to each page as it loads. */
+const ADS_CSS = '#tads, #tadsb, #bottomads, #taw, #tvcap, [data-text-ad], .commercial-unit-desktop-top, .commercial-unit-desktop-rhs, .pla-unit-container, .cu-container, div[aria-label="Ads"], div[aria-label="Reklamlar"], div[aria-label="Sponsored"], div[data-pla], [data-hveid] > .uEierd { display: none !important; }';
+
 export function styleExtras(wc: WebContents): void {
-  if (!/^(https?|file):/.test(wc.getURL())) return;
+  const url = wc.getURL();
+  if (!/^(https?|file):/.test(url)) return;
+  if (settings.get<boolean>('search.hideAds') && /^https:\/\/(www\.)?google\.[a-z.]+\/search/.test(url)) wc.insertCSS(ADS_CSS, { cssOrigin: 'user' }).catch(() => {});
   const bar = scrollbarCss(settings.get<string>('appearance.scrollbar'), settings.get<string>('appearance.accent'));
   if (bar) wc.insertCSS(bar).catch(() => {});
   if (settings.get<boolean>('privacy.hideCookieBanners')) wc.insertCSS(COOKIE_CSS, { cssOrigin: 'user' }).catch(() => {});

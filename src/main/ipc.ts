@@ -303,7 +303,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       const radio = (key: string, values: [string, string, string][]) => values.map(([v, a, b]) => ({ label: tr ? a : b, type: 'radio' as const, checked: settings.get(key) === v, click: () => settings.set(key, v) }));
       Menu.buildFromTemplate([
         { label: tr ? 'Arama modu' : 'Search mode', enabled: false },
-        ...radio('search.mode', [['none', 'Normal', 'Normal'], ['lesson', 'Ders', 'Study'], ['code', 'Kod', 'Code'], ['shopping', 'Alışveriş', 'Shopping'], ['academic', 'Akademik (Scholar)', 'Academic (Scholar)']]),
+        ...radio('search.mode', [['none', 'Genel', 'General'], ['lesson', 'Okul', 'School'], ['work', 'İş', 'Work'], ['code', 'Kod', 'Code'], ['shopping', 'Alışveriş', 'Shopping'], ['academic', 'Akademik (Scholar)', 'Academic (Scholar)']]),
         { type: 'separator' },
         { label: tr ? 'Tarih' : 'Date', submenu: radio('search.time', [['any', 'Herhangi bir zaman', 'Any time'], ['h', 'Son 1 saat', 'Past hour'], ['d', 'Son 24 saat', 'Past 24 hours'], ['w', 'Son 1 hafta', 'Past week'], ['m', 'Son 1 ay', 'Past month'], ['y', 'Son 1 yıl', 'Past year']]) },
         { label: tr ? 'İki tarih arası…' : 'Date range…', type: 'checkbox', checked: !!(settings.get('search.dateFrom') || settings.get('search.dateTo')), click: () => tabs.openInActiveOrNew('zelvo://settings/#search') },

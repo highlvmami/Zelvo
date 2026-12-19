@@ -1,6 +1,16 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v1.7.2 — Arama modları ve reklam gizleme (19.12.2026)
+----------------------------------------------------
+- Arama filtresi modları yeniden adlandırıldı: Genel, Okul (eski "Ders"), İş (yeni), Kod, Alışveriş, Akademik. İş modunun site listesi ayarlardan düzenlenir.
+- Sorun: filtre yalnızca adres çubuğundan ve yeni sekmeden yapılan aramalara uygulanıyordu. Google'ın kendi sayfasında yazılan aramalar filtresiz kalıyordu. Artık orada yazılan aramalara da aynı filtre eklenir (ör. İş modunda yalnızca iş sitelerinden sonuç gelir). Resim ve alışveriş sekmeleri ile zaten filtreli aramalar değiştirilmez.
+- Okul modunun varsayılan site listesi genişletildi. Not: mod, sonuçları yalnızca listedeki sitelerle sınırlar; nadir konularda az sonuç çıkabilir, listeyi genişlet ya da Genel moda dön.
+- Google sonuçlarındaki sponsorlu bağlantıları ve alışveriş reklamlarını gizleme (Ayarlar → Arama, varsayılan açık).
+- Yan panel: Spotify gibi geniş siteler dar panelde taşıp kesiliyordu; artık panele sığacak şekilde küçültülüyor (Ayarlar → Araçlar → Panel içindeki sitelerin ölçeği: otomatik ya da %60-100). Küçültme yalnızca panelde olur, aynı site normal sekmede etkilenmez.
+- Panelin tutma kenarı 12 piksele genişletildi ve paneli kaplamayacak şekilde yana alındı; üzerine gelince renklenir.
+- Denendi: İş modunda Google sayfasında yazılan aramanın yönlendirilmesi. Reklam gizleme gerçek bir reklamlı sayfada denenemedi; Google sayfa yapısını değiştirirse bir kısmı görünebilir.
+
 v1.7.1 — Her zaman görünen kenar çubuğu (19.12.2026)
 ----------------------------------------------------
 - Ekranın kenarında dar bir simge şeridi artık hep duruyor; yeni sekmede ve her sayfada görünür. Panel uygulamaları (notlar, WhatsApp, Spotify, eklediğin siteler) ve kısayollar (geçmiş, yer imleri, indirmeler, okuma listesi, görev yöneticisi, ayarlar) orada.

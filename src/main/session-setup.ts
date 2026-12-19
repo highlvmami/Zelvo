@@ -1,4 +1,5 @@
 import { sitePrefs } from './siteprefs';
+import { refilterGoogle, filtersFromSettings } from '../shared/search';
 import { siteOf } from '../shared/thirdparty';
 import type { WebContents } from 'electron';
 import { watchDevices } from './prompts';
@@ -43,6 +44,10 @@ export function setupSession(ses: Session, opts: { ephemeral?: boolean } = {}): 
   ses.webRequest.onBeforeRequest((details, cb) => {
     if (details.resourceType === 'mainFrame' && focus.blocks(details.url)) {
       return cb({ redirectURL: 'zelvo://error/?' + new URLSearchParams({ code: 'focus', url: details.url }) });
+    }
+    if (details.resourceType === 'mainFrame' && details.method === 'GET') {
+      const again = refilterGoogle(details.url, filtersFromSettings(settings.all()));
+      if (again) return cb({ redirectURL: again });
     }
     if (details.resourceType === 'mainFrame' && details.method === 'GET' && settings.get<boolean>('privacy.cleanLinks')) {
       const clean = cleanUrl(details.url);

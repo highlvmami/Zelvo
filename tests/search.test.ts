@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGoogleUrl, splitList, saveSet, parseSets, removeSet } from '../src/shared/search.ts';
+import { refilterGoogle } from '../src/shared/search.ts';
 
 test('plain search', () => {
   assert.equal(new URL(buildGoogleUrl('merhaba dünya', {})).searchParams.get('q'), 'merhaba dünya');
@@ -41,4 +42,15 @@ test('filter sets are saved, replaced and removed', () => {
   assert.equal(parseSets(j)[0].values['search.mode'], 'code');
   assert.equal(parseSets(removeSet(j, 'ödev')).length, 0);
   assert.equal(parseSets('bozuk').length, 0);
+});
+
+test('refilterGoogle: adds the active operators to a search typed on Google', () => {
+  const f = { mode: 'work' as const, workSites: ['linkedin.com', 'indeed.com'], lessonSites: [], codeSites: [], blacklist: ['pinterest.com'] };
+  const out = refilterGoogle('https://www.google.com/search?q=staj+ilanlari', f)!;
+  const q = new URL(out).searchParams.get('q')!;
+  assert.ok(q.includes('site:linkedin.com') && q.includes('-site:pinterest.com'));
+  assert.equal(refilterGoogle(out, f), null); // already filtered: no loop
+  assert.equal(refilterGoogle('https://www.google.com/search?q=kedi&tbm=isch', f), null);
+  assert.equal(refilterGoogle('https://example.com/search?q=kedi', f), null);
+  assert.equal(refilterGoogle('https://www.google.com/search?q=kedi', { mode: 'none', blacklist: [], lessonSites: [], codeSites: [] }), null);
 });
