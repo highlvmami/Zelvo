@@ -9,6 +9,7 @@ v1.7.2 — Arama modları ve reklam gizleme (19.12.2026)
 - Google sonuçlarındaki sponsorlu bağlantıları ve alışveriş reklamlarını gizleme (Ayarlar → Arama, varsayılan açık).
 - Yan panel: Spotify gibi geniş siteler dar panelde taşıp kesiliyordu; artık panele sığacak şekilde küçültülüyor (Ayarlar → Araçlar → Panel içindeki sitelerin ölçeği: otomatik ya da %60-100). Küçültme yalnızca panelde olur, aynı site normal sekmede etkilenmez.
 - Panelin tutma kenarı 12 piksele genişletildi ve paneli kaplamayacak şekilde yana alındı; üzerine gelince renklenir.
+- Kenar çubuğunun altında sistemin CPU ve RAM kullanımı yüzde olarak görünüyor (2 saniyede bir yenilenir; üstüne gelince Zelvo'nun kendi CPU ve RAM kullanımı yazar). Ayarlar → Araçlar'dan kapatılabilir. Yüzde 85/90 üstünde kırmızı olur.
 - Denendi: İş modunda Google sayfasında yazılan aramanın yönlendirilmesi. Reklam gizleme gerçek bir reklamlı sayfada denenemedi; Google sayfa yapısını değiştirirse bir kısmı görünebilir.
 
 v1.7.1 — Her zaman görünen kenar çubuğu (19.12.2026)

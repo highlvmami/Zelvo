@@ -46,6 +46,7 @@ Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [ver
 - Arama filtresi modları: Genel, Okul, İş (ayrıca Kod, Alışveriş, Akademik); filtre artık Google sonuç sayfasında yazdığın aramalara da uygulanır
 - Google sonuçlarındaki reklamları gizleme (açıp kapatılabilir)
 - Yan panelde geniş siteler panele sığacak şekilde küçülür, tutma kenarı kalınlaştı
+- Kenar çubuğunda CPU ve RAM kullanım yüzdeleri
 
 **v1.7.1 ile gelenler**
 - Her zaman görünen kenar çubuğu: yeni sekmede dahil her sayfada simge şeridi; sol/sağ konum, simge boyutu, yazılı etiket, hangi kısayolların olacağı ayarlardan seçilir
@@ -255,6 +256,7 @@ See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/scr
 - Search filter modes: General, School, Work (plus Code, Shopping, Academic); the filter now also applies to searches typed on Google's results page
 - Option to hide ads in Google results
 - Wide sites shrink to fit the side panel; the resize handle is thicker
+- CPU and RAM use in percent on the sidebar
 
 **New in v1.7.1**
 - Always-visible sidebar: an icon strip on every page including the new tab; position, icon size, labels and which shortcuts it holds are set in settings

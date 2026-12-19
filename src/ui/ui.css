@@ -355,3 +355,7 @@ body:not(.rail-right) #panel-host { margin-left: 0; margin-right: 12px; }
 body.rail-right #rail { order: 2; border-right: 0; border-left: 1px solid var(--border); }
 body.rail-right #sidepanel { order: 1; }
 body.focus #rail, body.locked #rail { display: none; }
+#rail .stats { display: flex; flex-direction: column; gap: 6px; align-items: center; font-size: 10px; color: var(--muted, var(--text)); padding-bottom: 2px; cursor: default; }
+#rail .stats div { display: flex; flex-direction: column; align-items: center; line-height: 1.15; opacity: .85; }
+#rail .stats b { font-size: 12px; font-weight: 650; color: var(--text); }
+#rail .stats .hot b { color: #ef4444; }

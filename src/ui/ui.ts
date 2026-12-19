@@ -846,6 +846,29 @@ const RAIL_LINKS: { key: string; action: string; icon: string; tr: string; en: s
   { key: 'panel.railSettings', action: 'open.settings', icon: 'menu', tr: 'Ayarlar', en: 'Settings' },
 ];
 const rail = $('rail');
+let statsTimer = 0;
+async function pollStats(): Promise<void> {
+  clearInterval(statsTimer);
+  const box = document.getElementById('rail-stats');
+  if (!box) return;
+  const tick = async () => {
+    const el = document.getElementById('rail-stats');
+    if (!el) return clearInterval(statsTimer);
+    if (document.hidden) return;
+    const s = await api.invoke<{ cpu: number; ram: number; appCpu: number; appRam: number; ramTotal: number }>('sys.stats');
+    if (!s) return;
+    const tr = lang === 'tr';
+    el.querySelector<HTMLElement>('[data-s=cpu] b')!.textContent = s.cpu + '%';
+    el.querySelector<HTMLElement>('[data-s=ram] b')!.textContent = s.ram + '%';
+    el.querySelector<HTMLElement>('[data-s=cpu]')!.classList.toggle('hot', s.cpu >= 85);
+    el.querySelector<HTMLElement>('[data-s=ram]')!.classList.toggle('hot', s.ram >= 90);
+    el.title = tr
+      ? `Sistem: CPU %${s.cpu}, RAM %${s.ram} (${Math.round(s.ramTotal / 1024)} GB)\nZelvo: CPU %${s.appCpu}, RAM ${s.appRam} MB`
+      : `System: CPU ${s.cpu}%, RAM ${s.ram}% (${Math.round(s.ramTotal / 1024)} GB)\nZelvo: CPU ${s.appCpu}%, RAM ${s.appRam} MB`;
+  };
+  tick();
+  statsTimer = window.setInterval(tick, 2000);
+}
 async function renderRail(): Promise<void> {
   const on = settings['panel.rail'] !== false && settings['panel.enabled'] !== false;
   rail.hidden = !on;
@@ -864,7 +887,9 @@ async function renderRail(): Promise<void> {
   }).join('');
   const links = RAIL_LINKS.filter(l => settings[l.key] !== false && (l.key !== 'panel.railTasks' || settings[l.key] === true))
     .map(l => `<button class="rb" data-action="${l.action}" title="${esc(lang === 'tr' ? l.tr : l.en)}">${icon(l.icon, 20)}${lab(lang === 'tr' ? l.tr : l.en)}</button>`).join('');
-  rail.innerHTML = apps + (apps && links ? '<div class="sep"></div>' : '') + links;
+  const stats = settings['panel.railStats'] !== false ? '<div class="grow"></div><div id="rail-stats" class="stats"><div data-s="cpu">CPU<b>–</b></div><div data-s="ram">RAM<b>–</b></div></div>' : '';
+  rail.innerHTML = apps + (apps && links ? '<div class="sep"></div>' : '') + links + stats;
+  pollStats();
   rail.querySelectorAll<HTMLImageElement>('img').forEach(img => img.addEventListener('error', () => img.replaceWith(document.createRange().createContextualFragment(icon('globe', 20)))));
 }
 rail.addEventListener('click', e => {

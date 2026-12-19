@@ -1,6 +1,7 @@
 import { readingList } from './readinglist';
 import { safety, certificateFor } from './safety';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { session, app, clipboard, dialog, ipcMain, Menu, shell, type IpcMainInvokeEvent } from 'electron';
 import { logDir } from './crashlog';
@@ -108,6 +109,28 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
   };
 
   let recordFile = '';
+  let lastCpu = os.cpus().map(c => ({ ...c.times }));
+  const systemStats = () => {
+    const now = os.cpus().map(c => ({ ...c.times }));
+    let busy = 0;
+    let total = 0;
+    now.forEach((t, i) => {
+      const p = lastCpu[i] ?? t;
+      const all = (t.user - p.user) + (t.nice - p.nice) + (t.sys - p.sys) + (t.irq - p.irq) + (t.idle - p.idle);
+      total += all;
+      busy += all - (t.idle - p.idle);
+    });
+    lastCpu = now;
+    const m = app.getAppMetrics();
+    const cores = Math.max(1, os.cpus().length);
+    return {
+      cpu: total ? Math.round((busy / total) * 100) : 0,
+      ram: Math.round(((os.totalmem() - os.freemem()) / os.totalmem()) * 100),
+      appCpu: Math.round(m.reduce((a, p) => a + p.cpu.percentCPUUsage, 0) / cores * 10) / 10,
+      appRam: Math.round(m.reduce((a, p) => a + p.memory.workingSetSize, 0) / 1024),
+      ramTotal: Math.round(os.totalmem() / 1048576),
+    };
+  };
   const uiApi: Record<string, Handler> = {
     'ready': () => ({ settings: settings.all(), tabs: tabs.snapshot(), app: appInfo(), update: updater.status, downloads: downloads.activeCount() }),
     'tabs.new': (url?: unknown) => tabs.create(str(url) || NEWTAB_URL),
@@ -173,6 +196,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       ]).popup({ window: win });
     },
     'tabs.mute': (id: unknown) => tabs.toggleMute(num(id)),
+    'sys.stats': () => systemStats(),
     'record.state': (on: unknown) => {
       if (on) {
         const dir = settings.get<string>('downloads.directory') || app.getPath('downloads');
