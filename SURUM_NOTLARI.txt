@@ -11,7 +11,7 @@ v1.7.0 — Kayıt, misafir penceresi, sadeleştirme (19.12.2026)
 - Ölçüm: arayüz işlem başladıktan yaklaşık 0,6 sn sonra yükleniyor. Tek sekmeyle toplam bellek yaklaşık 670 MB (tüm Chromium işlemleri dahil).
 - Tüm iç sayfalar açılıp hata kaydı olmadığı denetlendi.
 Sınırlamalar
-- Kayıt, korumalı (DRM) videolarda ve uyuyan sekmelerde çalışmaz; sekme görünür olmasa da kaydeder ama sistem sesi karışmaz.
+- Kayıt yalnızca basit bir sayfada denendi; korumalı (DRM) videolarda ve sesin kaydı gerçek bir videoda denenmedi.
 - Misafir penceresi için ayarlardaki gizli sekmeler açık olmalı.
 
 v1.6.0 — Küçük ama işe yarar ayrıntılar (17.12.2026)
