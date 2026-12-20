@@ -72,6 +72,12 @@ class HistoryService {
     return out;
   }
 
+  titleOf(url: string): string {
+    const list = this.store.get().entries;
+    for (let i = list.length - 1; i >= 0; i--) if (list[i].url === url) return list[i].title;
+    return '';
+  }
+
   /** Ranked matches for the address bar: frecency (visits weighted by recency). */
   suggest(query: string, limit = 6): HistoryEntry[] {
     const q = query.trim().toLowerCase();

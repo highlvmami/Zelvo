@@ -1,6 +1,17 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v1.9.0 — Ana ekran kartları ve Özelleştir paneli (20.12.2026)
+----------------------------------------------------
+- Yeni sekmede kartlar: Sık girilenler (+ ile hızlı erişime eklenir, x ile gizlenir), Sık aradıklarım, Son kapatılanlar ve "Geçen oturumu aç", Yapılacaklar, Son indirilenler. Gizli sekmede hiçbiri görünmez.
+- Arama kutusunun altında arama modu düğmeleri: Genel, Okul, İş ve Ayarlar → Arama'da eklediğin kendi modların.
+- Sağ alttaki "Özelleştir" düğmesi: 13 hazır tema, arka plan, yerleşim, kutular, kartlar (aç/kapat ve sırala), renkler, tarayıcı görünümü. Değişiklikler anında görünür; tek düğmeyle varsayılana dönülür.
+- Yeni ayarlar: renk geçişli arka plan (iki renk ve açı), sade yeni sekme, arama kutusu şekli, kutu şekli (kart, yuvarlak, çerçevesiz), kutu adları, satırdaki kutu sayısı, kart opaklığı, genişliği ve satır sayısı.
+- Yapılacaklar listesi bu bilgisayarda kalır ve yedeğe eklenebilir.
+- Düzeltildi: "Kendi renklerim" açıkken yeni sekme, ayarlar ve diğer iç sayfalarda paneller saydam kalıyordu.
+- Zaten vardı: klasörlü kısayollar (kutuyu düzenlerken klasör adı yaz), kendi resmini arka plan yapma.
+- Sınır: "Son kapatılanlar" yalnızca bu pencerede bu oturumda kapatılanları gösterir. Sık aramalar, v1.8.0'dan beri yapılan aramalardan oluşur.
+
 v1.8.0 — Kenar çubuğu, sekmeler, arama ve gizlilik geliştirmeleri (20.12.2026)
 ----------------------------------------------------
 Kenar çubuğu: sürükleyerek sıralama; sağ tık "Kendi sitemi ekle" / "Kaldır" (en fazla 10), sayfa menüsünden de eklenir; disk doluluğu ve ağ hızı (Ayarlar → Araçlar → ayrıntılı bilgi); saat ve pil; ince mod (üzerine gelince açılır).

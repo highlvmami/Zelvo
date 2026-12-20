@@ -36,6 +36,12 @@ function apply(s: SettingsValues): void {
   settings = s;
   lang = (s['general.language'] as Lang) || 'tr';
   applyTheme(s);
+  // The interface wants "r g b" numbers for these; the pages use them as whole colours.
+  if (s['appearance.customColors'] === true) {
+    const st = document.documentElement.style;
+    st.setProperty('--bg', String(s['appearance.colorFrame'] || '#1E293B'));
+    st.setProperty('--panel', String(s['appearance.colorPanel'] || '#0F172A'));
+  }
   document.querySelectorAll<HTMLElement>('[data-i18n]').forEach(el => (el.textContent = L(el.dataset.i18n as StringKey)));
   document.querySelectorAll<HTMLInputElement>('[data-i18n-ph]').forEach(el => (el.placeholder = L(el.dataset.i18nPh as StringKey)));
   for (const fn of listeners) fn(s);

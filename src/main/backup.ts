@@ -9,6 +9,7 @@ export const BACKUP_FILES: { file: string; tr: string; en: string; default: bool
   { file: 'settings.json', tr: 'Ayarlar', en: 'Settings', default: true },
   { file: 'bookmarks.json', tr: 'Yer imleri', en: 'Bookmarks', default: true },
   { file: 'tiles.json', tr: 'Yeni sekme kısayolları', en: 'New tab shortcuts', default: true },
+  { file: 'todos.json', tr: 'Yapılacaklar', en: 'To-do list', default: true },
   { file: 'notes.json', tr: 'Notlar', en: 'Notes', default: true },
   { file: 'saved-sessions.json', tr: 'Kayıtlı oturumlar', en: 'Saved sessions', default: true },
   { file: 'permissions.json', tr: 'Site izinleri', en: 'Site permissions', default: true },

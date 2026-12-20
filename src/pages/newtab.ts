@@ -1,8 +1,10 @@
 import { api, boot, onSettings, onEvent, settings, L, esc, $, hostOf } from './common';
 import { applyBackground, type BgPool } from '../shared/background';
 import { icon } from '../shared/icons';
+import { initCards, renderCards, refreshCard } from './newtab-cards';
+import { initDrawer } from './newtab-drawer';
 import { resolveInput } from '../shared/url';
-import { filtersFromSettings } from '../shared/search';
+import { filtersFromSettings, parseCustomModes } from '../shared/search';
 
 interface Tile { id: string; title: string; url: string; folder?: string; icon?: string }
 let pickedIcon = '';
@@ -43,7 +45,10 @@ function fallbackIcons(root: HTMLElement): void {
 function renderTiles(): void {
   const el = $('#tiles');
   el.hidden = settings['newtab.showTiles'] === false;
-  el.className = 'size-' + String(settings['newtab.tileSize'] || 'medium');
+  el.className = `size-${settings['newtab.tileSize'] || 'medium'} shape-${settings['newtab.tileShape'] || 'card'}${settings['newtab.tileTitles'] === false ? ' no-titles' : ''}`;
+  const cols = Number(settings['newtab.tileColumns']) || 0;
+  el.style.gridTemplateColumns = cols ? `repeat(${cols}, ${({ small: 86, large: 132 } as Record<string, number>)[String(settings['newtab.tileSize'])] ?? 104}px)` : '';
+  el.style.width = cols ? 'auto' : '';
   const folders = [...new Set(tiles.map(t => t.folder).filter(Boolean))] as string[];
   el.innerHTML = tiles.filter(t => !t.folder).map(tileHtml).join('')
     + folders.map(f => `<button class="tile folder" data-folder="${esc(f)}"><span class="ti">${icon('folder', 22)}</span><span class="tt">${esc(f)}</span></button>`).join('')
@@ -74,7 +79,28 @@ function applyLayout(): void {
   img.style.width = img.style.height = logo + 'px';
   $('#search').style.width = `min(${Number(settings['newtab.searchWidth'] || 640)}px, 86vw)`;
   document.body.classList.toggle('layout-top', settings['newtab.position'] === 'top');
+  $('#search').style.borderRadius = ({ soft: '16px', square: '4px' } as Record<string, string>)[String(settings['newtab.searchShape'])] ?? '';
+  document.body.style.setProperty('--card-alpha', `${Number(settings['newtab.cardOpacity'] ?? 80)}%`);
+  document.body.style.setProperty('--card-w', `${Number(settings['newtab.cardWidth'] ?? 280)}px`);
+  renderModes();
 }
+
+/** N5: one click changes the search mode (the same setting as the filter menu). */
+function renderModes(): void {
+  const el = $('#modes');
+  el.hidden = settings['newtab.modePicker'] === false || settings['newtab.simple'] === true;
+  const tr = settings['general.language'] !== 'en';
+  const list: [string, string][] = [['none', tr ? 'Genel' : 'General'], ['lesson', tr ? 'Okul' : 'School'], ['work', tr ? 'İş' : 'Work'],
+    ...Object.keys(parseCustomModes(String(settings['search.custom'] || ''))).map(n => ['c:' + n, n] as [string, string])];
+  const cur = String(settings['search.mode'] || 'none');
+  el.innerHTML = list.map(([v, n]) => `<button class="chip${v === cur ? ' on' : ''}" data-mode="${esc(v)}">${esc(n)}</button>`).join('');
+}
+$('#modes').addEventListener('click', e => {
+  const m = (e.target as HTMLElement).closest<HTMLElement>('[data-mode]')?.dataset.mode;
+  if (!m) return;
+  api.invoke('settings.set', 'search.mode', m);
+  $('#q').focus();
+});
 
 // A private tab's start page says what is and is not hidden.
 function showPrivate(): void {
@@ -133,7 +159,7 @@ note.addEventListener('input', () => localStorage.setItem('zelvo.note', note.val
 // G4: 1-9 open the tiles (with Alt while typing in the search box).
 addEventListener('keydown', e => {
   const n = Number(e.key);
-  if (!n || e.ctrlKey || e.metaKey || dlg.open || document.body.classList.contains('private')) return;
+  if (!n || e.ctrlKey || e.metaKey || dlg.open || !$('#drawer').hidden || document.body.classList.contains('private')) return;
   if (!e.altKey && (e.target as HTMLElement).closest('input, textarea')) return;
   const t = $('#tiles').querySelectorAll<HTMLAnchorElement>('a.tile')[n - 1];
   if (!t) return;
@@ -216,10 +242,14 @@ onSettings(() => {
   paintBg();
   applyLayout();
   renderTiles();
-  note.hidden = settings['newtab.note'] !== true || document.body.classList.contains('private');
+  renderCards();
+  note.hidden = settings['newtab.note'] !== true || settings['newtab.simple'] === true || document.body.classList.contains('private');
   note.placeholder = settings['general.language'] === 'en' ? 'Quick note…' : 'Hızlı not…';
 });
-onEvent(name => name === 'tiles' && loadTiles());
+onEvent(name => {
+  if (name === 'tiles') loadTiles();
+  refreshCard(name);
+});
 $('#search').addEventListener('submit', e => {
   e.preventDefault();
   const q = $<HTMLInputElement>('#q').value.trim();
@@ -228,6 +258,10 @@ $('#search').addEventListener('submit', e => {
 (async () => {
   await boot();
   if (await api.invoke<boolean>('page.private')) showPrivate();
+  else {
+    initCards();
+    initDrawer();
+  }
   pool = await api.invoke<BgPool>('bg.pool');
   paintBg();
   applyLayout();

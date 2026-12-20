@@ -1,3 +1,4 @@
+import { todos, previousSession } from './todos';
 import { splitList } from '../shared/search';
 import { searches } from './searches';
 import { readingList } from './readinglist';
@@ -123,6 +124,7 @@ app.whenReady().then(() => {
   bookmarks.init();
   downloads.init();
   sessions.init();
+  todos.init();
   tiles.init();
   readingList.init();
   searches.init();
@@ -158,6 +160,8 @@ app.whenReady().then(() => {
   setupSession(session.fromPartition(PRIVATE_PARTITION), { ephemeral: true });
   // After a crash, offer the tabs from last time (unless they are being restored anyway).
   const crashed = wasUnclean && !restoreItems().length && !urlsFromArgv(process.argv).length ? (sessionStore.get().tabs ?? []) : [];
+  // N3: the new tab page can reopen them later.
+  if (!restoreItems().length) previousSession.tabs = (sessionStore.get().tabs ?? []).filter(t => /^(https?|file):/.test(t.url));
   registerIpc();
   onWindowCreated(watchWindow);
   createBrowserWindow(startupUrls(), restoreItems(), crashed.filter(t => /^(https?|file):/.test(t.url)));
@@ -216,6 +220,7 @@ function flushAll(): void {
   bookmarks.flush();
   downloads.flush();
   sessions.flush();
+  todos.flush();
   tiles.flush();
   readingList.flush();
   searches.flush();

@@ -1,3 +1,4 @@
+import { todos, previousSession } from './todos';
 import { readingList } from './readinglist';
 import { safety, certificateFor } from './safety';
 import fs from 'node:fs';
@@ -905,6 +906,16 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     },
     'sessions.rename': (id: unknown, name: unknown) => sessions.rename(str(id, 100), str(name, 80)),
     'sessions.remove': (id: unknown) => sessions.remove(str(id, 100)),
+    'todos.list': () => todos.list(),
+    'todos.add': (text: unknown) => todos.add(str(text, 200)),
+    'todos.toggle': (id: unknown) => todos.toggle(str(id, 100)),
+    'todos.remove': (id: unknown) => todos.remove(id ? str(id, 100) : ''),
+    'closed.list': () => ({ urls: [...new Set(tabs.recentlyClosed())].slice(0, 8).map(url => ({ url, title: history.titleOf(url) })), session: previousSession.tabs.length }),
+    'closed.session': () => {
+      const list = previousSession.tabs;
+      previousSession.tabs = [];
+      tabs.restoreSession(list, false);
+    },
     'tiles.list': () => tiles.list(),
     'tiles.add': (title: unknown, url: unknown, folder: unknown, icon: unknown) => tiles.add(str(title, 80), resolveInput(str(url)).url, str(folder, 40), str(icon ?? '', 200_000)),
     'tiles.update': (id: unknown, title: unknown, url: unknown, folder: unknown, icon: unknown) => tiles.update(str(id, 100), str(title, 80), resolveInput(str(url)).url, str(folder, 40), str(icon ?? '', 200_000)),
@@ -969,6 +980,7 @@ export function registerIpc(): void {
   updater.on('status', s => broadcast('update', s));
   sessions.on('change', () => broadcast('sessions'));
   tiles.on('change', () => broadcast('tiles'));
+  todos.on('change', () => broadcast('todos'));
   permissions.onChange = () => broadcast('permissions');
   notes.on('change', (id: string) => broadcast('notes', id));
   watcher.on('change', () => broadcast('watch'));

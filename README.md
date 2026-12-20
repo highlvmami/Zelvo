@@ -42,6 +42,12 @@ Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [ver
 
 ### Özellikler (şu an çalışanlar — v1.1)
 
+**v1.9.0 ile gelenler**
+- Yeni sekmede kartlar: sık girilenler, sık aradıklarım, son kapatılanlar (ve "geçen oturumu aç"), yapılacaklar, son indirilenler. Her biri kapatılabilir ve sıralanabilir; gizli sekmede hiçbiri görünmez
+- Arama kutusunun altında arama modu düğmeleri (Genel, Okul, İş ve kendi modların)
+- Yeni sekmedeki "Özelleştir" paneli: hazır temalar, arka plan (görsel, kendi resmin, düz renk, renk geçişi), yerleşim, kutu ve kart görünümü, renkler, sekme şekli, yazı tipi
+- Sade mod: yalnızca arama kutusu ve hızlı erişim kutuları
+
 **v1.8.0 ile gelenler**
 - Kenar çubuğu: sürükleyerek sıralama, kendi sitesini ekleme (sağ tık), disk ve ağ hızı, saat ve pil, ince ve üzerine gelince açılan mod
 - Sekmeler: siteye göre gruplama, siteye ya da başlığa göre sıralama, kapatılan pencereyi geri açma, sağ tıkla "Notlara ekle"
@@ -262,6 +268,12 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png), [setup wizard](docs/screenshots/welcome.png), [data and profiles](docs/screenshots/data-profiles.png), [gestures](docs/screenshots/gestures.png)).
 
 ### Features (working today — v1.1)
+
+**New in v1.9.0**
+- Cards on the new tab page: most visited, frequent searches, recently closed (with "reopen last session"), to-do, recent downloads. Each can be turned off and reordered; private tabs show none
+- Search mode buttons under the search box (General, School, Work and your own modes)
+- "Customize" drawer on the new tab page: theme presets, background (image, your own picture, solid colour, gradient), layout, tile and card look, colours, tab shape, font
+- Simple mode: only the search box and the quick access tiles
 
 **New in v1.8.0**
 - Sidebar: drag to reorder, add your own site (right-click), disk and network speed, clock and battery, thin auto-hide mode

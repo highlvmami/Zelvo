@@ -44,6 +44,7 @@ export function applyBackground(root: HTMLElement, s: SettingsValues, pool?: BgP
   const url = urlFor(pick.kind, pick.id);
   const isVideo = VIDEO_RE.test(pick.id);
   const fit = String(s['background.fit']);
+  const gradient = s['background.source'] === 'gradient';
   const blur = Number(s['background.blur']) || 0;
   const bright = Number(s['background.brightness']) || 100;
 
@@ -72,8 +73,8 @@ export function applyBackground(root: HTMLElement, s: SettingsValues, pool?: BgP
     return;
   }
   video?.remove();
-  img.style.backgroundImage = url ? `url("${url}")` : 'none';
-  img.style.backgroundSize = fit === 'cover' ? 'cover' : fit === 'contain' ? 'contain' : fit === 'stretch' ? '100% 100%' : 'auto';
+  img.style.backgroundImage = gradient ? `linear-gradient(${Number(s['background.angle'] ?? 135)}deg, ${s['background.color'] || '#1E293B'}, ${s['background.color2'] || '#5B5FEF'})` : url ? `url("${url}")` : 'none';
+  img.style.backgroundSize = gradient ? 'cover' : fit === 'cover' ? 'cover' : fit === 'contain' ? 'contain' : fit === 'stretch' ? '100% 100%' : 'auto';
   img.style.backgroundRepeat = fit === 'tile' ? 'repeat' : 'no-repeat';
   img.style.backgroundPosition = fit === 'tile' ? 'top left' : 'center';
 }

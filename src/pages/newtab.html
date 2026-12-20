@@ -15,9 +15,13 @@
       <span class="sicon"></span>
       <input id="q" name="q" data-i18n-ph="addressPlaceholder" autofocus spellcheck="false" />
     </form>
+    <div id="modes" class="chips"></div>
     <div id="tiles"></div>
+    <div id="cards"></div>
     <textarea id="note" maxlength="4000" spellcheck="false" hidden></textarea>
   </main>
+  <button id="customize" class="btn" hidden></button>
+  <aside id="drawer" hidden><header><h2 id="dr-title"></h2><button class="icon-btn" id="dr-close"></button></header><div id="dr-body"></div></aside>
   <dialog id="tile-dlg">
     <form method="dialog" id="tile-form">
       <input id="t-title" data-i18n-ph="title" maxlength="80" />

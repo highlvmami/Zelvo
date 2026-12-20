@@ -2,6 +2,7 @@ import { parseSets, saveSet, removeSet, SET_KEYS } from '../shared/search';
 import { api, boot, onSettings, onEvent, settings, lang, L, esc, $ } from './common';
 import { applyBackground } from '../shared/background';
 import { icon } from '../shared/icons';
+import { PRESETS } from '../shared/presets';
 import { CATEGORIES, SETTINGS, DETAIL_KEYS, searchSettings, type CategoryId, type SettingDef } from '../shared/settings';
 import type { UpdateStatus } from '../shared/types';
 
@@ -148,22 +149,6 @@ const PERM_NAMES: Record<string, [string, string]> = {
 
 let cookies: { domain: string; n: number }[] = [];
 
-// P1: ready-made looks. Each one only sets ordinary appearance settings.
-const PRESETS: [string, string, string, string, boolean][] = [
-  ['Zelvo', 'Zelvo', 'system', '#5B5FEF', true],
-  ['Gece', 'Night', 'dark', '#818CF8', true],
-  ['Orman', 'Forest', 'dark', '#10B981', true],
-  ['Gün batımı', 'Sunset', 'light', '#F97316', true],
-  ['Gül', 'Rose', 'light', '#E11D48', true],
-  ['Okyanus', 'Ocean', 'dark', '#06B6D4', true],
-  ['Sade', 'Plain', 'light', '#334155', false],
-  ['Lavanta', 'Lavender', 'light', '#8B5CF6', true],
-  ['Nane', 'Mint', 'light', '#14B8A6', true],
-  ['Kehribar', 'Amber', 'dark', '#F59E0B', true],
-  ['Vişne', 'Cherry', 'dark', '#F43F5E', true],
-  ['Gök', 'Sky', 'light', '#0EA5E9', true],
-  ['Kömür', 'Charcoal', 'dark', '#94A3B8', false],
-];
 const presetWidgets = () => `<div class="row col"><div class="lbl"><div>${lang === 'tr' ? 'Hazır temalar' : 'Theme presets'}</div></div><div style="display:flex;gap:8px;flex-wrap:wrap">${PRESETS.map((p, i) => `<button class="btn" data-act="preset" data-o="${i}"><span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${p[3]};margin-right:6px"></span>${lang === 'tr' ? p[0] : p[1]}</button>`).join('')}</div></div>`;
 
 function setWidgets(): string {
@@ -246,7 +231,7 @@ function rowHtml(def: SettingDef, q: string): string {
   // These are edited through the gallery widgets instead.
   if (def.key === 'background.builtin' || def.key === 'background.custom') return '';
   const text = def[lang];
-  const depOff = !q && ((def.dependsOn && settings[def.dependsOn] === false) || (def.key === 'background.color' && settings['background.source'] !== 'color'));
+  const depOff = !q && ((def.dependsOn && settings[def.dependsOn] === false) || (def.key === 'background.color' && settings['background.source'] !== 'color' && settings['background.source'] !== 'gradient') || ((def.key === 'background.color2' || def.key === 'background.angle') && settings['background.source'] !== 'gradient'));
   return `<div class="row${depOff ? ' hidden-dep' : ''}" data-row="${esc(def.key)}">
     <div class="lbl"><div>${highlight(text.label, q)}</div>${text.desc ? `<div class="d">${highlight(text.desc, q)}</div>` : ''}${def.restart ? `<div class="r">${esc(L('restartNeeded'))}</div>` : ''}</div>
     <div class="ctl">${control(def)}</div></div>`;
