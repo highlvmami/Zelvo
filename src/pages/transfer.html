@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    .step { padding: 16px 20px; margin-bottom: 14px; }
+    .step h2 { margin: 0 0 6px; font-size: 16px; display: flex; gap: 10px; align-items: center; }
+    .step h2 i { font-style: normal; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; display: inline-grid; place-items: center; font-size: 13px; }
+    .step p { margin: 4px 0 10px; opacity: .8; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0 12px; }
+    .msg { margin-left: 10px; opacity: .8; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="page-head"><h1 id="h"></h1></div>
+    <div class="card step"><h2><i>1</i><span id="t1"></span></h2><p id="p1"></p><div class="chips" id="chips"></div><button class="btn primary" id="export"></button><span class="msg" id="m1"></span></div>
+    <div class="card step"><h2><i>2</i><span id="t2"></span></h2><p id="p2"></p></div>
+    <div class="card step"><h2><i>3</i><span id="t3"></span></h2><p id="p3"></p><button class="btn" id="import"></button><span class="msg" id="m3"></span></div>
+  </div>
+  <script src="transfer.js"></script>
+</body>
+</html>

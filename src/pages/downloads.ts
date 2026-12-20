@@ -1,4 +1,4 @@
-import { api, boot, onSettings, onEvent, settings, L, esc, $, formatBytes, dayLabel } from './common';
+import { api, boot, onSettings, onEvent, settings, lang, L, esc, $, formatBytes, dayLabel } from './common';
 import { icon } from '../shared/icons';
 import type { DownloadInfo } from '../shared/types';
 
@@ -14,7 +14,7 @@ function stateText(d: DownloadInfo): string {
       const pct = d.total ? Math.round((d.received / d.total) * 100) + '% · ' : '';
       return `${pct}${formatBytes(d.received)}${d.total ? ' / ' + formatBytes(d.total) : ''}${d.speed ? ' · ' + formatBytes(d.speed) + '/s' : ''}`;
     }
-    case 'paused': return `${L('paused')} · ${formatBytes(d.received)}${d.total ? ' / ' + formatBytes(d.total) : ''}`;
+    case 'paused': if (d.scheduledFor) return (lang === 'tr' ? 'Planlandı: ' : 'Scheduled: ') + new Date(d.scheduledFor).toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }); return `${L('paused')} · ${formatBytes(d.received)}${d.total ? ' / ' + formatBytes(d.total) : ''}`;
     case 'completed': return `${L('completed')} · ${formatBytes(d.total || d.received)}`;
     case 'cancelled': return L('cancelled');
     default: return L('interrupted');

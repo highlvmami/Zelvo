@@ -3,7 +3,7 @@ import { app, type WebContents } from 'electron';
 import { JsonStore } from './store';
 
 // L6: zoom, font and text size remembered per site.
-export interface SitePref { zoom?: number; font?: string; size?: number; css?: string; noJs?: boolean; noImages?: boolean }
+export interface SitePref { zoom?: number; font?: string; size?: number; css?: string; noJs?: boolean; noImages?: boolean; color?: string }
 
 export const FONTS: { id: string; tr: string; en: string; css: string }[] = [
   { id: 'sans', tr: 'Sade (Segoe UI)', en: 'Sans (Segoe UI)', css: '"Segoe UI", system-ui, sans-serif' },
@@ -46,6 +46,7 @@ class SitePrefs {
       if (!p.css) delete p.css;
       if (!p.noJs) delete p.noJs;
       if (!p.noImages) delete p.noImages;
+      if (!p.color) delete p.color;
       if (Object.keys(p).length) d[h] = p;
       else delete d[h];
     });

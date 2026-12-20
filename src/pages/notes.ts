@@ -70,6 +70,11 @@ $('#del').addEventListener('click', async () => {
   notes = await api.invoke<Note[]>('notes.list');
   render();
 });
+$('#export').addEventListener('click', async () => {
+  flush();
+  const ok = await api.invoke('notes.export');
+  $('#state').textContent = ok ? T('Dışa aktarıldı', 'Exported') : T('Dışa aktarılmadı', 'Not exported');
+});
 $('#link').addEventListener('click', async () => {
   const p = await api.invoke<{ title: string; url: string } | null>('notes.pageLink');
   if (!p) return;
@@ -89,6 +94,7 @@ onEvent(async (name, id) => {
 onSettings(() => {
   document.title = T('Notlar', 'Notes');
   $<HTMLInputElement>('#find').placeholder = T('Notlarda ara', 'Search notes');
+  $('#export').textContent = T('Markdown olarak kaydet', 'Save as Markdown');
   $('#new').innerHTML = `${icon('plus')} ${esc(T('Yeni', 'New'))}`;
   $('#back').innerHTML = `${icon('back')} ${esc(T('Notlar', 'Notes'))}`;
   $('#link').innerHTML = `${icon('globe')} ${esc(T('Sayfayı ekle', 'Add page'))}`;

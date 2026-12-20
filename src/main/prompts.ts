@@ -43,6 +43,13 @@ function ask(wc: WebContents | undefined, title: string, body: string, height: n
   });
 }
 
+/** E3: asks for one password, hidden. Resolves with the text or null. */
+export async function askPassword(wc: WebContents | undefined, title: string, text: string): Promise<string | null> {
+  const t = tr();
+  const v = await ask(wc, title, `<p>${escHtml(text)}</p><input type="password" name="pw" autocomplete="off" /><div class="row"><button type="button" data-cancel>${t ? 'Vazgeç' : 'Cancel'}</button><button>${t ? 'Tamam' : 'OK'}</button></div>`, 190);
+  return v && typeof v.pw === 'string' ? v.pw : null;
+}
+
 const waiting = new Map<string, Promise<Record<string, string> | null>>();
 
 /** H1: sites and proxies that ask for a user name and password. */

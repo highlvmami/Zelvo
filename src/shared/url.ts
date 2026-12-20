@@ -27,7 +27,7 @@ function isLikelyHost(text: string): boolean {
 export function resolveInput(raw: string, filters?: Partial<SearchFilters>): ResolvedInput {
   const text = raw.trim();
   if (!text) return { kind: 'url', url: 'zelvo://newtab/' };
-  const short = filters?.shortcuts ? expandShortcut(text, filters.shortcuts) : null;
+  const short = filters ? expandShortcut(text, filters.shortcuts ?? '') : null;
   if (short) return { kind: 'url', url: short };
 
   // Windows drive path

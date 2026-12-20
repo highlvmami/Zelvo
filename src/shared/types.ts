@@ -68,6 +68,8 @@ export type DownloadState = 'progressing' | 'paused' | 'completed' | 'cancelled'
 
 export interface DownloadInfo {
   id: string;
+  /** F2: when a held download will start (ms), if it waits for the night schedule. */
+  scheduledFor?: number;
   url: string;
   filename: string;
   savePath: string;

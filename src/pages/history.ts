@@ -80,7 +80,7 @@ async function load(reset = true): Promise<void> {
 // E4-E6: one day, the last hour, and the most visited sites.
 const tools = document.createElement('div');
 tools.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px';
-tools.innerHTML = '<input type="date" id="day" class="btn" /><button class="btn" id="hour"></button><button class="btn" id="top"></button>';
+tools.innerHTML = '<input type="date" id="day" class="btn" /><button class="btn" id="hour"></button><button class="btn" id="top"></button><button class="btn" id="srch"></button>';
 list.before(tools);
 const dayBox = tools.querySelector<HTMLInputElement>('#day')!;
 dayBox.addEventListener('change', () => load());
@@ -94,7 +94,30 @@ tools.querySelector('#top')!.addEventListener('click', async () => {
   done = true;
   list.innerHTML = sites.length ? `<div class="card">${sites.map((s, i) => `<div class="list-row"><span class="time">${i + 1}</span><div class="main"><div class="t" data-open="${esc(s.url)}">${esc(s.title || s.url)}</div><div class="u">${esc(s.url)} · ${s.score} ${lang === 'tr' ? 'ziyaret' : 'visits'}</div></div></div>`).join('')}</div>` : `<div class="empty">${esc(L('empty'))}</div>`;
 });
+// C3: what was searched on Google, most often first.
+tools.querySelector('#srch')!.addEventListener('click', async () => {
+  const terms = await api.invoke<{ q: string; n: number }[]>('searches.top');
+  done = true;
+  const tr = lang === 'tr';
+  list.innerHTML = terms.length
+    ? `<div class="card"><div class="list-row"><div class="main"><div class="u">${tr ? 'Bu bilgisayarda tutulur. Gizli sekmeler kaydedilmez.' : 'Kept on this computer. Private tabs are not saved.'}</div></div><button class="btn ghost danger" data-sclear>${tr ? 'Hepsini sil' : 'Delete all'}</button></div>${terms.map(s => `<div class="list-row" data-q="${esc(s.q)}"><div class="main"><div class="t" data-search>${esc(s.q)}</div><div class="u">${s.n} ${tr ? 'kez' : 'times'}</div></div><button class="icon-btn" data-sremove>${icon('trash')}</button></div>`).join('')}</div>`
+    : `<div class="empty">${esc(L('empty'))}</div>`;
+});
+list.addEventListener('click', async e => {
+  const t = e.target as HTMLElement;
+  const row = t.closest<HTMLElement>('[data-q]');
+  if (t.closest('[data-search]') && row) return void api.invoke('nav.open', 'https://www.google.com/search?q=' + encodeURIComponent(row.dataset.q!), false);
+  if (t.closest('[data-sremove]') && row) {
+    await api.invoke('searches.remove', row.dataset.q);
+    return void tools.querySelector<HTMLElement>('#srch')!.click();
+  }
+  if (t.closest('[data-sclear]') && confirm(lang === 'tr' ? 'Arama geçmişi silinsin mi?' : 'Delete the search history?')) {
+    await api.invoke('searches.clear');
+    tools.querySelector<HTMLElement>('#srch')!.click();
+  }
+});
 onSettings(() => {
+  tools.querySelector('#srch')!.textContent = lang === 'tr' ? 'Aramalarım' : 'My searches';
   tools.querySelector('#hour')!.textContent = lang === 'tr' ? 'Son 1 saati sil' : 'Delete last hour';
   tools.querySelector('#top')!.textContent = lang === 'tr' ? 'En çok ziyaret edilenler' : 'Most visited';
 });

@@ -103,8 +103,33 @@ class DownloadService extends EventEmitter {
     this.track(item, info, false);
   }
 
+  /** F1: items held back for a moment to keep to the speed limit. */
+  private throttled = new Set<string>();
+  private limitBase = new Map<string, { t: number; b: number }>();
+
+  /** F2: the next time of day HH:MM, as ms. */
+  private nextAt(hhmm: string): number {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
+    const d = new Date();
+    d.setHours(m ? Math.min(23, Number(m[1])) : 2, m ? Math.min(59, Number(m[2])) : 0, 0, 0);
+    if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  }
+
   private track(item: DownloadItem, info: DownloadInfo, resumed: boolean): void {
     const id = info.id;
+    // F2: a download started while the night schedule is on waits until that time.
+    if (!resumed && settings.get<boolean>('downloads.scheduleOn') && item.getURL().startsWith('http')) {
+      const at = this.nextAt(settings.get<string>('downloads.scheduleAt'));
+      info.scheduledFor = at;
+      item.pause();
+      const timer = setTimeout(() => {
+        info.scheduledFor = undefined;
+        if (this.live.get(id) === item && item.isPaused() && item.canResume()) item.resume();
+        this.emit('change');
+      }, at - Date.now());
+      timer.unref();
+    }
     this.live.set(id, item);
     const remember = () => {
       info.urlChain = item.getURLChain();
@@ -126,7 +151,25 @@ class DownloadService extends EventEmitter {
       if (info.savePath) info.filename = path.basename(info.savePath);
       info.received = item.getReceivedBytes();
       info.total = item.getTotalBytes();
-      info.state = state === 'interrupted' ? 'interrupted' : item.isPaused() ? 'paused' : 'progressing';
+      info.state = state === 'interrupted' ? 'interrupted' : item.isPaused() && !this.throttled.has(id) ? 'paused' : 'progressing';
+      // F1: keep to the speed limit by pausing for the time the extra bytes would have taken.
+      const limit = (settings.get<number>('downloads.speedLimit') || 0) * 1024;
+      if (limit > 0 && state === 'progressing' && !item.isPaused() && !info.scheduledFor) {
+        const nowT = Date.now();
+        const base = this.limitBase.get(id) ?? { t: nowT, b: item.getReceivedBytes() };
+        this.limitBase.set(id, base);
+        const got = item.getReceivedBytes() - base.b;
+        const allowed = (limit * (nowT - base.t)) / 1000;
+        if (got > allowed + 65536) {
+          const wait = Math.min(5000, ((got - allowed) / limit) * 1000);
+          this.throttled.add(id);
+          item.pause();
+          setTimeout(() => {
+            if (this.throttled.delete(id) && this.live.get(id) === item && item.canResume()) item.resume();
+          }, wait);
+        }
+        if (nowT - base.t > 10_000) this.limitBase.set(id, { t: nowT, b: item.getReceivedBytes() });
+      } else this.limitBase.delete(id);
       info.canResume = item.canResume();
       const now = Date.now();
       const prev = this.lastBytes.get(id);
@@ -143,6 +186,9 @@ class DownloadService extends EventEmitter {
       info.canResume = false;
       this.live.delete(id);
       this.lastBytes.delete(id);
+      this.throttled.delete(id);
+      this.limitBase.delete(id);
+      info.scheduledFor = undefined;
       this.store.update(() => {});
       this.emit('change');
       this.emit('done', info);
@@ -183,6 +229,7 @@ class DownloadService extends EventEmitter {
   }
 
   pause(id: string): void {
+    this.throttled.delete(id);
     this.live.get(id)?.pause();
   }
 

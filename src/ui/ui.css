@@ -359,3 +359,9 @@ body.focus #rail, body.locked #rail { display: none; }
 #rail .stats div { display: flex; flex-direction: column; align-items: center; line-height: 1.15; opacity: .85; }
 #rail .stats b { font-size: 12px; font-weight: 650; color: var(--text); }
 #rail .stats .hot b { color: #ef4444; }
+#rail .clock { display: flex; flex-direction: column; align-items: center; font-size: 10px; line-height: 1.2; padding-bottom: 6px; }
+#rail .clock b { font-size: 13px; }
+body.rail-auto #rail { width: 8px; overflow: hidden; padding-left: 0; padding-right: 0; transition: width .12s; }
+body.rail-auto #rail > * { opacity: 0; }
+body.rail-auto #rail:hover { width: calc(var(--rail) + 12px); }
+body.rail-auto #rail:hover > * { opacity: 1; }

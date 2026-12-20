@@ -1,6 +1,19 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v1.8.0 — Kenar çubuğu, sekmeler, arama ve gizlilik geliştirmeleri (20.12.2026)
+----------------------------------------------------
+Kenar çubuğu: sürükleyerek sıralama; sağ tık "Kendi sitemi ekle" / "Kaldır" (en fazla 10), sayfa menüsünden de eklenir; disk doluluğu ve ağ hızı (Ayarlar → Araçlar → ayrıntılı bilgi); saat ve pil; ince mod (üzerine gelince açılır).
+Sekmeler: siteye göre gruplama, siteye / başlığa göre sıralama (yalnızca sabitlenmemiş, gruba girmemiş sekmeler), kapatılan pencereyi geri açma (Ctrl+Alt+Shift+T), sağ tık "Notlara ekle" (seçili yazı + adres not olur).
+Arama: Okul/İş/Genel kısayolları Ctrl+Alt+1/2/3; kendi arama modların (Ayarlar → Arama, "Ad: site, site; Ad2: site"); arama geçmişi ve sık aranlar (Geçmiş → Aramalarım, tek tek ya da hepsini sil; gizli sekmedeki aramalar kaydedilmez); adres çubuğunda yt, maps, harita, çeviri, translate, w, gh kısayolları (kendi kısayolların öncelikli).
+Okuma listesi etiketleri ve süzgeç; notlar "Markdown olarak kaydet".
+Gizlilik: şifre sayfasında sağlık özeti (zayıf / tekrar eden, sadece sorunluları göster); kilit parolası varsa kilitli sekmenin kilidi parolayla açılır (ayarla kapatılabilir); "Çıkışta verisi silinecek siteler" (çerez + site verisi, geri kalan siteler korunur).
+İndirmeler: hız sınırı (KB/sn) ve "belirli saatte başlat". Hız sınırı indirmeyi kısa aralarla durdurup sürdürerek sağlar; yerel testte 3 MB'lık dosya 300 KB/sn sınırıyla 7,6 sn sürdü (sınırsız 2,4 sn) — yani yaklaşık. Zamanlanmış indirmede sunucu bekleme sırasında bağlantıyı keserse indirme hata verebilir; İndirmeler sayfasından sürdür.
+Görünüm: Tema → "Saate göre" (başlangıç/bitiş saati ayarlanır); sekme sağ tık → "Bu sitenin rengi"; Arayüz boyutu %80–150 (sayfa içeriği etkilenmez).
+Bakım: Hata kaydını tek dosya olarak kaydet (Ayarlar → Gelişmiş); Araçlar → "Başka bilgisayara taşı" sihirbazı (yedek al, kur, geri yükle); portable sürüm artık GitHub'da yeni sürümü kendisi bulur ve yeni Zelvo-Portable-X.exe dosyasını yanına indirip başlatır (yönetici izni gerekmez).
+Zaten vardı (yeniden eklenmedi): sabitlenmiş sekmelerin yalnızca simge olması, kopya sekmeleri kapatma, kalıcı vurgulama, site izinlerini listeleme/silme (Ayarlar → Gizlilik).
+Denendi (gizli pencerede): kenar çubuğu sırası, site ekleme, ince mod, istatistik/saat, gruplama ve başlığa göre sıralama, özel arama modu, tema, arayüz boyutu, indirme hız sınırı ve zamanlama, okuma etiketi, taşıma sayfası. Denenemedi: kenar çubuğunun görünüşü (ekran görüntüsü), çıkışta site verisi silme, portable güncellemenin gerçek bir sürüm yayınlanana kadar uçtan uca çalışması, kilitli sekme parola penceresi.
+
 v1.7.2 — Arama modları ve reklam gizleme (19.12.2026)
 ----------------------------------------------------
 - Arama filtresi modları yeniden adlandırıldı: Genel, Okul (eski "Ders"), İş (yeni), Kod, Alışveriş, Akademik. İş modunun site listesi ayarlardan düzenlenir.

@@ -1,3 +1,5 @@
+import { askPassword } from './prompts';
+import { searches } from './searches';
 import fs from 'node:fs';
 import path from 'node:path';
 import { adblock } from './adblock';
@@ -6,7 +8,7 @@ import { PanelManager } from './panel';
 import { focus } from './focus';
 import { stats } from './stats';
 import { captureFull, captureVisible, extractArticle, putHandoff, qrSvg } from './pagetools';
-import { dialog, app, BrowserWindow, Menu, nativeTheme, screen, type WebContents } from 'electron';
+import { dialog, app, BrowserWindow, Menu, nativeTheme, screen, type WebContents, session } from 'electron';
 import { JsonStore } from './store';
 import { Popup, escHtml } from './popup';
 import { openPeek } from './peek';
@@ -56,6 +58,8 @@ export interface BrowserWindowContext {
 
 /** Open windows. The last focused one is at the end. */
 export const windows: BrowserWindowContext[] = [];
+/** B3: tabs of windows that were closed while another window stayed open, newest last. */
+const closedWindows: string[][] = [];
 export const current = (): BrowserWindowContext | undefined => windows[windows.length - 1];
 let onCreated: (c: BrowserWindowContext) => void = () => {};
 export const onWindowCreated = (fn: (c: BrowserWindowContext) => void): void => void (onCreated = fn);
@@ -91,7 +95,7 @@ export const recordingKeys = new Set<number>();
 function titleBarColors(priv = false): { color: string; symbolColor: string; height: number } {
   const dark = priv || nativeTheme.shouldUseDarkColors;
   const own = !priv && settings.get<boolean>('appearance.customColors') ? settings.get<string>('appearance.colorText') : '';
-  return { color: '#00000000', symbolColor: own || (dark ? '#E5E7EB' : '#1F2937'), height: settings.get<boolean>('appearance.compact') ? 34 : 40 };
+  return { color: '#00000000', symbolColor: own || (dark ? '#E5E7EB' : '#1F2937'), height: Math.round((settings.get<boolean>('appearance.compact') ? 34 : 40) * (settings.get<number>('appearance.uiScale') || 100) / 100) };
 }
 
 export function createBrowserWindow(initialUrls: string[], restore?: { url: string; pinned?: boolean; group?: string }[], crashed: { url: string; pinned?: boolean; group?: string }[] = [], extra: { adopt?: Parameters<TabManager['adopt']>[0][]; guest?: boolean } = {}): BrowserWindowContext {
@@ -143,7 +147,12 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   };
   win.on('resize', saveState);
   win.on('move', saveState);
-  win.on('close', () => stateStore.flush());
+  win.on('close', () => {
+    stateStore.flush();
+    const urls = tabs.urls();
+    if (windows.length > 1 && !tabs.guest && urls.length) closedWindows.push(urls.slice(0, 60));
+    if (closedWindows.length > 5) closedWindows.shift();
+  });
 
   const ui = win.webContents;
   const send = (channel: string, ...args: unknown[]) => {
@@ -274,6 +283,39 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
         captureVisible(wc).then(s => tabs.create('zelvo://picker/?id=' + putHandoff(s), { afterId: t.id })).catch(() => toast(tr() ? 'Sayfanın görüntüsü alınamadı.' : 'Could not capture the page.'));
         break;
       }
+      case 'window.reopen': {
+        const urls = closedWindows.pop();
+        if (urls) createBrowserWindow(urls);
+        else toast(tr() ? 'Geri açılacak pencere yok.' : 'No closed window to reopen.');
+        break;
+      }
+      case 'search.modeNone': case 'search.modeLesson': case 'search.modeWork': {
+        const m = action === 'search.modeNone' ? 'none' : action === 'search.modeLesson' ? 'lesson' : 'work';
+        settings.set('search.mode', m);
+        toast((tr() ? 'Arama modu: ' : 'Search mode: ') + (m === 'none' ? (tr() ? 'Genel' : 'General') : m === 'lesson' ? (tr() ? 'Okul' : 'School') : (tr() ? 'İş' : 'Work')));
+        break;
+      }
+      case 'tabs.groupBySite': {
+        const n = tabs.groupBySite();
+        toast(n ? (tr() ? `${n} grup oluşturuldu.` : `${n} groups created.`) : (tr() ? 'Aynı siteden en az iki sekme yok.' : 'No site has two or more tabs.'));
+        break;
+      }
+      case 'tabs.sortSite': tabs.sortTabs('site'); break;
+      case 'tabs.sortTitle': tabs.sortTabs('title'); break;
+      case 'rail.addPage': {
+        const t = tabs.active();
+        if (!t || !/^https?:/.test(t.state.url)) return toast(tr() ? 'Bu sayfa şeride eklenemez.' : 'This page cannot be added.');
+        let list: { title: string; url: string }[] = [];
+        try { list = JSON.parse(settings.get<string>('panel.railCustom') || '[]'); } catch { /* ignore */ }
+        if (list.some(x => x.url === t.state.url)) return toast(tr() ? 'Zaten şeritte.' : 'Already on the strip.');
+        if (list.length >= 10) return toast(tr() ? 'Şeritte en fazla 10 site olur.' : 'The strip holds up to 10 sites.');
+        let title = t.state.title || t.state.url;
+        try { title = (t.state.title || new URL(t.state.url).hostname).slice(0, 30); } catch { /* ignore */ }
+        list.push({ title, url: t.state.url.slice(0, 300) });
+        settings.set('panel.railCustom', JSON.stringify(list));
+        toast(tr() ? 'Şeride eklendi.' : 'Added to the strip.');
+        break;
+      }
       case 'page.autoScroll': if (wc) void autoScroll(wc); break;
       case 'page.unlock': if (wc) unlockSelection(wc).then(ok => toast(ok ? (tr() ? 'Seçme ve kopyalama açıldı.' : 'Selecting and copying are allowed.') : (tr() ? 'Bu sayfada yapılamıyor.' : 'Not possible on this page.'))); break;
       case 'page.magnifier': if (wc) magnifier(wc).then(on => on && toast(tr() ? 'Büyüteç açık. Kapatmak için Esc.' : 'Magnifier on. Esc closes it.')); break;
@@ -285,7 +327,18 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
         if (wc) volumeBoost(wc).then(r => toast(r === 'cors' ? (tr() ? 'Bu sitede ses yükseltilemiyor.' : 'Volume cannot be boosted on this site.') : r ? `${tr() ? 'Ses' : 'Volume'}: %${r}` : (tr() ? 'Video bulunamadı.' : 'No video found.')));
         break;
       case 'tab.rename': if (tabs.active()) { ui.focus(); send('ui:tab-rename', tabs.active()!.id); } break;
-      case 'tab.lock': { const t = tabs.active(); if (t) tabs.setMark(t.id, { locked: !t.state.locked }); break; }
+      case 'tab.lock': {
+        const t = tabs.active();
+        if (!t) break;
+        if (t.state.locked && lock.hasPassword() && settings.get<boolean>('tabs.lockPassword')) {
+          // E3: opening a locked tab for closing needs the lock password.
+          askPassword(wc ?? undefined, tr() ? 'Sekme kilidi' : 'Tab lock', tr() ? 'Kilidi açmak için Zelvo kilit parolasını gir.' : 'Enter the Zelvo lock password to unlock this tab.').then(pw => {
+            if (pw !== null && lock.check(pw)) tabs.setMark(t.id, { locked: false });
+            else if (pw !== null) toast(tr() ? 'Parola yanlış.' : 'Wrong password.');
+          });
+        } else tabs.setMark(t.id, { locked: !t.state.locked });
+        break;
+      }
       case 'tab.lockedNotice': toast(tr() ? 'Bu sekme kilitli. Kapatmak için önce kilidini aç.' : 'This tab is locked. Unlock it to close it.'); break;
       case 'app.panic':
         for (const c of windows) {
@@ -390,6 +443,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       }
       case 'open.convert': tabs.openInternal('convert'); break;
       case 'open.games': tabs.openInternal('games'); break;
+      case 'open.transfer': tabs.openInternal('transfer'); break;
       case 'open.macros': tabs.openInternal('macros'); break;
       case 'macro.record': {
         if (recorder.recording) {
@@ -534,6 +588,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     resetForcedDark(wc);
     applyForcedDark(wc);
     styleExtras(wc);
+    searches.fromUrl(wc.getURL(), wc.session !== session.defaultSession);
     installGestures(wc, code => {
       const action = keymap.gestures()[code];
       if (action) runAction(action);
@@ -546,11 +601,34 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     if (cmd === 'browser-forward') tabs.forward();
   });
 
+  // G3: the interface alone is zoomed; the pages in it keep their own zoom.
+  const applyScale = () => {
+    if (!ui.isDestroyed()) ui.setZoomFactor((settings.get<number>('appearance.uiScale') || 100) / 100);
+  };
+  ui.on('did-finish-load', applyScale);
+  listen(settings, 'change', (key: string) => {
+    if (key === 'appearance.uiScale' || key === '*') {
+      applyScale();
+      try { win.setTitleBarOverlay(titleBarColors(privateFront)); } catch { /* not supported */ }
+    }
+  });
   win.on('enter-full-screen', () => send('ui:window-fullscreen', true));
   win.on('leave-full-screen', () => send('ui:window-fullscreen', false));
 
+  // G1: "by time" means dark between the two times.
+  const themeSource = (): 'system' | 'light' | 'dark' => {
+    const t = settings.get<string>('appearance.theme');
+    if (t !== 'schedule') return t as 'system' | 'light' | 'dark';
+    const mins = (s: string, d: number) => { const m = /^(\d{1,2}):(\d{2})$/.exec(s.trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : d; };
+    const from = mins(settings.get<string>('appearance.darkFrom'), 19 * 60);
+    const to = mins(settings.get<string>('appearance.darkTo'), 7 * 60);
+    const now = new Date();
+    const cur = now.getHours() * 60 + now.getMinutes();
+    const dark = from > to ? cur >= from || cur < to : cur >= from && cur < to;
+    return dark ? 'dark' : 'light';
+  };
   const applyTheme = () => {
-    nativeTheme.themeSource = settings.get<'system' | 'light' | 'dark'>('appearance.theme');
+    nativeTheme.themeSource = themeSource();
     try {
       win.setTitleBarOverlay(titleBarColors(privateFront));
     } catch {
@@ -558,9 +636,11 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     }
   };
   applyTheme();
+  const themeTimer = setInterval(() => settings.get('appearance.theme') === 'schedule' && applyTheme(), 60_000);
+  offs.push(() => clearInterval(themeTimer));
   listen(nativeTheme, 'updated', applyTheme);
   listen(settings, 'change', (key: string) => {
-    if (key === 'appearance.theme' || key === 'appearance.compact' || key === 'appearance.customColors' || key === 'appearance.colorText' || key === '*') applyTheme();
+    if (key === 'appearance.theme' || key === 'appearance.darkFrom' || key === 'appearance.darkTo' || key === 'appearance.compact' || key === 'appearance.customColors' || key === 'appearance.colorText' || key === '*') applyTheme();
     if (key.startsWith('appearance.forceDark') || key === '*') for (const wc of tabs.allContents()) applyForcedDark(wc);
   });
 

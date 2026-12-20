@@ -1,3 +1,5 @@
+import { splitList } from '../shared/search';
+import { searches } from './searches';
 import { readingList } from './readinglist';
 import { initLogin } from './prompts';
 import { safety } from './safety';
@@ -74,7 +76,7 @@ if (!settings.get<boolean>('advanced.smoothScrolling')) app.commandLine.appendSw
 if (settings.get<boolean>('advanced.middleScroll')) app.commandLine.appendSwitch('enable-blink-features', 'MiddleClickAutoscroll');
 
 function urlsFromArgv(argv: string[]): string[] {
-  return argv.slice(1).filter(a => /^(https?|file):/i.test(a) || /^zelvo:\/\/(newtab|settings|history|bookmarks|downloads|notes|tasks|stats|sessions|watch|board|macros|games|reading|whatsnew|picker|convert|share|annotate|passwords|kit|offline|rss|timers)\//.test(a) || (/\.(html?|pdf|svg|png|jpe?g|gif|webp)$/i.test(a) && fs.existsSync(a)))
+  return argv.slice(1).filter(a => /^(https?|file):/i.test(a) || /^zelvo:\/\/(newtab|settings|history|bookmarks|downloads|notes|tasks|stats|sessions|watch|board|macros|transfer|games|reading|whatsnew|picker|convert|share|annotate|passwords|kit|offline|rss|timers)\//.test(a) || (/\.(html?|pdf|svg|png|jpe?g|gif|webp)$/i.test(a) && fs.existsSync(a)))
     .map(a => (/^(https?|file|zelvo):/i.test(a) ? a : 'file:///' + path.resolve(a).replace(/\\/g, '/')));
 }
 
@@ -123,6 +125,7 @@ app.whenReady().then(() => {
   sessions.init();
   tiles.init();
   readingList.init();
+  searches.init();
   fulltext.init();
   permissions.init();
   adblock.init();
@@ -215,6 +218,7 @@ function flushAll(): void {
   sessions.flush();
   tiles.flush();
   readingList.flush();
+  searches.flush();
   fulltext.flush();
   permissions.flush();
   notes.flush();
@@ -245,19 +249,26 @@ app.on('quit', () => markCleanExit());
 // D3: clear selected browsing data when Zelvo exits.
 let cleared = false;
 app.on('will-quit', e => {
-  if (cleared || !settings.get<boolean>('privacy.clearOnExit')) return;
+  const sites = splitList(settings.get('privacy.clearSites'));
+  const all = settings.get<boolean>('privacy.clearOnExit');
+  if (cleared || (!all && !sites.length)) return;
   e.preventDefault();
   cleared = true;
   const ses = session.defaultSession;
   const jobs: Promise<unknown>[] = [];
-  if (settings.get<boolean>('privacy.clearHistory')) {
+  // E4: only the listed sites.
+  for (const host of sites) {
+    for (const o of [`https://${host}`, `https://www.${host}`, `http://${host}`]) jobs.push(ses.clearStorageData({ origin: o }));
+    jobs.push(ses.cookies.get({}).then(list => Promise.all(list.filter(c => (c.domain ?? '').replace(/^\./, '') === host || (c.domain ?? '').replace(/^\./, '').endsWith('.' + host)).map(c => ses.cookies.remove(`http${c.secure ? 's' : ''}://${(c.domain ?? '').replace(/^\./, '')}${c.path ?? '/'}`, c.name)))));
+  }
+  if (all && settings.get<boolean>('privacy.clearHistory')) {
     history.clear();
     fulltext.clear();
     stats.clear();
   }
-  if (settings.get<boolean>('privacy.clearDownloads')) downloads.clearFinished();
-  if (settings.get<boolean>('privacy.clearCookies')) jobs.push(ses.clearStorageData(), ses.clearAuthCache());
-  if (settings.get<boolean>('privacy.clearCache')) jobs.push(ses.clearCache(), ses.clearCodeCaches({}));
+  if (all && settings.get<boolean>('privacy.clearDownloads')) downloads.clearFinished();
+  if (all && settings.get<boolean>('privacy.clearCookies')) jobs.push(ses.clearStorageData(), ses.clearAuthCache());
+  if (all && settings.get<boolean>('privacy.clearCache')) jobs.push(ses.clearCache(), ses.clearCodeCaches({}));
   history.flush();
   fulltext.flush();
   downloads.flush();

@@ -54,3 +54,14 @@ test('refilterGoogle: adds the active operators to a search typed on Google', ()
   assert.equal(refilterGoogle('https://example.com/search?q=kedi', f), null);
   assert.equal(refilterGoogle('https://www.google.com/search?q=kedi', { mode: 'none', blacklist: [], lessonSites: [], codeSites: [] }), null);
 });
+
+test('custom search modes and built-in shortcuts', async () => {
+  const { parseCustomModes } = await import('../src/shared/search.ts');
+  const { expandShortcut } = await import('../src/shared/shortcuts.ts');
+  const modes = parseCustomModes('Haber: ntv.com.tr, bbc.com; Tarif=allrecipes.com');
+  assert.deepEqual(Object.keys(modes), ['Haber', 'Tarif']);
+  const q = new URL(buildGoogleUrl('kek', { mode: 'c:Tarif', custom: modes })).searchParams.get('q');
+  assert.equal(q, 'kek site:allrecipes.com');
+  assert.match(expandShortcut('yt kedi videoları', '')!, /youtube\.com\/results\?search_query=kedi/);
+  assert.equal(expandShortcut('yt x', 'yt=https://example.com/?q=%s'), 'https://example.com/?q=x'); // the user's own wins
+});

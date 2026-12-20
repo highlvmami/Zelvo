@@ -73,7 +73,7 @@ function applySettings(s: SettingsValues): void {
   const active = mode !== 'none' || (s['search.time'] && s['search.time'] !== 'any') || (s['search.filetype'] && s['search.filetype'] !== 'any')
     || ['search.lang', 'search.country'].some(k => s[k] && s[k] !== 'any') || !!(s['search.dateFrom'] || s['search.dateTo']);
   fl.classList.toggle('on', !!active);
-  const names: Record<string, [string, string]> = { none: ['Genel', 'General'], lesson: ['Okul', 'School'], work: ['İş', 'Work'], code: ['Kod', 'Code'], shopping: ['Alışveriş', 'Shopping'], academic: ['Akademik', 'Academic'] };
+  const names: Record<string, [string, string]> = mode.startsWith('c:') ? { [mode]: [mode.slice(2), mode.slice(2)] } : { none: ['Genel', 'General'], lesson: ['Okul', 'School'], work: ['İş', 'Work'], code: ['Kod', 'Code'], shopping: ['Alışveriş', 'Shopping'], academic: ['Akademik', 'Academic'] };
   $('filter-label').textContent = mode !== 'none' ? names[mode]?.[lang === 'tr' ? 0 : 1] ?? '' : '';
   fl.title = lang === 'tr' ? 'Arama filtreleri' : 'Search filters';
   applyI18n();
@@ -499,17 +499,17 @@ $('btn-forward').addEventListener('click', () => api.invoke('nav.forward'));
 $('btn-reload').addEventListener('click', () => api.invoke(activeTab()?.loading ? 'nav.stop' : 'nav.reload'));
 $('btn-home').addEventListener('click', () => api.invoke('action', 'nav.home'));
 $('btn-shield').addEventListener('click', () => {
-  const r = $('btn-shield').getBoundingClientRect();
+  const r = rectOf($('btn-shield'));
   api.invoke('adblock.menu', r.left, r.bottom + 4);
 });
 $('btn-filter').addEventListener('click', () => {
-  const r = $('btn-filter').getBoundingClientRect();
+  const r = rectOf($('btn-filter'));
   api.invoke('search.menu', r.left, r.bottom + 4);
 });
 $('btn-star').addEventListener('click', () => api.invoke('action', 'bookmark.toggle').then(renderToolbar));
 $('btn-downloads').addEventListener('click', () => api.invoke('action', 'open.downloads'));
 $('btn-menu').addEventListener('click', () => {
-  const r = $('btn-menu').getBoundingClientRect();
+  const r = rectOf($('btn-menu'));
   api.invoke('menu.main', r.right - 260, r.bottom + 4);
 });
 $('btn-update').addEventListener('click', () => api.invoke('action', 'update.install'));
@@ -672,9 +672,15 @@ $('find-prev').addEventListener('click', () => api.invoke('find', findInput.valu
 $('find-close').addEventListener('click', closeFind);
 
 // ---------------------------------------------------------------- layout
+/** Rectangles sent to the main process are in real pixels; the interface may be zoomed (appearance.uiScale). */
+function rectOf(el: HTMLElement): { x: number; y: number; left: number; right: number; top: number; bottom: number; width: number; height: number } {
+  const r = el.getBoundingClientRect();
+  const z = (Number(settings['appearance.uiScale']) || 100) / 100;
+  return { x: r.x * z, y: r.y * z, left: r.left * z, right: r.right * z, top: r.top * z, bottom: r.bottom * z, width: r.width * z, height: r.height * z };
+}
 let lastBounds = '';
 function sendBounds(): void {
-  const r = $('content').getBoundingClientRect();
+  const r = rectOf($('content'));
   const key = `${r.x},${r.y},${r.width},${r.height}`;
   if (key === lastBounds) return;
   lastBounds = key;
@@ -742,13 +748,13 @@ window.addEventListener('keydown', e => {
 const overlays = setupOverlays(api, () => lang, () => { freeze(); }, unfreeze);
 api.on('ui:command', (mode?: string) => overlays.openCommand(mode));
 $('site-icon').addEventListener('click', () => {
-  const r = $('site-icon').getBoundingClientRect();
+  const r = rectOf($('site-icon'));
   api.invoke('site.info', r.left, r.bottom);
 });
 $('btn-space').addEventListener('click', () => api.invoke('spaces.menu'));
 $('btn-media').innerHTML = icon('music', 18);
 const openPlayer = () => {
-  const r = $($('btn-media').hidden ? 'btn-downloads' : 'btn-media').getBoundingClientRect();
+  const r = rectOf($($('btn-media').hidden ? 'btn-downloads' : 'btn-media'));
   api.invoke('media.player', r.right, r.bottom + 4);
 };
 $('btn-media').addEventListener('click', openPlayer);
@@ -832,7 +838,7 @@ async function renderPanelHead(): Promise<void> {
 
 function sendPanelBounds(): void {
   if (!panelOpen) return;
-  const r = panelHost.getBoundingClientRect();
+  const r = rectOf(panelHost);
   api.invoke('panel.show', panelApp, { x: r.x, y: r.y, width: r.width, height: r.height });
 }
 
@@ -855,47 +861,83 @@ async function pollStats(): Promise<void> {
     const el = document.getElementById('rail-stats');
     if (!el) return clearInterval(statsTimer);
     if (document.hidden) return;
-    const s = await api.invoke<{ cpu: number; ram: number; appCpu: number; appRam: number; ramTotal: number }>('sys.stats');
+    const s = await api.invoke<{ cpu: number; ram: number; appCpu: number; appRam: number; ramTotal: number; disk: number; down: number; up: number }>('sys.stats', settings['panel.railStatsDetail'] === true);
     if (!s) return;
     const tr = lang === 'tr';
     el.querySelector<HTMLElement>('[data-s=cpu] b')!.textContent = s.cpu + '%';
     el.querySelector<HTMLElement>('[data-s=ram] b')!.textContent = s.ram + '%';
+    const speed = (n: number) => (n >= 1048576 ? (n / 1048576).toFixed(1) + 'M' : Math.round(n / 1024) + 'K');
+    const dk = el.querySelector<HTMLElement>('[data-s=disk] b');
+    if (dk) dk.textContent = s.disk + '%';
+    const nt = el.querySelector<HTMLElement>('[data-s=net] b');
+    if (nt) nt.textContent = speed(s.down);
     el.querySelector<HTMLElement>('[data-s=cpu]')!.classList.toggle('hot', s.cpu >= 85);
     el.querySelector<HTMLElement>('[data-s=ram]')!.classList.toggle('hot', s.ram >= 90);
     el.title = tr
-      ? `Sistem: CPU %${s.cpu}, RAM %${s.ram} (${Math.round(s.ramTotal / 1024)} GB)\nZelvo: CPU %${s.appCpu}, RAM ${s.appRam} MB`
-      : `System: CPU ${s.cpu}%, RAM ${s.ram}% (${Math.round(s.ramTotal / 1024)} GB)\nZelvo: CPU ${s.appCpu}%, RAM ${s.appRam} MB`;
+      ? `Sistem: CPU %${s.cpu}, RAM %${s.ram} (${Math.round(s.ramTotal / 1024)} GB), disk %${s.disk}\nAğ: ↓ ${speed(s.down)}B/sn, ↑ ${speed(s.up)}B/sn\nZelvo: CPU %${s.appCpu}, RAM ${s.appRam} MB`
+      : `System: CPU ${s.cpu}%, RAM ${s.ram}% (${Math.round(s.ramTotal / 1024)} GB), disk ${s.disk}%\nNetwork: ↓ ${speed(s.down)}B/s, ↑ ${speed(s.up)}B/s\nZelvo: CPU ${s.appCpu}%, RAM ${s.appRam} MB`;
   };
   tick();
   statsTimer = window.setInterval(tick, 2000);
 }
+interface RailItem { id: string; html: (lab: (t: string) => string) => string }
 async function renderRail(): Promise<void> {
   const on = settings['panel.rail'] !== false && settings['panel.enabled'] !== false;
   rail.hidden = !on;
   document.body.classList.toggle('rail-right', settings['panel.side'] === 'right');
+  document.body.classList.toggle('rail-auto', settings['panel.railAutoHide'] === true);
   document.documentElement.style.setProperty('--rail', (Number(settings['panel.railSize']) || 36) + 'px');
   if (!on) return;
   if (!panelApps.length) panelApps = (await api.invoke<PanelApp[]>('panel.apps')) ?? [];
   const labels = settings['panel.railLabels'] === true;
   const lab = (t: string) => (labels ? `<span>${esc(t)}</span>` : '');
-  const apps = panelApps.map(a => {
-    let fav = icon(a.icon, 20);
-    if (a.id.startsWith('c:')) {
-      try { fav = `<img src="https://${esc(new URL(a.url).hostname)}/favicon.ico" alt="" />`; } catch { /* ignore */ }
-    }
-    return `<button class="rb${panelOpen && a.id === panelApp ? ' on' : ''}" data-app="${esc(a.id)}" title="${esc(a.title)}">${fav}${lab(a.title)}</button>`;
-  }).join('');
-  const links = RAIL_LINKS.filter(l => settings[l.key] !== false && (l.key !== 'panel.railTasks' || settings[l.key] === true))
-    .map(l => `<button class="rb" data-action="${l.action}" title="${esc(lang === 'tr' ? l.tr : l.en)}">${icon(l.icon, 20)}${lab(lang === 'tr' ? l.tr : l.en)}</button>`).join('');
-  const stats = settings['panel.railStats'] !== false ? '<div class="grow"></div><div id="rail-stats" class="stats"><div data-s="cpu">CPU<b>–</b></div><div data-s="ram">RAM<b>–</b></div></div>' : '';
-  rail.innerHTML = apps + (apps && links ? '<div class="sep"></div>' : '') + links + stats;
-  pollStats();
+  const favicon = (url: string) => { try { return `<img src="https://${esc(new URL(url).hostname)}/favicon.ico" alt="" />`; } catch { return icon('globe', 20); } };
+  const items: RailItem[] = [];
+  for (const a of panelApps) {
+    items.push({ id: 'a:' + a.id, html: l => `<button class="rb${panelOpen && a.id === panelApp ? ' on' : ''}" draggable="true" data-rid="a:${esc(a.id)}" data-app="${esc(a.id)}" title="${esc(a.title)}">${a.id.startsWith('c:') ? favicon(a.url) : icon(a.icon, 20)}${l(a.title)}</button>` });
+  }
+  for (const l of RAIL_LINKS) {
+    if (settings[l.key] === false || (l.key === 'panel.railTasks' && settings[l.key] !== true)) continue;
+    const name = lang === 'tr' ? l.tr : l.en;
+    items.push({ id: 'l:' + l.action, html: lb => `<button class="rb" draggable="true" data-rid="l:${l.action}" data-action="${l.action}" title="${esc(name)}">${icon(l.icon, 20)}${lb(name)}</button>` });
+  }
+  let custom: { title: string; url: string }[] = [];
+  try { custom = JSON.parse(String(settings['panel.railCustom'] || '[]')); } catch { /* ignore */ }
+  for (const c of custom) {
+    items.push({ id: 'u:' + c.url, html: lb => `<button class="rb" draggable="true" data-rid="u:${esc(c.url)}" data-url="${esc(c.url)}" title="${esc(c.title)}">${favicon(c.url)}${lb(c.title)}</button>` });
+  }
+  const order = String(settings['panel.railOrder'] || '').split('|').filter(Boolean);
+  const rank = (id: string) => { const i = order.indexOf(id); return i < 0 ? 1e6 : i; };
+  items.sort((a, b) => rank(a.id) - rank(b.id));
+  const clock = settings['panel.railClock'] === true ? '<div class="clock"><b id="rail-time"></b><span id="rail-batt"></span></div>' : '';
+  const detail = settings['panel.railStatsDetail'] === true;
+  const stats = settings['panel.railStats'] !== false ? `<div id="rail-stats" class="stats"><div data-s="cpu">CPU<b>–</b></div><div data-s="ram">RAM<b>–</b></div>${detail ? `<div data-s="disk">${lang === 'tr' ? 'DİSK' : 'DISK'}<b>–</b></div><div data-s="net">↓<b>–</b></div>` : ''}</div>` : '';
+  rail.innerHTML = items.map(i => i.html(lab)).join('') + '<div class="grow"></div>' + clock + stats;
   rail.querySelectorAll<HTMLImageElement>('img').forEach(img => img.addEventListener('error', () => img.replaceWith(document.createRange().createContextualFragment(icon('globe', 20)))));
+  pollStats();
+  tickClock();
+}
+let clockTimer = 0;
+async function tickClock(): Promise<void> {
+  clearInterval(clockTimer);
+  const t = document.getElementById('rail-time');
+  if (!t) return;
+  const paint = async () => {
+    const el = document.getElementById('rail-time');
+    if (!el) return clearInterval(clockTimer);
+    el.textContent = new Date().toLocaleTimeString(lang === 'tr' ? 'tr-TR' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+    const b = await (navigator as Navigator & { getBattery?: () => Promise<{ level: number; charging: boolean }> }).getBattery?.().catch(() => null);
+    const bt = document.getElementById('rail-batt');
+    if (bt) bt.textContent = b ? `${b.charging ? '⚡' : ''}${Math.round(b.level * 100)}%` : '';
+  };
+  paint();
+  clockTimer = window.setInterval(paint, 15000);
 }
 rail.addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('.rb');
   if (!b) return;
   if (b.dataset.action) return void api.invoke('action', b.dataset.action);
+  if (b.dataset.url) return void api.invoke('tabs.new', b.dataset.url);
   const id = b.dataset.app!;
   if (panelOpen && panelApp === id) return void setPanel(false);
   panelApp = id;
@@ -1091,4 +1133,29 @@ api.on('ui:record', async (what: string) => {
   } catch {
     api.invoke('action', 'tab.recordFail');
   }
+});
+
+// A1: drag the strip's buttons into the order you like; A2: right-click for the strip's own menu.
+let railDrag = '';
+rail.addEventListener('dragstart', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('.rb');
+  if (!b) return;
+  railDrag = b.dataset.rid ?? '';
+  e.dataTransfer?.setData('text/plain', railDrag);
+});
+rail.addEventListener('dragover', e => {
+  if (railDrag) e.preventDefault();
+});
+rail.addEventListener('drop', e => {
+  e.preventDefault();
+  const over = (e.target as HTMLElement).closest<HTMLElement>('.rb');
+  if (!railDrag || !over || over.dataset.rid === railDrag) return void (railDrag = '');
+  const ids = [...rail.querySelectorAll<HTMLElement>('.rb')].map(x => x.dataset.rid!).filter(x => x !== railDrag);
+  ids.splice(ids.indexOf(over.dataset.rid!), 0, railDrag);
+  railDrag = '';
+  api.invoke('settings.set', 'panel.railOrder', ids.join('|'));
+});
+rail.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  api.invoke('rail.menu', (e.target as HTMLElement).closest<HTMLElement>('.rb')?.dataset.rid ?? '');
 });

@@ -54,6 +54,11 @@ class LockService {
     return crypto.scryptSync(password.normalize('NFC'), Buffer.from(salt, 'base64'), KEYLEN, SCRYPT);
   }
 
+  /** For other features that want the same password (no attempt limit; the caller asks once per action). */
+  check(password: string): boolean {
+    return this.verify(password);
+  }
+
   private verify(password: string): boolean {
     const d = this.store.get();
     if (!d.salt || !d.hash) return false;

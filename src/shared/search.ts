@@ -2,7 +2,7 @@
 // Only Google's own operators and URL parameters are used; results are never scraped.
 import type { SettingsValues } from './settings';
 
-export type SearchMode = 'none' | 'lesson' | 'work' | 'code' | 'shopping' | 'academic';
+export type SearchMode = 'none' | 'lesson' | 'work' | 'code' | 'shopping' | 'academic' | `c:${string}`;
 
 export interface SearchFilters {
   mode: SearchMode;
@@ -12,6 +12,8 @@ export interface SearchFilters {
   lessonSites: string[];
   codeSites: string[];
   workSites?: string[];
+  /** C2: the user's own modes by name. */
+  custom?: Record<string, string[]>;
   shortcuts?: string;
   /** Result language (F1) and country (F2): 'any' or an ISO code. */
   lang?: string;
@@ -64,7 +66,7 @@ export function describeFilters(s: Record<string, unknown>, tr: boolean): string
   const modes: Record<string, [string, string]> = { lesson: ['Okul', 'School'], work: ['İş', 'Work'], code: ['Kod', 'Code'], shopping: ['Alışveriş', 'Shopping'], academic: ['Akademik', 'Academic'] };
   const i = tr ? 1 : 2;
   const parts = [
-    modes[String(s['search.mode'])]?.[tr ? 0 : 1],
+    modes[String(s['search.mode'])]?.[tr ? 0 : 1] ?? (String(s['search.mode']).startsWith('c:') ? String(s['search.mode']).slice(2) : undefined),
     SEARCH_LANGS.find(x => x[0] === s['search.lang'] && x[0] !== 'any')?.[i],
     SEARCH_COUNTRIES.find(x => x[0] === s['search.country'] && x[0] !== 'any')?.[i],
     s['search.filetype'] && s['search.filetype'] !== 'any' ? String(s['search.filetype']).toUpperCase() : '',
@@ -77,6 +79,17 @@ export function splitList(v: unknown): string[] {
   return String(v ?? '').split(/[,\s]+/).map(s => s.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '')).filter(s => /^[a-z0-9.-]+$/i.test(s) && /[a-z]/i.test(s));
 }
 
+/** "Okul2: a.com, b.com; Haber: c.com" */
+export function parseCustomModes(spec: unknown): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const part of String(spec ?? '').split(/[;\n]/)) {
+    const m = /^\s*([^:=]{1,24})\s*[:=]\s*(.+)$/.exec(part);
+    const sites = m ? splitList(m[2]) : [];
+    if (m && sites.length) out[m[1].trim()] = sites;
+  }
+  return out;
+}
+
 export function filtersFromSettings(s: SettingsValues): SearchFilters {
   return {
     mode: (s['search.mode'] as SearchMode) || 'none',
@@ -86,6 +99,7 @@ export function filtersFromSettings(s: SettingsValues): SearchFilters {
     lessonSites: splitList(s['search.lessonSites']),
     codeSites: splitList(s['search.codeSites']),
     workSites: splitList(s['search.workSites']),
+    custom: parseCustomModes(s['search.custom']),
     shortcuts: String(s['search.shortcuts'] || ''),
     lang: String(s['search.lang'] || 'any'),
     country: String(s['search.country'] || 'any'),
@@ -105,6 +119,7 @@ export function buildGoogleUrl(query: string, f?: Partial<SearchFilters>): strin
   if (mode === 'lesson' && f?.lessonSites?.length) parts.push(siteGroup(f.lessonSites));
   if (mode === 'code' && f?.codeSites?.length) parts.push(siteGroup(f.codeSites));
   if (mode === 'work' && f?.workSites?.length) parts.push(siteGroup(f.workSites));
+  if (mode.startsWith('c:') && f?.custom?.[mode.slice(2)]?.length) parts.push(siteGroup(f.custom[mode.slice(2)]));
   if (f?.filetype && f.filetype !== 'any') parts.push(`filetype:${f.filetype}`);
   for (const b of f?.blacklist ?? []) parts.push(`-site:${b}`);
   const params = new URLSearchParams({ q: parts.filter(Boolean).join(' ') });

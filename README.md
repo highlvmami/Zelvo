@@ -42,6 +42,17 @@ Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [ver
 
 ### Özellikler (şu an çalışanlar — v1.1)
 
+**v1.8.0 ile gelenler**
+- Kenar çubuğu: sürükleyerek sıralama, kendi sitesini ekleme (sağ tık), disk ve ağ hızı, saat ve pil, ince ve üzerine gelince açılan mod
+- Sekmeler: siteye göre gruplama, siteye ya da başlığa göre sıralama, kapatılan pencereyi geri açma, sağ tıkla "Notlara ekle"
+- Arama: Okul/İş/Genel için kısayol tuşları (Ctrl+Alt+1/2/3), kendi arama modların (Ayarlar → Arama), arama geçmişi ve sık aranlar (Geçmiş → Aramalarım), adres çubuğunda yt, maps, çeviri kısayolları
+- Okuma listesinde etiketler, notları Markdown olarak dışa aktarma
+- Gizlilik: şifre sağlığı özeti, kilitli sekmeyi kilit parolasıyla açma, çıkışta seçili sitelerin verisini silme
+- İndirme hız sınırı ve belirli saatte başlatma
+- Saate göre otomatik koyu tema, site başına sekme rengi, arayüz boyutu
+- Hata kayıtlarını tek dosyada dışa aktarma, "Başka bilgisayara taşı" sihirbazı, portable sürümde yönetici izni olmadan güncelleme (yeni dosyayı yanına indirir)
+- Sınırlar: kapatılan pencere yalnızca başka bir pencere açıkken geri açılır; hız sınırı yaklaşıktır; zamanlanmış indirmede sunucu bağlantıyı keserse indirme hata verebilir
+
 **v1.7.2 ile gelenler**
 - Arama filtresi modları: Genel, Okul, İş (ayrıca Kod, Alışveriş, Akademik); filtre artık Google sonuç sayfasında yazdığın aramalara da uygulanır
 - Google sonuçlarındaki reklamları gizleme (açıp kapatılabilir)
@@ -251,6 +262,17 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png), [setup wizard](docs/screenshots/welcome.png), [data and profiles](docs/screenshots/data-profiles.png), [gestures](docs/screenshots/gestures.png)).
 
 ### Features (working today — v1.1)
+
+**New in v1.8.0**
+- Sidebar: drag to reorder, add your own site (right-click), disk and network speed, clock and battery, thin auto-hide mode
+- Tabs: group by site, sort by site or title, reopen a closed window, right-click "Add to notes"
+- Search: hotkeys for School/Work/General (Ctrl+Alt+1/2/3), your own search modes (Settings → Search), search history and top searches (History → My searches), address-bar shortcuts yt, maps, translate
+- Reading list tags, export notes as Markdown
+- Privacy: password health summary, unlocking a locked tab needs the lock password, delete data of chosen sites on exit
+- Download speed limit and scheduled start time
+- Automatic dark theme by time, per-site tab colour, interface size
+- Export error logs as one file, "Move to another computer" wizard, portable build updates without admin rights (downloads the new file next to the old one)
+- Limits: a closed window can only be reopened while another window is open; the speed limit is approximate; a scheduled download may fail if the server drops the connection
 
 **New in v1.7.2**
 - Search filter modes: General, School, Work (plus Code, Shopping, Academic); the filter now also applies to searches typed on Google's results page

@@ -29,8 +29,20 @@ function render(): void {
   $('#save').textContent = editing ? T('Güncelle', 'Update') : T('Ekle', 'Add');
   $('#cancel').textContent = T('Vazgeç', 'Cancel');
   $('#cancel').hidden = !editing;
-  $('#list').innerHTML = list.length ? list.map(e => `<div class="card e" data-id="${esc(e.id)}"><div class="m"><b>${esc(e.site)}</b><div class="k">${esc(e.username)}${e.note ? ' · ' + esc(e.note) : ''}</div>${e.weak || e.reused ? `<div class="warn">⚠ ${[e.weak ? T('Zayıf şifre', 'Weak password') : '', e.reused ? T('Başka kayıtta da kullanılıyor', 'Used on another entry') : ''].filter(Boolean).join(' · ')}</div>` : ''}<code></code></div>
-    <button class="btn" data-a="copy">${T('Şifreyi kopyala', 'Copy password')}</button><button class="btn ghost" data-a="show">${T('Göster', 'Show')}</button><button class="btn ghost" data-a="edit">${T('Düzenle', 'Edit')}</button><button class="btn ghost danger" data-a="remove" title="${T('Sil', 'Delete')}">${icon('trash')}</button></div>`).join('') : `<div class="empty">${T('Kayıtlı şifre yok.', 'No saved passwords.')}</div>`;
+  const shown = onlyProblems ? list.filter(e => e.weak || e.reused) : list;
+  $('#list').innerHTML = healthHtml() + (shown.length ? shown.map(e => `<div class="card e" data-id="${esc(e.id)}"><div class="m"><b>${esc(e.site)}</b><div class="k">${esc(e.username)}${e.note ? ' · ' + esc(e.note) : ''}</div>${e.weak || e.reused ? `<div class="warn">⚠ ${[e.weak ? T('Zayıf şifre', 'Weak password') : '', e.reused ? T('Başka kayıtta da kullanılıyor', 'Used on another entry') : ''].filter(Boolean).join(' · ')}</div>` : ''}<code></code></div>
+    <button class="btn" data-a="copy">${T('Şifreyi kopyala', 'Copy password')}</button><button class="btn ghost" data-a="show">${T('Göster', 'Show')}</button><button class="btn ghost" data-a="edit">${T('Düzenle', 'Edit')}</button><button class="btn ghost danger" data-a="remove" title="${T('Sil', 'Delete')}">${icon('trash')}</button></div>`).join('') : `<div class="empty">${T('Kayıtlı şifre yok.', 'No saved passwords.')}</div>`);
+}
+
+// E2: a short health report above the list.
+let onlyProblems = false;
+function healthHtml(): string {
+  if (!list.length) return '';
+  const weak = list.filter(e => e.weak).length;
+  const reused = list.filter(e => e.reused).length;
+  const bad = list.filter(e => e.weak || e.reused).length;
+  const score = Math.round(((list.length - bad) / list.length) * 100);
+  return `<div class="card" style="padding:12px 16px;margin-bottom:12px;display:flex;gap:16px;align-items:center;flex-wrap:wrap"><b>${T('Şifre sağlığı', 'Password health')}: %${score}</b><span>${list.length} ${T('kayıt', 'entries')}</span><span>${weak} ${T('zayıf', 'weak')}</span><span>${reused} ${T('tekrar eden', 'reused')}</span>${bad ? `<button class="btn ${onlyProblems ? '' : 'ghost'}" data-a="problems">${onlyProblems ? T('Hepsini göster', 'Show all') : T('Sorunlu olanları göster', 'Show problems only')}</button>` : ''}</div>`;
 }
 
 async function load(): Promise<void> {
@@ -86,6 +98,10 @@ $('#lock').addEventListener('click', () => api.invoke('vault.lock'));
 $('#list').addEventListener('click', async e => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('button[data-a]');
   if (!b) return;
+  if (b.dataset.a === 'problems') {
+    onlyProblems = !onlyProblems;
+    return render();
+  }
   const card = b.closest<HTMLElement>('[data-id]')!;
   const id = card.dataset.id!;
   const row = list.find(x => x.id === id)!;

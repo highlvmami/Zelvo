@@ -1,3 +1,4 @@
+import { notes } from './notes';
 import { readingList } from './readinglist';
 import { imageViewer } from './pagetweaks';
 import { textLink } from '../shared/textlink';
@@ -470,6 +471,42 @@ export class TabManager {
 
   hasPrivate(): boolean {
     return this.tabs.some(x => x.state.private);
+  }
+
+  private static hostOf(url: string): string {
+    try {
+      return new URL(url).hostname.replace(/^www\./, '');
+    } catch {
+      return '';
+    }
+  }
+
+  /** B2: puts tabs of the same site, two or more, into one group named after the site. Returns the number of groups made. */
+  groupBySite(): number {
+    const by = new Map<string, Tab[]>();
+    for (const t of this.mine()) {
+      if (t.state.pinned || t.state.groupId || t.state.private) continue;
+      const h = TabManager.hostOf(t.state.url);
+      if (h) by.set(h, [...(by.get(h) ?? []), t]);
+    }
+    let made = 0;
+    for (const [host, list] of by) {
+      if (list.length < 2) continue;
+      const gid = this.createGroup(list[0].id, host);
+      for (const t of list.slice(1)) this.addToGroup(t.id, gid);
+      made++;
+    }
+    this.onChange();
+    return made;
+  }
+
+  /** B5: sorts the tabs  /** B5: sorts the tabs that are neither pinned nor in a group, in the slots they already occupy. */
+  sortTabs(by: 'site' | 'title'): void {
+    const slots = this.tabs.map((t, i) => [t, i] as const).filter(([t]) => this.mine().includes(t) && !t.state.pinned && !t.state.groupId);
+    const keyOf = (t: Tab) => (by === 'site' ? TabManager.hostOf(t.state.url) + ' ' + t.state.title : t.state.title || t.state.url).toLocaleLowerCase();
+    const sorted = slots.map(([t]) => t).sort((a, b) => keyOf(a).localeCompare(keyOf(b), 'tr'));
+    slots.forEach(([, i], n) => { this.tabs[i] = sorted[n]; });
+    this.onChange();
   }
 
   closeOthers(id: number): void {
@@ -1023,7 +1060,8 @@ export class TabManager {
 
   snapshot(): TabsSnapshot {
     return {
-      tabs: this.mine().map(x => ({ ...x.state })),
+      // G2: a colour chosen for the site shows on its tabs unless the tab has its own.
+      tabs: this.mine().map(x => ({ ...x.state, color: x.state.color ?? (x.state.private ? undefined : sitePrefs.get(x.state.url).color) })),
       space: this.currentSpace(),
       media: this.tabs.some(x => !x.state.sleeping && (x.media || x.state.audible)),
       activeId: this.activeId,
@@ -1216,6 +1254,7 @@ export class TabManager {
         ...(/^https?:/.test(wc.getURL()) ? [{ label: tr ? 'Seçimin bağlantısını kopyala' : 'Copy link to selection', click: () => void clipboard.writeText(textLink(wc.getURL(), p.selectionText)) }] : []),
         ...(off.has('search') ? [] : [{ label: (tr ? 'Google\'da ara: "' : 'Search Google for "') + (q.length > 30 ? q.slice(0, 30) + '…' : q) + '"', click: () => this.create(r.kind === 'url' ? r.url : resolveInput(q, filtersFromSettings(settings.all())).url, { afterId: tab.id }) }]),
         ...(tab.state.private || !/^(https?|file):/.test(wc.getURL()) ? [] : [{ label: tr ? 'Vurgula (kalıcı)' : 'Highlight (saved)', click: () => void highlights.addSelection(wc) }]),
+        ...(tab.state.private ? [] : [{ label: tr ? 'Notlara ekle' : 'Add to notes', click: () => notes.create(`> ${p.selectionText.trim().slice(0, 4000).replace(/\n/g, '\n> ')}\n\n${wc.getTitle()}\n${wc.getURL()}`) }]),
         ...(off.has('board') ? [] : [{ label: tr ? 'Araştırma panosuna ekle' : 'Add to research board', click: () => boards.addCard('', { text: p.selectionText.trim(), url: wc.getURL(), title: wc.getTitle() }) }]),
         { type: 'separator' },
       );

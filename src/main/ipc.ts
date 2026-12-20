@@ -2,6 +2,7 @@ import { readingList } from './readinglist';
 import { safety, certificateFor } from './safety';
 import fs from 'node:fs';
 import os from 'node:os';
+import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { session, app, clipboard, dialog, ipcMain, Menu, shell, type IpcMainInvokeEvent } from 'electron';
 import { logDir } from './crashlog';
@@ -45,6 +46,8 @@ import { bookmarks } from './bookmarks';
 import { downloads } from './downloads';
 import { updater } from './updater';
 import { addCustom, listBuiltin, listCustom, removeCustom } from './backgrounds';
+import { parseCustomModes } from '../shared/search';
+import { searches } from './searches';
 import { SETTINGS, CATEGORIES, searchSettings, type Lang } from '../shared/settings';
 import type { Rect, Suggestion } from '../shared/types';
 import { resolveInput, googleSearchUrl } from '../shared/url';
@@ -110,6 +113,32 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
 
   let recordFile = '';
   let lastCpu = os.cpus().map(c => ({ ...c.times }));
+  let lastNet: { rx: number; tx: number; at: number } | null = null;
+  let netSpeed = { down: 0, up: 0 };
+  const readNet = (): Promise<void> => new Promise(res => {
+    execFile('netstat', ['-e'], { windowsHide: true, timeout: 3000 }, (err, out) => {
+      if (!err) {
+        const m = /Bytes\s+(\d+)\s+(\d+)/i.exec(out);
+        if (m) {
+          const now = { rx: Number(m[1]), tx: Number(m[2]), at: Date.now() };
+          if (lastNet && now.at > lastNet.at) {
+            const dt = (now.at - lastNet.at) / 1000;
+            netSpeed = { down: Math.max(0, Math.round((now.rx - lastNet.rx) / dt)), up: Math.max(0, Math.round((now.tx - lastNet.tx) / dt)) };
+          }
+          lastNet = now;
+        }
+      }
+      res();
+    });
+  });
+  const diskUse = (): number => {
+    try {
+      const s = fs.statfsSync(path.parse(app.getPath('userData')).root);
+      return Math.round((1 - s.bavail / s.blocks) * 100);
+    } catch {
+      return 0;
+    }
+  };
   const systemStats = () => {
     const now = os.cpus().map(c => ({ ...c.times }));
     let busy = 0;
@@ -129,6 +158,9 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       appCpu: Math.round(m.reduce((a, p) => a + p.cpu.percentCPUUsage, 0) / cores * 10) / 10,
       appRam: Math.round(m.reduce((a, p) => a + p.memory.workingSetSize, 0) / 1024),
       ramTotal: Math.round(os.totalmem() / 1048576),
+      disk: diskUse(),
+      down: netSpeed.down,
+      up: netSpeed.up,
     };
   };
   const uiApi: Record<string, Handler> = {
@@ -196,7 +228,24 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       ]).popup({ window: win });
     },
     'tabs.mute': (id: unknown) => tabs.toggleMute(num(id)),
-    'sys.stats': () => systemStats(),
+    'sys.stats': async (detail: unknown) => {
+      if (detail) await readNet();
+      return systemStats();
+    },
+    'rail.menu': (id: unknown) => {
+      const tr = settings.get('general.language') === 'tr';
+      const key = str(id, 400);
+      const list = (): { title: string; url: string }[] => { try { return JSON.parse(settings.get<string>('panel.railCustom') || '[]'); } catch { return []; } };
+      const items: Electron.MenuItemConstructorOptions[] = [];
+      if (key.startsWith('u:')) items.push({ label: tr ? 'Şeritten kaldır' : 'Remove from strip', click: () => settings.set('panel.railCustom', JSON.stringify(list().filter(x => x.url !== key.slice(2)))) });
+      items.push(
+        { label: tr ? 'Şu anki sayfayı şeride ekle' : 'Add this page to the strip', click: () => runAction('rail.addPage') },
+        { label: tr ? 'Sırayı sıfırla' : 'Reset the order', click: () => settings.set('panel.railOrder', '') },
+        { type: 'separator' },
+        { label: tr ? 'Şerit ayarları…' : 'Strip settings…', click: () => tabs.openInternal('settings', '#tools') },
+      );
+      Menu.buildFromTemplate(items).popup({ window: win });
+    },
     'record.state': (on: unknown) => {
       if (on) {
         const dir = settings.get<string>('downloads.directory') || app.getPath('downloads');
@@ -266,7 +315,8 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
         { label: tr ? 'Çoğalt' : 'Duplicate', click: () => tabs.duplicate(tid) },
         { label: tr ? 'Ad ver…' : 'Rename…', click: () => send('ui:tab-rename', tid) },
         { label: tr ? 'Renk' : 'Color', submenu: [['', 'Yok', 'None'], ['#ef4444', 'Kırmızı', 'Red'], ['#f97316', 'Turuncu', 'Orange'], ['#eab308', 'Sarı', 'Yellow'], ['#22c55e', 'Yeşil', 'Green'], ['#3b82f6', 'Mavi', 'Blue'], ['#a855f7', 'Mor', 'Purple']].map(([c, a, b]) => ({ label: tr ? a : b, type: 'radio' as const, checked: (tab.state.color ?? '') === c, click: () => tabs.setMark(tid, { color: c || undefined }) })) },
-        { label: tr ? 'Kilitle (kapanmasın)' : 'Lock (keep open)', type: 'checkbox', checked: !!tab.state.locked, click: () => tabs.setMark(tid, { locked: !tab.state.locked }) },
+        ...(/^https?:/.test(tab.state.url) && !tab.state.private ? [{ label: tr ? 'Bu sitenin rengi' : 'Colour of this site', submenu: [['', 'Yok', 'None'], ['#ef4444', 'Kırmızı', 'Red'], ['#f97316', 'Turuncu', 'Orange'], ['#eab308', 'Sarı', 'Yellow'], ['#22c55e', 'Yeşil', 'Green'], ['#3b82f6', 'Mavi', 'Blue'], ['#a855f7', 'Mor', 'Purple']].map(([c, a, b]) => ({ label: tr ? a : b, type: 'radio' as const, checked: (sitePrefs.get(tab.state.url).color ?? '') === c, click: () => { sitePrefs.set(tab.state.url, { color: c }); tabs.setMark(tid, {}); } })) }] : []),
+        { label: tr ? 'Kilitle (kapanmasın)' : 'Lock (keep open)', type: 'checkbox', checked: !!tab.state.locked, click: () => { tabs.activate(tid); runAction('tab.lock'); } },
         ...(tabs.spaceNames().length > 1 ? [{ label: tr ? 'Çalışma alanına taşı' : 'Move to workspace', submenu: tabs.spaceNames().filter(n => n !== tabs.currentSpace()).map(n => ({ label: n.replace(/&/g, '&&'), click: () => tabs.moveToSpace(tid, n) })) }] : []),
         { label: tr ? 'Yeni pencereye taşı' : 'Move to new window', enabled: snapNow.tabs.length > 1, click: () => moveToWindow(tid) },
         { label: tab.state.pinned ? (tr ? 'Sabitlemeyi kaldır' : 'Unpin') : (tr ? 'Sabitle' : 'Pin'), click: () => tabs.togglePin(tid) },
@@ -327,7 +377,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       const radio = (key: string, values: [string, string, string][]) => values.map(([v, a, b]) => ({ label: tr ? a : b, type: 'radio' as const, checked: settings.get(key) === v, click: () => settings.set(key, v) }));
       Menu.buildFromTemplate([
         { label: tr ? 'Arama modu' : 'Search mode', enabled: false },
-        ...radio('search.mode', [['none', 'Genel', 'General'], ['lesson', 'Okul', 'School'], ['work', 'İş', 'Work'], ['code', 'Kod', 'Code'], ['shopping', 'Alışveriş', 'Shopping'], ['academic', 'Akademik (Scholar)', 'Academic (Scholar)']]),
+        ...radio('search.mode', [...Object.keys(parseCustomModes(settings.get('search.custom'))).map(n => [`c:${n}`, n, n] as [string, string, string]), ['none', 'Genel', 'General'], ['lesson', 'Okul', 'School'], ['work', 'İş', 'Work'], ['code', 'Kod', 'Code'], ['shopping', 'Alışveriş', 'Shopping'], ['academic', 'Akademik (Scholar)', 'Academic (Scholar)']]),
         { type: 'separator' },
         { label: tr ? 'Tarih' : 'Date', submenu: radio('search.time', [['any', 'Herhangi bir zaman', 'Any time'], ['h', 'Son 1 saat', 'Past hour'], ['d', 'Son 24 saat', 'Past 24 hours'], ['w', 'Son 1 hafta', 'Past week'], ['m', 'Son 1 ay', 'Past month'], ['y', 'Son 1 yıl', 'Past year']]) },
         { label: tr ? 'İki tarih arası…' : 'Date range…', type: 'checkbox', checked: !!(settings.get('search.dateFrom') || settings.get('search.dateTo')), click: () => tabs.openInActiveOrNew('zelvo://settings/#search') },
@@ -368,6 +418,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
         const ans = quickAnswer(query);
         if (ans) out.push({ type: 'calc', url: '', title: ans });
       }
+      for (const t of searches.match(query, 3)) out.push({ type: 'search', url: googleSearchUrl(t, filters), title: t });
       const resolved = resolveInput(query, filters);
       if (resolved.kind === 'url') out.push({ type: 'url', url: resolved.url, title: resolved.url });
       out.push({ type: 'search', url: googleSearchUrl(query, filters), title: query });
@@ -399,6 +450,13 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
         { label: tr ? 'Yeni sekme' : 'New tab', accelerator: 'Ctrl+T', click: () => runAction('tab.new') },
         { label: tr ? 'Yeni pencere' : 'New window', accelerator: 'Ctrl+N', click: () => runAction('window.new') },
         { label: tr ? 'Misafir penceresi' : 'Guest window', click: () => runAction('window.guest') },
+        { label: tr ? 'Kapatılan pencereyi geri aç' : 'Reopen closed window', click: () => runAction('window.reopen') },
+        { label: tr ? 'Sekmeleri düzenle' : 'Arrange tabs', submenu: [
+          { label: tr ? 'Aynı siteden olanları grupla' : 'Group tabs by site', click: () => runAction('tabs.groupBySite') },
+          { label: tr ? 'Yinelenenleri kapat' : 'Close duplicates', click: () => runAction('tab.closeDuplicates') },
+          { label: tr ? 'Siteye göre sırala' : 'Sort by site', click: () => runAction('tabs.sortSite') },
+          { label: tr ? 'Ada göre sırala' : 'Sort by title', click: () => runAction('tabs.sortTitle') },
+        ] },
         { label: tr ? 'Yeni gizli sekme' : 'New private tab', accelerator: 'Ctrl+Shift+N', visible: settings.get<boolean>('tabs.private'), click: () => runAction('tab.newPrivate') },
         { label: tr ? 'Komut çubuğu' : 'Command bar', accelerator: 'Ctrl+K', visible: settings.get<boolean>('general.commandBar'), click: () => runAction('ui.command') },
         { label: tr ? 'Kapatılan sekmeyi geri aç' : 'Reopen closed tab', accelerator: 'Ctrl+Shift+T', click: () => runAction('tab.reopen') },
@@ -452,6 +510,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
           { label: tr ? 'Otomasyon' : 'Automation', submenu: [
             { label: recorder.recording ? (tr ? 'Kaydı bitir' : 'Stop recording') : (tr ? 'Kaydı başlat' : 'Start recording'), click: () => runAction('macro.record') },
             { label: tr ? 'Otomasyonlar' : 'Automations', click: () => runAction('open.macros') },
+          { label: tr ? 'Başka bilgisayara taşı' : 'Move to another computer', click: () => runAction('open.transfer') },
             { label: tr ? 'Zamanlayıcı ve alarm' : 'Timers and alarms', click: () => runAction('open.timers') },
           ] },
           { label: tr ? 'Küçük araçlar' : 'Small tools', submenu: [
@@ -574,8 +633,12 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       if (settings.get('background.custom') === id) settings.set('background.custom', '');
     },
     'history.list': (q: unknown, offset: unknown, day: unknown) => history.list(str(q, 500), num(offset), 200, day ? num(day) : 0),
+    'searches.top': () => searches.top(60),
+    'searches.remove': (q: unknown) => searches.remove(str(q, 300)),
+    'searches.clear': () => searches.clear(),
     'history.top': () => history.topSites(30),
     'reading.list': () => readingList.list(),
+    'reading.tag': (url: unknown, tag: unknown) => readingList.setTag(str(url), str(tag, 40)),
     'reading.toggle': (url: unknown) => readingList.toggle(str(url)),
     'reading.remove': (url: unknown) => readingList.remove(str(url)),
     'downloads.all': (what: unknown) => {
@@ -636,6 +699,16 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'focus.state': () => focus.state(),
     'focus.stop': () => focus.stop(),
     'notes.list': () => notes.list(),
+    'notes.export': async () => {
+      const all = notes.list();
+      if (!all.length) return false;
+      const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), 'Zelvo-notlar.md'), filters: [{ name: 'Markdown', extensions: ['md'] }] });
+      if (r.canceled || !r.filePath) return false;
+      const text = all.map(n => `${n.body.trim()}\n\n_${new Date(n.updated).toLocaleString('tr-TR')}_`).join('\n\n---\n\n') + '\n';
+      await fs.promises.writeFile(r.filePath, text, 'utf8');
+      shell.showItemInFolder(r.filePath);
+      return true;
+    },
     'notes.create': (body: unknown) => notes.create(str(body ?? '', 200_000)),
     'notes.save': (id: unknown, body: unknown) => notes.save(str(id, 100), str(body, 200_000)),
     'notes.remove': (id: unknown) => notes.remove(str(id, 100)),
@@ -673,6 +746,25 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'keymap.reset': (action: unknown) => keymap.resetShortcut(str(action, 60)),
     'keymap.setGesture': (code: unknown, action: unknown) => keymap.setGesture(str(code, 6), str(action, 60)),
     'keymap.resetAll': () => keymap.resetAll(),
+    'logs.export': async () => {
+      const dir = logDir();
+      let body = `Zelvo ${app.getVersion()} · Electron ${process.versions.electron} · Chromium ${process.versions.chrome} · ${process.platform} ${os.release()} · ${settings.get('general.language')}\nExported ${new Date().toISOString()}\n`;
+      try {
+        for (const f of fs.readdirSync(dir).sort()) {
+          const p = path.join(dir, f);
+          if (!fs.statSync(p).isFile()) continue;
+          const text = fs.readFileSync(p, 'utf8');
+          body += `\n===== ${f} =====\n${text.slice(-200_000)}\n`;
+        }
+      } catch {
+        body += '\n(no log files)\n';
+      }
+      const r = await dialog.showSaveDialog(win, { defaultPath: path.join(app.getPath('documents'), 'zelvo-hata-kaydi.txt'), filters: [{ name: 'Text', extensions: ['txt'] }] });
+      if (r.canceled || !r.filePath) return false;
+      await fs.promises.writeFile(r.filePath, body, 'utf8');
+      shell.showItemInFolder(r.filePath);
+      return true;
+    },
     'logs.open': () => shell.openPath(logDir()),
     'default.status': () => isDefaultBrowser(),
     'default.make': () => makeDefault(),

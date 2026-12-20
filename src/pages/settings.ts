@@ -138,7 +138,7 @@ function defaultWidgets(): string {
 
 function advancedWidgets(): string {
   const tr = lang === 'tr';
-  return `<div class="row"><div class="lbl"><div>${tr ? 'Hata günlüğü' : 'Error log'}</div><div class="d">${tr ? 'Çökmeler ve beklenmeyen hatalar yalnızca bu bilgisayardaki bir dosyaya yazılır; hiçbir yere gönderilmez. Sorun bildirirken ekleyebilirsin.' : 'Crashes and unexpected errors are written only to a file on this PC and never sent anywhere. Attach it when reporting a problem.'}</div></div><div class="ctl"><button class="btn" data-act="logs-open">${icon('folder')} ${tr ? 'Klasörü aç' : 'Open folder'}</button></div></div>`;
+  return `<div class="row"><div class="lbl"><div>${tr ? 'Hata günlüğü' : 'Error log'}</div><div class="d">${tr ? 'Çökmeler ve beklenmeyen hatalar yalnızca bu bilgisayardaki bir dosyaya yazılır; hiçbir yere gönderilmez. Sorun bildirirken ekleyebilirsin.' : 'Crashes and unexpected errors are written only to a file on this PC and never sent anywhere. Attach it when reporting a problem.'}</div></div><div class="ctl"><button class="btn" data-act="logs-open">${icon('folder')} ${tr ? 'Klasörü aç' : 'Open folder'}</button> <button class="btn" data-act="logs-export">${tr ? 'Tek dosya olarak kaydet' : 'Save as one file'}</button></div></div>`;
 }
 
 const PERM_NAMES: Record<string, [string, string]> = {
@@ -447,6 +447,7 @@ main.addEventListener('click', async e => {
   }
   else if (act === 'lock-now') api.invoke('lock.now');
   else if (act === 'logs-open') api.invoke('logs.open');
+  else if (act === 'logs-export') api.invoke('logs.export');
   else if (act === 'make-default') api.invoke('default.make');
   else if (act === 'ext-add') {
     const r = await api.invoke<{ ok: boolean; error?: string }>('ext.install');
