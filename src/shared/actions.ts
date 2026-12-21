@@ -88,6 +88,7 @@ export const ACTION_LABELS: Record<string, [string, string]> = {
   'open.cite': ['Kaynakçam', 'My references'],
   'open.cards': ['Bilgi kartları', 'Study cards'],
   'open.shortcuts': ['Kısayol listesi', 'Shortcut list'],
+  'app.report': ['Sorun bildir', 'Report a problem'],
   'privacy.lastHour': ['Son 1 saati sil', 'Wipe the last hour'],
   'ui.share': ['Ekran paylaşımı modu', 'Screen sharing mode'],
   'open.board': ['Araştırma panosu', 'Research board'],

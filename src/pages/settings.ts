@@ -3,7 +3,7 @@ import { api, boot, onSettings, onEvent, settings, lang, L, esc, $ } from './com
 import { applyBackground } from '../shared/background';
 import { icon } from '../shared/icons';
 import { PRESETS } from '../shared/presets';
-import { CATEGORIES, SETTINGS, DETAIL_KEYS, searchSettings, type CategoryId, type SettingDef } from '../shared/settings';
+import { CATEGORIES, SETTINGS, SETTING_GROUPS, DETAIL_KEYS, searchSettings, type CategoryId, type SettingDef } from '../shared/settings';
 import type { UpdateStatus } from '../shared/types';
 
 interface Img { id: string; url: string }
@@ -145,7 +145,7 @@ function defaultWidgets(): string {
 
 function advancedWidgets(): string {
   const tr = lang === 'tr';
-  return `<div class="row"><div class="lbl"><div>${tr ? 'Hata günlüğü' : 'Error log'}</div><div class="d">${tr ? 'Çökmeler ve beklenmeyen hatalar yalnızca bu bilgisayardaki bir dosyaya yazılır; hiçbir yere gönderilmez. Sorun bildirirken ekleyebilirsin.' : 'Crashes and unexpected errors are written only to a file on this PC and never sent anywhere. Attach it when reporting a problem.'}</div></div><div class="ctl"><button class="btn" data-act="logs-open">${icon('folder')} ${tr ? 'Klasörü aç' : 'Open folder'}</button> <button class="btn" data-act="logs-export">${tr ? 'Tek dosya olarak kaydet' : 'Save as one file'}</button></div></div>`;
+  return `<div class="row"><div class="lbl"><div>${tr ? 'Hata günlüğü' : 'Error log'}</div><div class="d">${tr ? 'Çökmeler ve beklenmeyen hatalar yalnızca bu bilgisayardaki bir dosyaya yazılır; hiçbir yere gönderilmez. Sorun bildirirken ekleyebilirsin.' : 'Crashes and unexpected errors are written only to a file on this PC and never sent anywhere. Attach it when reporting a problem.'}</div></div><div class="ctl"><button class="btn" data-act="logs-open">${icon('folder')} ${tr ? 'Klasörü aç' : 'Open folder'}</button> <button class="btn" data-act="logs-export">${tr ? 'Tek dosya olarak kaydet' : 'Save as one file'}</button></div></div><div class="row"><div class="lbl"><div>${tr ? 'Sorun bildir' : 'Report a problem'}</div><div class="d">${tr ? 'Sürüm bilgisi yazılmış bir GitHub formu açılır. Göndermeden önce sen okur ve düzenlersin; GitHub hesabı gerekir.' : 'Opens a GitHub form with the version filled in. You read and edit it before sending; a GitHub account is needed.'}</div></div><div class="ctl"><button class="btn" data-act="report">${tr ? 'Formu aç' : 'Open the form'}</button></div></div>`;
 }
 
 const PERM_NAMES: Record<string, [string, string]> = {
@@ -190,7 +190,7 @@ function passwordWidget(): string {
   const tr = lang === 'tr';
   const lk = `<div class="row col"><div class="lbl"><div>${tr ? 'Kilit ekranı şifresi' : 'Lock screen password'}</div><div class="d">${lockInfo.hasPassword ? (tr ? 'Şifre belirlendi. Değiştirmek için önce mevcut şifreyi girin; yeni şifreyi boş bırakırsanız kilit kaldırılır.' : 'A password is set. Enter the current one to change it; leave the new one empty to remove the lock.') : (tr ? 'Kilit ekranını kullanmak için bir şifre belirleyin (en az 4 karakter). Şifre değil, yalnızca tuzlanmış scrypt özeti saklanır.' : 'Set a password to use the lock screen (at least 4 characters). Only a salted scrypt hash is stored.')}</div></div>
     <form class="lockform" data-form="lock">${lockInfo.hasPassword ? `<input type="password" name="cur" placeholder="${tr ? 'Mevcut şifre' : 'Current password'}" autocomplete="off" />` : ''}<input type="password" name="next" placeholder="${tr ? 'Yeni şifre' : 'New password'}" autocomplete="off" /><input type="password" name="again" placeholder="${tr ? 'Yeni şifre (tekrar)' : 'Repeat new password'}" autocomplete="off" /><button class="btn primary">${tr ? 'Kaydet' : 'Save'}</button>${lockInfo.active ? `<button type="button" class="btn" data-act="lock-now">${tr ? 'Şimdi kilitle' : 'Lock now'}</button>` : ''}<span class="msg">${esc(lockMsg)}</span></form>${lockCode ? `<div class="d" style="margin-top:10px">${tr ? 'Kurtarma kodun (şifreni unutursan bununla kaldırırsın; bir yere yaz, bir daha gösterilmez):' : 'Your recovery code (removes the password if you forget it; write it down, it is not shown again):'}<br><code style="font:700 17px Consolas,monospace;user-select:all">${esc(lockCode)}</code></div>` : ''}</div>`;
-  const enc = lockInfo.hasPassword ? `<div class="row col"><div class="lbl"><div>${tr ? 'Verileri şifrele' : 'Encrypt the data'}${lockInfo.encrypted ? ` <span class="ok">${tr ? 'Açık' : 'On'}</span>` : ''}</div><div class="d">${tr ? 'Geçmiş, yer imleri, notlar, ayarlar ve Zelvo’nun diğer veri dosyaları şifrenle kilitlenir (AES-256). Bilgisayarı kullanan biri dosyaları açsa da okuyamaz. Şifre ve kurtarma kodu ikisi birden kaybolursa veriler geri gelmez.' : 'History, bookmarks, notes, settings and Zelvo’s other data files are locked with your password (AES-256). Someone who opens the files cannot read them. If both the password and the recovery code are lost, the data cannot be brought back.'}</div><div class="d">${tr ? 'Kapsamadıkları: sitelerin çerez ve önbelleği, çevrimdışı sayfalar, eklediğin arka plan resimleri, indirilen dosyalar.' : 'Not covered: cookies and cache of sites, offline pages, background pictures you added, downloaded files.'}</div></div>
+  const enc = lockInfo.hasPassword ? `<div class="row col"><div class="lbl"><div>${tr ? 'Verileri şifrele' : 'Encrypt the data'}${lockInfo.encrypted ? ` · <span class="ok">${tr ? 'Açık' : 'On'}</span>` : ''}</div><div class="d">${tr ? 'Geçmiş, yer imleri, notlar, ayarlar ve Zelvo’nun diğer veri dosyaları şifrenle kilitlenir (AES-256). Bilgisayarı kullanan biri dosyaları açsa da okuyamaz. Zelvo her açılışta şifreyi sorar. Şifre ve kurtarma kodu ikisi birden kaybolursa veriler geri gelmez.' : 'History, bookmarks, notes, settings and Zelvo’s other data files are locked with your password (AES-256). Someone who opens the files cannot read them. Zelvo asks for the password at every start. If both the password and the recovery code are lost, the data cannot be brought back.'}</div><div class="d">${tr ? 'Kapsamadıkları: sitelerin çerez ve önbelleği, çevrimdışı sayfalar, eklediğin arka plan resimleri, indirilen dosyalar.' : 'Not covered: cookies and cache of sites, offline pages, background pictures you added, downloaded files.'}</div></div>
     <form class="lockform" data-form="enc"><input type="password" name="cur" placeholder="${tr ? 'Mevcut şifre' : 'Current password'}" autocomplete="off" /><button class="btn${lockInfo.encrypted ? '' : ' primary'}">${lockInfo.encrypted ? (tr ? 'Şifrelemeyi kaldır' : 'Remove encryption') : (tr ? 'Verileri şifrele' : 'Encrypt the data')}</button><span class="msg">${esc(encMsg)}</span></form></div>` : '';
   return lk + enc;
 }
@@ -255,6 +255,17 @@ function rowHtml(def: SettingDef, q: string): string {
     <div class="ctl">${control(def)}</div></div>`;
 }
 
+/** Settings that share one row; in a search every setting has its own row again. */
+function groupHtml(g: (typeof SETTING_GROUPS)[number]): string {
+  const defs = g.keys.map(k => SETTINGS.find(s => s.key === k)!);
+  if (defs[0].dependsOn && settings[defs[0].dependsOn] === false) return '';
+  // "Form doldurma: Ad" is just "Ad" below the row's own title.
+  const name = (d: SettingDef) => d[lang].label.replace(/^[^:]+:\s*/, '');
+  return `<div class="row col"><div class="lbl"><div>${esc(g[lang].label)}</div>${g[lang].desc ? `<div class="d">${esc(g[lang].desc)}</div>` : ''}</div><div class="grp">${defs.map(d => d.type === 'boolean'
+    ? `<label class="ck" data-row="${esc(d.key)}"><input type="checkbox" data-k="${esc(d.key)}" ${settings[d.key] ? 'checked' : ''}/> ${esc(name(d))}</label>`
+    : `<label class="fl" data-row="${esc(d.key)}"><span>${esc(name(d))}</span>${control(d)}</label>`).join('')}</div></div>`;
+}
+
 function backgroundWidgets(): string {
   if (settings['background.enabled'] === false) return '';
   const src = settings['background.source'];
@@ -302,7 +313,11 @@ function render(): void {
     const all = matches.filter(m => m.category === c.id);
     const shown = q || showDetail ? all : all.filter(d => !DETAIL_KEYS.has(d.key));
     const hiddenCount = all.length - shown.length;
-    const rows = shown.map(d => rowHtml(d, q) + (d.key === 'privacy.lockEnabled' ? passwordWidget() : '')).join('') + (hiddenCount ? `<div class="row"><div class="lbl"><div class="d">${lang === 'tr' ? `${hiddenCount} ayrıntılı ayar gizli.` : `${hiddenCount} detailed settings are hidden.`}</div></div><div class="ctl"><button class="btn" data-act="detail">${lang === 'tr' ? 'Ayrıntıları göster' : 'Show details'}</button></div></div>` : '');
+    const rows = shown.map(d => {
+      const group = q ? undefined : SETTING_GROUPS.find(g => g.keys.includes(d.key));
+      if (group) return group.keys[0] === d.key ? groupHtml(group) : '';
+      return rowHtml(d, q) + (d.key === 'privacy.lockEnabled' ? passwordWidget() : '');
+    }).join('') + (!q && showDetail && all.some(d => DETAIL_KEYS.has(d.key)) ? `<div class="row"><div class="lbl"></div><div class="ctl"><button class="btn" data-act="detail">${lang === 'tr' ? 'Ayrıntıları gizle' : 'Hide details'}</button></div></div>` : '') + (hiddenCount ? `<div class="row"><div class="lbl"><div class="d">${lang === 'tr' ? `${hiddenCount} ayrıntılı ayar gizli.` : `${hiddenCount} detailed settings are hidden.`}</div></div><div class="ctl"><button class="btn" data-act="detail">${lang === 'tr' ? 'Ayrıntıları göster' : 'Show details'}</button></div></div>` : '');
     const extra = !q && c.id === 'background' ? backgroundWidgets() : '';
     const about = !q && c.id === 'updates' ? aboutSection() : '';
     const priv = !q && c.id === 'privacy' ? privacyWidgets() : !q && c.id === 'data' ? dataWidgets() : !q && c.id === 'input' ? inputWidgets() + menuWidgets() : !q && c.id === 'advanced' ? advancedWidgets() : !q && c.id === 'general' ? defaultWidgets() : !q && c.id === 'search' ? setWidgets() : !q && c.id === 'tools' ? extWidgets() + hiddenWidgets() : '';
@@ -422,11 +437,12 @@ main.addEventListener('click', async e => {
     await api.invoke('bg.add');
     custom = await api.invoke<Img[]>('bg.custom');
     render();
-  } else if (act === 'choose-dir') api.invoke('downloads.chooseDir');
+  } else if (act === 'report') api.invoke('app.report');
+  else if (act === 'choose-dir') api.invoke('downloads.chooseDir');
   else if (act === 'check') api.invoke('update.check');
   else if (act === 'detail') {
-    showDetail = true;
-    localStorage.setItem('zelvo.settingsDetail', '1');
+    showDetail = !showDetail;
+    localStorage.setItem('zelvo.settingsDetail', showDetail ? '1' : '0');
     render();
   }
   else if (act === 'theme-export') api.invoke('theme.export');

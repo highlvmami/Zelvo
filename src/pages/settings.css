@@ -78,3 +78,9 @@ input[type=color] { width: 44px; height: 30px; border: 1px solid var(--border); 
 kbd { font: 12px Consolas, monospace; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); box-shadow: 0 1px 0 var(--border); }
 kbd.rec { color: var(--accent); border-color: var(--accent); }
 .kact { display: flex; gap: 2px; min-width: 100px; justify-content: flex-end; }
+
+.grp { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px 16px; }
+.grp label { display: flex; align-items: center; gap: 8px; font-size: 13.5px; }
+.grp .fl { flex-direction: column; align-items: stretch; gap: 4px; }
+.grp .fl span { color: var(--muted); font-size: 12.5px; }
+.grp .fl input { width: 100%; min-width: 0; box-sizing: border-box; }

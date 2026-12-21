@@ -1,3 +1,5 @@
+import os from 'node:os';
+import { reportUrl } from '../shared/report';
 import { extras } from './extras';
 import { badges } from './badges';
 import { BADGES } from '../shared/badges';
@@ -506,7 +508,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'page.watch': {
         const t = tabs.active();
         if (!t || t.state.private || !watcher.add(t.state.url, t.state.title)) return toast(tr() ? 'Bu sayfa takip edilemiyor.' : 'This page cannot be watched.');
-        toast(tr() ? 'Sayfa takibe alındı. Araçlar › Sayfa takipçisi.' : 'Page is being watched. Tools › Page watcher.');
+        toast(tr() ? 'Sayfa takibe alındı. Okuma ve takip › Sayfa takipçisi.' : 'Page is being watched. Read and watch › Page watcher.');
         break;
       }
       case 'page.hideElement': {
@@ -542,6 +544,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'open.downloads': tabs.openInternal('downloads'); break;
       case 'open.bookmarks': tabs.openInternal('bookmarks'); break;
       case 'open.settings': tabs.openInternal('settings'); break;
+      case 'app.report': tabs.create(reportUrl(settings.get('general.language') !== 'en', app.getVersion(), os.release(), process.versions.chrome)); break;
       case 'open.about': tabs.openInActiveOrNew('zelvo://settings/#updates'); break;
       case 'bookmark.toggle': {
         const url = wc?.getURL();

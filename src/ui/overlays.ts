@@ -44,6 +44,7 @@ const COMMANDS: { id: string; icon: string; tr: string; en: string; keys?: strin
   { id: 'open.bookmarks', icon: 'star', tr: 'Yer imleri', en: 'Bookmarks', keys: 'Ctrl+Shift+O' },
   { id: 'open.downloads', icon: 'download', tr: 'İndirmeler', en: 'Downloads', keys: 'Ctrl+J' },
   { id: 'open.settings', icon: 'menu', tr: 'Ayarlar', en: 'Settings', keys: 'Ctrl+,' },
+  { id: 'app.report', icon: 'info', tr: 'Sorun bildir', en: 'Report a problem' },
   { id: 'open.about', icon: 'info', tr: 'Güncellemeleri denetle', en: 'Check for updates' },
   { id: 'zoom.in', icon: 'plus', tr: 'Yakınlaştır', en: 'Zoom in', keys: 'Ctrl+=' },
   { id: 'zoom.out', icon: 'search', tr: 'Uzaklaştır', en: 'Zoom out', keys: 'Ctrl+-' },

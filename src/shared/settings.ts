@@ -729,6 +729,17 @@ export function searchSettings(query: string, lang: Lang): SettingDef[] {
 }
 
 /** Rarely changed settings; the settings page lists them only on request (search always finds them). */
+/** Settings that belong together and share one row on the settings page. */
+export const SETTING_GROUPS: { keys: string[]; tr: { label: string; desc: string }; en: { label: string; desc: string } }[] = [
+  { keys: ['autofill.firstName', 'autofill.lastName', 'autofill.email', 'autofill.phone', 'autofill.address', 'autofill.city', 'autofill.zip', 'autofill.country'],
+    tr: { label: 'Form doldurma bilgileri', desc: 'Sağ tık menüsünden bir formu tek tıkla doldurmak için. Yalnızca bu bilgisayarda durur.' },
+    en: { label: 'Form filling details', desc: 'For filling a form with one click from the right-click menu. Kept only on this PC.' } },
+  { keys: ['privacy.clearHistory', 'privacy.clearCookies', 'privacy.clearCache', 'privacy.clearDownloads', 'privacy.clearSession'],
+    tr: { label: 'Çıkışta neler temizlensin', desc: '' }, en: { label: 'What to clear on exit', desc: '' } },
+  { keys: ['panel.railHistory', 'panel.railBookmarks', 'panel.railDownloads', 'panel.railReading', 'panel.railTasks', 'panel.railSettings'],
+    tr: { label: 'Kenar çubuğunda görünecekler', desc: '' }, en: { label: 'Shown in the sidebar', desc: '' } },
+];
+
 export const DETAIL_KEYS = new Set([
   'appearance.colorFrame', 'appearance.colorTab', 'appearance.colorPanel', 'appearance.colorText', 'appearance.iconSize', 'appearance.font',
   'appearance.uiOpacity', 'appearance.animations', 'appearance.startupAnimation', 'appearance.sounds', 'appearance.toolbarOrder', 'appearance.forceDarkExclude',
@@ -741,5 +752,15 @@ export const DETAIL_KEYS = new Set([
   'tabs.verticalWidth', 'tabs.memoryLimit', 'tabs.netLimit', 'tabs.minWidth', 'tabs.maxWidth', 'tabs.sleepPinned', 'tabs.showGroupNames', 'tabs.showMemory',
   'privacy.adblockAllow', 'privacy.adblockUpdate', 'privacy.adblockBadge', 'privacy.historyDays', 'privacy.lockIdle', 'history.fullText', 'privacy.rememberPermissions',
   'advanced.hardwareAcceleration', 'advanced.smoothScrolling', 'updates.prerelease',
+  'general.homepage', 'general.showHomeButton', 'general.printPreview', 'general.commandBar',
+  'search.filetype', 'search.country', 'search.custom', 'search.calculator',
+  'appearance.compact', 'appearance.roundedCorners', 'appearance.tabShape', 'appearance.glass', 'appearance.customColors', 'appearance.fullAddress',
+  'appearance.autoHideToolbar', 'appearance.linkStatus', 'appearance.closeButton', 'appearance.scrollbar', 'newtab.greeting', 'newtab.modePicker', 'theme.schedule',
+  'background.autoColor', 'background.angle',
+  'tabs.wheelSwitch', 'tabs.spaces', 'tabs.switcher', 'tabs.peek', 'tabs.tree', 'tabs.openNextToCurrent', 'tabs.linksInBackground', 'tabs.closeButtonOnHover', 'tabs.showFavicons', 'tabs.limit',
+  'passwords.never', 'privacy.doNotTrack', 'privacy.gpc', 'privacy.dns', 'privacy.insecureBar', 'privacy.httpsUpgrade', 'privacy.clearSites', 'tabs.lockPassword', 'privacy.shareMode',
+  'downloads.sortByType', 'downloads.speedLimit', 'downloads.scheduleOn', 'downloads.scheduleAt', 'downloads.showPanel',
+  'panel.side', 'panel.railStatsDetail', 'panel.railClock', 'panel.railAutoHide', 'panel.railSize', 'panel.railLabels', 'panel.scale', 'panel.custom',
+  'tools.jsonViewer', 'fun.badges', 'stats.enabled', 'offline.game', 'gestures.trail', 'advanced.middleScroll',
   'panel.width', 'reader.theme', 'reader.font', 'reader.size', 'reader.width', 'reader.lineHeight', 'focus.minutes', 'focus.block', 'focus.sites',
 ]);
