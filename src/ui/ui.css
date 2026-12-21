@@ -268,6 +268,11 @@ body.private-tab #site-icon { color: #c4b5fd; }
 #lockscreen input { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; background: transparent; color: var(--text); outline: none; min-width: 200px; user-select: text; }
 #lockscreen input:focus { border-color: var(--accent); }
 #lockscreen .msg { min-height: 18px; color: var(--danger, #dc2626); font-size: 13px; }
+#lockscreen .lnk { background: none; border: 0; padding: 0; color: var(--muted); font: inherit; font-size: 12.5px; text-decoration: underline; cursor: pointer; }
+#lockscreen .lnk.danger { color: var(--danger, #dc2626); }
+#lock-help { display: flex; flex-direction: column; align-items: center; gap: 10px; max-width: 340px; text-align: center; }
+#lock-help[hidden], #lock-code[hidden] { display: none; }
+#lock-help p { margin: 0; font-size: 12.5px; color: var(--muted); }
 #lockscreen.shake .lockbox { animation: shake .35s; }
 @keyframes shake { 25% { transform: translateX(-8px); } 50% { transform: translateX(8px); } 75% { transform: translateX(-4px); } }
 body.locked #chrome, body.locked #body { visibility: hidden; }

@@ -7,9 +7,14 @@ import { settings } from './settings-service';
 interface LockData {
   salt: string;
   hash: string;
+  /** For a forgotten password: the hash of the code shown once when the password was set. */
+  codeSalt?: string;
+  codeHash?: string;
 }
 
 const KEYLEN = 64;
+// The code is accepted with or without dashes and in either case.
+const plain = (code: string) => code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 const SCRYPT = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 
 /**
@@ -67,7 +72,7 @@ class LockService {
     return a.length === b.length && crypto.timingSafeEqual(a, b);
   }
 
-  setPassword(current: string, next: string): { ok: boolean; error?: string } {
+  setPassword(current: string, next: string): { ok: boolean; error?: string; code?: string } {
     if (this.hasPassword() && !this.verify(current)) return { ok: false, error: 'wrong' };
     if (!next) {
       this.store.set({});
@@ -77,9 +82,48 @@ class LockService {
     }
     if (next.length < 4) return { ok: false, error: 'short' };
     const salt = crypto.randomBytes(16).toString('base64');
-    this.store.set({ salt, hash: this.derive(next, salt).toString('base64') });
+    // 16 letters and digits without the look-alikes (0/O, 1/I/L), in groups of four.
+    const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    const code = Array.from({ length: 16 }, () => abc[crypto.randomInt(abc.length)]).join('').replace(/(.{4})(?!$)/g, '$1-');
+    const codeSalt = crypto.randomBytes(16).toString('base64');
+    this.store.set({ salt, hash: this.derive(next, salt).toString('base64'), codeSalt, codeHash: this.derive(plain(code), codeSalt).toString('base64') });
     this.store.flush();
+    return { ok: true, code };
+  }
+
+  hasCode(): boolean {
+    return !!this.store.get().codeHash;
+  }
+
+  /** A forgotten password: the recovery code removes it. Nothing else is erased. */
+  recover(code: string): { ok: boolean; wait?: number } {
+    const now = Date.now();
+    if (now < this.blockedUntil) return { ok: false, wait: Math.ceil((this.blockedUntil - now) / 1000) };
+    const d = this.store.get();
+    const b = Buffer.from(d.codeHash ?? '', 'base64');
+    const a = d.codeSalt ? this.derive(plain(code), d.codeSalt) : null;
+    if (!a || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return this.failed(now);
+    this.store.set({});
+    this.store.flush();
+    settings.set('privacy.lockEnabled', false);
+    this.open();
     return { ok: true };
+  }
+
+  private failed(now: number): { ok: boolean; wait?: number } {
+    this.failures++;
+    if (this.failures < 5) return { ok: false };
+    this.blockedUntil = now + 30_000 * Math.min(10, this.failures - 4);
+    return { ok: false, wait: Math.ceil((this.blockedUntil - now) / 1000) };
+  }
+
+  private open(): void {
+    this.failures = 0;
+    this.locked = false;
+    for (const w of this.windows) {
+      w.setLocked(false);
+      w.send(false);
+    }
   }
 
   lockNow(): void {
@@ -95,20 +139,8 @@ class LockService {
     if (!this.locked) return { ok: true };
     const now = Date.now();
     if (now < this.blockedUntil) return { ok: false, wait: Math.ceil((this.blockedUntil - now) / 1000) };
-    if (!this.verify(password)) {
-      this.failures++;
-      if (this.failures >= 5) {
-        this.blockedUntil = now + 30_000 * Math.min(10, this.failures - 4);
-        return { ok: false, wait: Math.ceil((this.blockedUntil - now) / 1000) };
-      }
-      return { ok: false };
-    }
-    this.failures = 0;
-    this.locked = false;
-    for (const w of this.windows) {
-      w.setLocked(false);
-      w.send(false);
-    }
+    if (!this.verify(password)) return this.failed(now);
+    this.open();
     return { ok: true };
   }
 

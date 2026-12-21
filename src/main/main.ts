@@ -1,3 +1,4 @@
+import { applyPendingReset } from './reset';
 import { clipHistory } from './cliphistory';
 import { badges } from './badges';
 import { themes } from './themes';
@@ -74,6 +75,7 @@ if (!app.requestSingleInstanceLock()) {
   process.exit(0);
 }
 
+applyPendingReset();
 settings.init();
 if (!settings.get<boolean>('advanced.hardwareAcceleration')) app.disableHardwareAcceleration();
 if (!settings.get<boolean>('advanced.smoothScrolling')) app.commandLine.appendSwitch('disable-smooth-scrolling');

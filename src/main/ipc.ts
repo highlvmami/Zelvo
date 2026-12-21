@@ -1,3 +1,4 @@
+import { requestReset } from './reset';
 import { clipHistory } from './cliphistory';
 import { badges } from './badges';
 import { themes, backgroundData } from './themes';
@@ -578,6 +579,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
         { label: tr ? 'Geliştirici araçları' : 'Developer tools', accelerator: 'F12', enabled: settings.get<boolean>('advanced.devtools'), click: () => runAction('app.devtools') },
         { type: 'separator' },
         { label: tr ? 'Ayarlar' : 'Settings', accelerator: 'Ctrl+,', click: () => runAction('open.settings') },
+        { label: tr ? (lock.hasPassword() ? 'Açılış şifresini değiştir…' : "Zelvo'ya şifre koy…") : (lock.hasPassword() ? 'Change start password…' : 'Set a password for Zelvo…'), click: () => tabs.openInActiveOrNew('zelvo://settings/#privacy') },
         { label: tr ? 'Zelvo hakkında' : 'About Zelvo', click: () => runAction('open.about') },
         { type: 'separator' },
         { label: tr ? 'Zelvo\'yu kilitle' : 'Lock Zelvo', accelerator: 'Ctrl+Shift+L', visible: lock.active(), click: () => runAction('app.lock') },
@@ -586,6 +588,21 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     },
     'settings.set': (key: unknown, value: unknown) => settings.set(str(key, 100), value),
     'lock.unlock': (pw: unknown) => lock.unlock(str(pw, 1000)),
+    'lock.hasCode': () => lock.hasCode(),
+    'lock.recover': (code: unknown) => lock.recover(str(code, 100)),
+    // Only from the lock screen, and only after a yes in a system dialog.
+    'lock.wipe': async () => {
+      if (!lock.locked) return false;
+      const tr = settings.get('general.language') === 'tr';
+      const r = await dialog.showMessageBox(win, {
+        type: 'warning', buttons: tr ? ['Vazgeç', 'Her şeyi sil ve sıfırla'] : ['Cancel', 'Erase everything and reset'], defaultId: 0, cancelId: 0, noLink: true,
+        message: tr ? 'Zelvo sıfırlansın mı?' : 'Reset Zelvo?',
+        detail: tr ? 'Bu profildeki her şey kalıcı olarak silinir: geçmiş, yer imleri, kayıtlı şifreler, notlar, ayarlar, temalar ve site oturumları. Geri alınamaz. İndirdiğin dosyalar silinmez.' : 'Everything in this profile is erased for good: history, bookmarks, saved passwords, notes, settings, themes and site sign-ins. This cannot be undone. Downloaded files stay.',
+      });
+      if (r.response !== 1) return false;
+      requestReset();
+      return true;
+    },
     'panel.apps': () => panelApps(),
     'panel.show': (id: unknown, r: Rect) => panel.show(str(id, 2000), { x: num(r?.x), y: num(r?.y), width: num(r?.width), height: num(r?.height) }),
     'panel.hide': () => panel.hide(),
@@ -639,7 +656,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     },
   };
 
-  const LOCKED_OK = new Set(['ready', 'lock.unlock', 'layout.bounds', 'layout.unfreeze', 'settings.set']);
+  const LOCKED_OK = new Set(['ready', 'lock.unlock', 'lock.hasCode', 'lock.recover', 'lock.wipe', 'layout.bounds', 'layout.unfreeze', 'settings.set']);
   // ---------------------------------------------------------------- Internal pages API (zelvo://)
   const internalApi: Record<string, Handler> = {
     'settings.all': () => settings.all(),

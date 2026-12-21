@@ -186,6 +186,32 @@ export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => 
     lockEl.classList.add('shake');
   });
 
+  // Forgotten password: the recovery code, or erasing the profile.
+  const forgot = lockEl.querySelector<HTMLButtonElement>('#lock-forgot')!;
+  const help = lockEl.querySelector<HTMLElement>('#lock-help')!;
+  const codeForm = lockEl.querySelector<HTMLFormElement>('#lock-code')!;
+  const codeInput = codeForm.querySelector('input')!;
+  forgot.addEventListener('click', async () => {
+    help.hidden = !help.hidden;
+    if (help.hidden) return;
+    const tr = getLang() === 'tr';
+    const has = await api.invoke<boolean>('lock.hasCode');
+    codeForm.hidden = !has;
+    lockEl.querySelector('#lock-help-text')!.textContent = has
+      ? (tr ? 'Şifreyi belirlerken gösterilen kurtarma kodunu yaz; şifre kaldırılır, verilerin kalır.' : 'Enter the recovery code shown when you set the password; the password is removed and your data stays.')
+      : (tr ? 'Bu şifre için kurtarma kodu yok. Girebilmek için Zelvo sıfırlanmalı.' : 'This password has no recovery code. To get in, Zelvo has to be reset.');
+    if (has) codeInput.focus();
+  });
+  codeForm.addEventListener('submit', async e => {
+    e.preventDefault();
+    const tr = getLang() === 'tr';
+    const r = await api.invoke<{ ok: boolean; wait?: number }>('lock.recover', codeInput.value);
+    codeInput.value = '';
+    if (r?.ok) return;
+    msg.textContent = r?.wait ? (tr ? `Çok fazla deneme. ${r.wait} sn bekleyin.` : `Too many attempts. Wait ${r.wait} s.`) : (tr ? 'Kurtarma kodu yanlış.' : 'Wrong recovery code.');
+  });
+  lockEl.querySelector('#lock-wipe')!.addEventListener('click', () => api.invoke('lock.wipe'));
+
   const setLocked = (on: boolean) => {
     document.body.classList.toggle('locked', on);
     lockEl.hidden = !on;
@@ -194,6 +220,10 @@ export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => 
     pw.placeholder = tr ? 'Şifre' : 'Password';
     lockEl.querySelector('button')!.textContent = tr ? 'Kilidi aç' : 'Unlock';
     msg.textContent = '';
+    help.hidden = true;
+    forgot.textContent = tr ? 'Şifremi unuttum' : 'Forgot password';
+    codeForm.querySelector('button')!.textContent = tr ? 'Şifreyi kaldır' : 'Remove password';
+    lockEl.querySelector('#lock-wipe')!.textContent = tr ? "Zelvo'yu sıfırla (her şeyi sil)" : 'Reset Zelvo (erase everything)';
     if (on) {
       close();
       setTimeout(() => pw.focus(), 50);

@@ -24,6 +24,8 @@ let lockInfo = { hasPassword: false, active: false };
 let adStats = { ads: 0, trackers: 0, updated: 0 };
 let pageCount = 0;
 let lockMsg = '';
+/** Shown once, right after the password is set. */
+let lockCode = '';
 
 async function loadPrivacy(): Promise<void> {
   [perms, lockInfo, adStats, pageCount] = await Promise.all([
@@ -187,7 +189,7 @@ function privacyWidgets(): string {
   const permRows = perms.length ? perms.map(p => `<div class="perm"><span class="o">${esc(p.origin)}</span><span>${esc(PERM_NAMES[p.permission]?.[tr ? 0 : 1] ?? p.permission)}</span><span class="${p.allow ? 'ok' : 'no'}">${p.allow ? (tr ? 'İzin verildi' : 'Allowed') : (tr ? 'Engellendi' : 'Blocked')}</span><button class="btn ghost" data-act="perm-rm" data-o="${esc(p.origin)}" data-p="${esc(p.permission)}">${icon('close', 14)}</button></div>`).join('') : `<div class="d">${tr ? 'Kayıtlı site izni yok.' : 'No saved site permissions.'}</div>`;
   const pm = `<div class="row col"><div class="lbl"><div>${tr ? 'Site izinleri' : 'Site permissions'}</div></div><div class="perms">${permRows}</div>${perms.length ? `<div><button class="btn danger" data-act="perm-clear">${tr ? 'Tümünü sıfırla' : 'Reset all'}</button></div>` : ''}</div>`;
   const lk = `<div class="row col"><div class="lbl"><div>${tr ? 'Kilit ekranı şifresi' : 'Lock screen password'}</div><div class="d">${lockInfo.hasPassword ? (tr ? 'Şifre belirlendi. Değiştirmek için önce mevcut şifreyi girin; yeni şifreyi boş bırakırsanız kilit kaldırılır.' : 'A password is set. Enter the current one to change it; leave the new one empty to remove the lock.') : (tr ? 'Kilit ekranını kullanmak için bir şifre belirleyin (en az 4 karakter). Şifre değil, yalnızca tuzlanmış scrypt özeti saklanır.' : 'Set a password to use the lock screen (at least 4 characters). Only a salted scrypt hash is stored.')}</div></div>
-    <form class="lockform" data-form="lock">${lockInfo.hasPassword ? `<input type="password" name="cur" placeholder="${tr ? 'Mevcut şifre' : 'Current password'}" autocomplete="off" />` : ''}<input type="password" name="next" placeholder="${tr ? 'Yeni şifre' : 'New password'}" autocomplete="off" /><input type="password" name="again" placeholder="${tr ? 'Yeni şifre (tekrar)' : 'Repeat new password'}" autocomplete="off" /><button class="btn primary">${tr ? 'Kaydet' : 'Save'}</button>${lockInfo.active ? `<button type="button" class="btn" data-act="lock-now">${tr ? 'Şimdi kilitle' : 'Lock now'}</button>` : ''}<span class="msg">${esc(lockMsg)}</span></form></div>`;
+    <form class="lockform" data-form="lock">${lockInfo.hasPassword ? `<input type="password" name="cur" placeholder="${tr ? 'Mevcut şifre' : 'Current password'}" autocomplete="off" />` : ''}<input type="password" name="next" placeholder="${tr ? 'Yeni şifre' : 'New password'}" autocomplete="off" /><input type="password" name="again" placeholder="${tr ? 'Yeni şifre (tekrar)' : 'Repeat new password'}" autocomplete="off" /><button class="btn primary">${tr ? 'Kaydet' : 'Save'}</button>${lockInfo.active ? `<button type="button" class="btn" data-act="lock-now">${tr ? 'Şimdi kilitle' : 'Lock now'}</button>` : ''}<span class="msg">${esc(lockMsg)}</span></form>${lockCode ? `<div class="d" style="margin-top:10px">${tr ? 'Kurtarma kodun (şifreni unutursan bununla kaldırırsın; bir yere yaz, bir daha gösterilmez):' : 'Your recovery code (removes the password if you forget it; write it down, it is not shown again):'}<br><code style="font:700 17px Consolas,monospace;user-select:all">${esc(lockCode)}</code></div>` : ''}</div>`;
   const ckRows = cookies.length ? cookies.map(c => `<div class="perm"><span class="o">${esc(c.domain)}</span><span>${c.n} ${tr ? 'çerez' : 'cookies'}</span><button class="btn ghost" data-act="cookie-rm" data-o="${esc(c.domain)}" title="${tr ? 'Çerezleri ve site verisini sil' : 'Delete cookies and site data'}">${icon('trash', 14)}</button></div>`).join('') : `<div class="d">${tr ? 'Çerez yok.' : 'No cookies.'}</div>`;
   const ck = `<div class="row col"><div class="lbl"><div>${tr ? 'Çerezler ve site verileri' : 'Cookies and site data'}</div><div class="d">${tr ? 'Silersen o sitede oturumun kapanır.' : 'Deleting signs you out of that site.'}</div></div><div class="perms" style="max-height:260px;overflow:auto">${ckRows}</div></div>`;
   return ad + ft + pm + ck + lk;
@@ -327,7 +329,8 @@ main.addEventListener('submit', async e => {
   const next = String(fd.get('next') ?? '');
   if (next !== String(fd.get('again') ?? '')) lockMsg = tr ? 'Yeni şifreler aynı değil.' : 'New passwords do not match.';
   else {
-    const r = await api.invoke<{ ok: boolean; error?: string }>('lock.setPassword', String(fd.get('cur') ?? ''), next);
+    const r = await api.invoke<{ ok: boolean; error?: string; code?: string }>('lock.setPassword', String(fd.get('cur') ?? ''), next);
+    lockCode = r.code ?? (r.ok ? '' : lockCode);
     lockMsg = r.ok ? (next ? (tr ? 'Şifre kaydedildi.' : 'Password saved.') : (tr ? 'Kilit kaldırıldı.' : 'Lock removed.'))
       : r.error === 'wrong' ? (tr ? 'Mevcut şifre yanlış.' : 'Current password is wrong.') : (tr ? 'Şifre en az 4 karakter olmalı.' : 'Use at least 4 characters.');
     if (r.ok && next && !settings['privacy.lockEnabled']) await api.invoke('settings.set', 'privacy.lockEnabled', true);
