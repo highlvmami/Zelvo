@@ -422,3 +422,10 @@ body.vertical .tab[style*="--depth: 1"]::after, body.vertical .tab[style*="--dep
 #insecure .btn { padding: 2px 10px; font-size: 12px; background: rgba(255,255,255,.18); color: #fff; border: 1px solid rgba(255,255,255,.4); }
 #insecure .icon-btn { color: #fff; }
 body.html-fullscreen #insecure, body.locked #insecure { display: none; }
+
+/* ---- the panel's own icons only when the sidebar is not there to switch apps ---- */
+#sidepanel .ptitle { display: none; flex: 1; padding: 6px 8px; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body:not(.focus):has(#rail:not([hidden])) #sidepanel .apps { display: none; }
+body:not(.focus):has(#rail:not([hidden])) #sidepanel .ptitle { display: block; }
+/* the page sits in the middle: the same gap on the side without the resize grip */
+#panel-host, body:not(.rail-right) #panel-host { margin: 0 12px; }

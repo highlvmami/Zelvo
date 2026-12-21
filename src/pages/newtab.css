@@ -86,7 +86,7 @@ body { overflow: auto; }
 .todo-list { max-height: 210px; overflow: auto; }
 #customize { position: fixed; right: 18px; bottom: 18px; display: flex; gap: 6px; align-items: center; z-index: 2; }
 #drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(360px, 94vw); box-sizing: border-box; overflow: auto; padding: 16px; background: var(--panel); color: var(--text); border-left: 1px solid var(--border); box-shadow: -10px 0 40px rgba(0,0,0,.25); z-index: 3; }
-#drawer header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+#drawer header { display: flex; justify-content: space-between; align-items: center; position: sticky; top: -16px; z-index: 1; margin: -16px -16px 10px; padding: 14px 16px 10px; background: var(--panel); border-bottom: 1px solid var(--border); }
 #drawer h2 { margin: 0; font-size: 18px; }
 #drawer details { border-top: 1px solid var(--border); padding: 4px 0; }
 #drawer summary { cursor: pointer; font-weight: 600; padding: 8px 0; }

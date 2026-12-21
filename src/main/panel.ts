@@ -75,7 +75,8 @@ export class PanelManager {
     const wc = view.webContents;
     if (wc.isDestroyed() || app.url.startsWith('zelvo://')) return;
     const pref = String(settings.get('panel.scale') ?? 'auto');
-    const scale = pref === 'auto' ? Math.min(1, Math.max(0.5, bounds.width / 760)) : (Number(pref) / 100 || 1);
+    // Spotify will not go narrower than 800 pixels; anything below that cuts its right side off.
+    const scale = pref === 'auto' ? Math.min(1, Math.max(0.34, bounds.width / 820)) : (Number(pref) / 100 || 1);
     // Device emulation is per page, so the same site in an ordinary tab keeps its own size.
     if (scale >= 0.99) return wc.disableDeviceEmulation();
     const w = Math.round(bounds.width / scale);

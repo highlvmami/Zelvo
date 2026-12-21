@@ -106,7 +106,7 @@ function render(): void {
   $('#dr-title').textContent = T('Özelleştir', 'Customize');
   $('#dr-body').innerHTML = `<div class="dp">${PRESETS.map((p, i) => `<button class="chip" data-preset="${i}"><i style="background:${p[3]}"></i>${esc(T(p[0], p[1]))}</button>`).join('')}</div>`
     + SECTIONS.map(([tr, en, keys], i) => `<details data-sec="${i}" ${openSections.has(i) ? 'open' : ''}><summary>${esc(T(tr, en))}</summary>${keys.map(k => (SPECIAL[k] ? SPECIAL[k]() : control(k))).join('')}</details>`).join('')
-    + `<button class="btn ghost" id="dr-reset">${T('Ana ekranı varsayılana döndür', 'Reset the new tab page')}</button>`;
+    + `<button class="btn ghost" id="dr-reset">${T('Her şeyi varsayılana döndür', 'Reset all personalisation')}</button>`;
 }
 
 const SPECIAL: Record<string, () => string> = {
@@ -247,10 +247,10 @@ export function initDrawer(): void {
       await set('appearance.accent', p[3]);
       await set('appearance.animations', p[4]);
     } else if (b.id === 'dr-reset') {
-      if (!confirm(T('Ana ekranın tüm görünüm ayarları varsayılana dönsün mü? Kutuların ve yapılacaklar listen silinmez.', 'Reset every look setting of the new tab page? Your tiles and to-do list stay.'))) return;
-      // The user's own pictures stay in the gallery.
-      for (const [key, def] of SETTINGS_BY_KEY) if (/^(newtab|background)\./.test(key) && key !== 'background.custom') await set(key, def.default as string | number | boolean);
-      await loadGallery();
+      if (!confirm(T('Tüm kişiselleştirme (ana ekran, arka plan, renkler, sekmeler, adres çubuğu, sesler, CSS) varsayılana dönsün mü? Kayıtlı temaların, sayfaların, kutuların ve listelerin silinmez.', 'Reset all personalisation (new tab, background, colours, tabs, address bar, sounds, CSS)? Saved themes, pages, tiles and lists stay.'))) return;
+      await api.invoke('look.reset');
+      Object.assign(settings, await api.invoke('settings.all'));
+      await Promise.all([loadGallery(), loadLooks()]);
     } else return;
     render();
   });

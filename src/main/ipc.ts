@@ -1,3 +1,5 @@
+import { parsePages } from '../shared/newtab';
+import { SETTINGS_BY_KEY } from '../shared/settings';
 import { requestReset } from './reset';
 import { clipHistory } from './cliphistory';
 import { badges } from './badges';
@@ -9,7 +11,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
 import path from 'node:path';
-import { session, app, clipboard, dialog, ipcMain, Menu, shell, type IpcMainInvokeEvent } from 'electron';
+import { session, app, clipboard, dialog, ipcMain, Menu, screen, shell, type IpcMainInvokeEvent } from 'electron';
 import { logDir } from './crashlog';
 import { isDefaultBrowser, makeDefault } from './defaultbrowser';
 import { keymap } from './keymap';
@@ -469,6 +471,11 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'find': (text: unknown, forward: unknown, next: unknown) => tabs.find(str(text, 1000), forward !== false, !!next),
     'find.stop': () => tabs.stopFind(),
     'menu.main': (x: unknown, y: unknown) => {
+      // `x` is the right edge of the button. Where the menu would not fit to the right, Windows opens it
+      // leftwards from the point given, so the edge itself is given; otherwise it starts a menu's width before.
+      const b = win.getContentBounds();
+      const area = screen.getDisplayMatching(b).workArea;
+      const left = area.x + area.width - (b.x + num(x)) < 200 ? num(x) : num(x) - 260;
       const tr = settings.get('general.language') === 'tr';
       const z = Math.round((tabs.active()?.state.zoom ?? 1) * 100);
       Menu.buildFromTemplate([
@@ -584,7 +591,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
         { type: 'separator' },
         { label: tr ? 'Zelvo\'yu kilitle' : 'Lock Zelvo', accelerator: 'Ctrl+Shift+L', visible: lock.active(), click: () => runAction('app.lock') },
         { label: tr ? 'Çıkış' : 'Exit', accelerator: 'Ctrl+Shift+Q', click: () => runAction('app.quit') },
-      ]).popup({ window: win, x: Math.round(num(x)), y: Math.round(num(y)) });
+      ]).popup({ window: win, x: Math.round(left), y: Math.round(num(y)) });
     },
     'settings.set': (key: unknown, value: unknown) => settings.set(str(key, 100), value),
     'lock.unlock': (pw: unknown) => lock.unlock(str(pw, 1000)),
@@ -979,6 +986,16 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'qr.open': (url: unknown) => {
       const u = str(url);
       if (/^https?:\/\//i.test(u)) tabs.create(u, { afterId: tabs.active()?.id });
+    },
+    'look.reset': () => {
+      themes.forget();
+      // The user's own pictures, saved themes, extra pages, tiles and lists stay.
+      const keep = new Set(['background.custom', 'background.colorsBefore', 'newtab.pages', 'newtab.frequentHidden']);
+      const values: Record<string, string | number | boolean> = {};
+      for (const [key, def] of SETTINGS_BY_KEY) if (/^(appearance|background|newtab|theme)\./.test(key) && !keep.has(key)) values[key] = def.default as string | number | boolean;
+      const pages = parsePages(settings.get('newtab.pages')).map(p => ({ ...p, sizes: {} }));
+      values['newtab.pages'] = JSON.stringify(pages);
+      settings.setMany(values);
     },
     'tiles.dropPage': (page: unknown) => tiles.dropPage(str(page, 20)),
     'settings.setMany': (values: unknown) => settings.setMany(values && typeof values === 'object' ? (values as Record<string, string>) : {}),

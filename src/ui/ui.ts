@@ -631,7 +631,7 @@ $('btn-star').addEventListener('click', () => api.invoke('action', 'bookmark.tog
 $('btn-downloads').addEventListener('click', () => api.invoke('action', 'open.downloads'));
 $('btn-menu').addEventListener('click', () => {
   const r = rectOf($('btn-menu'));
-  api.invoke('menu.main', r.right - 260, r.bottom + 4);
+  api.invoke('menu.main', r.right, r.bottom + 4);
 });
 $('btn-update').addEventListener('click', () => api.invoke('action', 'update.install'));
 
@@ -956,11 +956,13 @@ async function renderPanelHead(): Promise<void> {
     }
     return `<button class="papp${a.id === panelApp ? ' on' : ''}" data-app="${esc(a.id)}" title="${esc(a.title)}">${fav}</button>`;
   }).join('');
+  sidepanel.querySelector('.ptitle')!.textContent = panelApps.find(a => a.id === panelApp)?.title ?? '';
   sidepanel.querySelectorAll<HTMLImageElement>('.apps img').forEach(img => img.addEventListener('error', () => img.replaceWith(document.createRange().createContextualFragment(icon('globe', 17)))));
 }
 
 function sendPanelBounds(): void {
   if (!panelOpen) return;
+  sidepanel.querySelector('.ptitle')!.textContent = panelApps.find(a => a.id === panelApp)?.title ?? '';
   const r = rectOf(panelHost);
   api.invoke('panel.show', panelApp, { x: r.x, y: r.y, width: r.width, height: r.height });
 }
@@ -1011,7 +1013,8 @@ async function renderRail(): Promise<void> {
   document.body.classList.toggle('rail-auto', settings['panel.railAutoHide'] === true);
   document.documentElement.style.setProperty('--rail', (Number(settings['panel.railSize']) || 36) + 'px');
   if (!on) return;
-  if (!panelApps.length) panelApps = (await api.invoke<PanelApp[]>('panel.apps')) ?? [];
+  // Asked every time, so an app added or removed in settings shows at once.
+  panelApps = (await api.invoke<PanelApp[]>('panel.apps')) ?? [];
   const labels = settings['panel.railLabels'] === true;
   const lab = (t: string) => (labels ? `<span>${esc(t)}</span>` : '');
   const favicon = (url: string) => { try { return `<img src="https://${esc(new URL(url).hostname)}/favicon.ico" alt="" />`; } catch { return icon('globe', 20); } };
@@ -1101,6 +1104,7 @@ sidepanel.querySelector('.apps')!.addEventListener('click', e => {
   panelApp = b.dataset.app!;
   localStorage.setItem('zelvo.panelApp', panelApp);
   sidepanel.querySelectorAll('.papp').forEach(x => x.classList.toggle('on', x === b));
+  sidepanel.querySelector('.ptitle')!.textContent = panelApps.find(a => a.id === panelApp)?.title ?? '';
   sendPanelBounds();
 });
 new ResizeObserver(() => sendPanelBounds()).observe(panelHost);

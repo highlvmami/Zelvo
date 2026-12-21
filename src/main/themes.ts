@@ -71,6 +71,15 @@ class Themes extends EventEmitter {
     this.emit('change');
   }
 
+  /** A reset drops the automatic theme without bringing the look from before it back. */
+  forget(): void {
+    this.store.update(x => {
+      x.auto = '';
+      x.own = null;
+    });
+    this.emit('change');
+  }
+
   spaceChanged(space: string): void {
     this.space = space;
     this.follow();
