@@ -17,6 +17,8 @@ export function emptyFilters(): FilterSet {
 export function parseFilterList(text: string, into: FilterSet = emptyFilters()): FilterSet {
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
+    // Only these can match below; the test is far cheaper than the ones that follow.
+    if (!line.startsWith('||') && !line.startsWith('@@||')) continue;
     if (!line || line[0] === '!' || line[0] === '[' || line.includes('##') || line.includes('#@#') || line.includes('#?#')) continue;
     const exception = line.startsWith('@@');
     const body = exception ? line.slice(2) : line;

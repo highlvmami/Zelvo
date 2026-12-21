@@ -315,8 +315,8 @@ body.focus #tabs, body.focus #newtab, body.focus #bookmarksbar, body.focus.verti
 #toast[hidden] { display: none; }
 
 /* ---- startup animation ---- */
-#splash { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgb(var(--bg)); pointer-events: none; animation: splash-out .75s ease forwards; }
-#splash img { width: 96px; height: 96px; animation: splash-in .55s cubic-bezier(.2,.8,.3,1.3) both; }
+#splash { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgb(var(--bg)); pointer-events: none; animation: splash-out .48s ease forwards; }
+#splash img { width: 96px; height: 96px; animation: splash-in .35s cubic-bezier(.2,.8,.3,1.3) both; }
 @keyframes splash-in { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes splash-out { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #splash img { animation: none; } }

@@ -203,7 +203,7 @@ function privacyWidgets(): string {
   const ck = `<div class="row col"><div class="lbl"><div>${tr ? 'Çerezler ve site verileri' : 'Cookies and site data'}</div><div class="d">${tr ? 'Silersen o sitede oturumun kapanır.' : 'Deleting signs you out of that site.'}</div></div><div class="perms" style="max-height:260px;overflow:auto">${ckRows}</div></div>`;
   // D2: sites that ask for the password.
   const sl = `<div class="row col"><div class="lbl"><div>${tr ? 'Şifreli siteler' : 'Locked sites'}</div><div class="d">${lockInfo.hasPassword ? (tr ? 'Bu siteler açılırken Zelvo şifresi sorulur. Zelvo kapanana ya da kilitlenene kadar açık kalır. Listeden çıkarmak da şifre ister.' : 'These sites ask for the Zelvo password. They stay open until Zelvo closes or locks. Removing one asks for the password too.') : (tr ? 'Önce yukarıdan bir Zelvo şifresi belirle.' : 'Set a Zelvo password above first.')}</div></div>
-    <div class="perms">${lockedSites.map(s => `<div class="perm"><span class="o">${esc(s)}</span><button class="btn ghost" data-act="site-rm" data-o="${esc(s)}">${icon('close', 14)}</button></div>`).join('')}</div>
+    <div class="perms">${lockedSites.map(s => `<div class="perm"><span class="o">${esc(s)}</span><button class="btn ghost" data-act="locksite-rm" data-o="${esc(s)}">${icon('close', 14)}</button></div>`).join('')}</div>
     <form class="lockform" data-form="site"><input name="site" placeholder="${tr ? 'ornek.com' : 'example.com'}" maxlength="200" /><input type="password" name="pw" placeholder="${tr ? 'Şifre (çıkarmak için)' : 'Password (to remove)'}" autocomplete="off" /><button class="btn primary" ${lockInfo.hasPassword ? '' : 'disabled'}>${tr ? 'Siteyi ekle' : 'Add site'}</button><span class="msg">${esc(siteMsg)}</span></form></div>`;
   return ad + ft + pm + ck + sl;
 }
@@ -457,7 +457,7 @@ main.addEventListener('click', async e => {
     cookies = await api.invoke('cookies.list');
     render();
   }
-  else if (act === 'site-rm') {
+  else if (act === 'locksite-rm') {
     const pw = main.querySelector<HTMLInputElement>('[data-form="site"] input[name="pw"]')?.value ?? '';
     const r = await api.invoke<{ ok: boolean; wait?: number }>('sitelock.remove', t.closest<HTMLElement>('[data-o]')!.dataset.o, pw);
     siteMsg = r.ok ? '' : r.wait ? (lang === 'tr' ? `Çok fazla deneme. ${r.wait} sn bekle.` : `Too many attempts. Wait ${r.wait} s.`) : lang === 'tr' ? 'Çıkarmak için aşağıdaki kutuya doğru şifreyi yaz.' : 'Type the right password below to remove it.';

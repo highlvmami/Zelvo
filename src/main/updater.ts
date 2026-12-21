@@ -3,9 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { app, net } from 'electron';
-import { autoUpdater } from 'electron-updater';
+import type { AppUpdater } from 'electron-updater';
 import { settings } from './settings-service';
 import type { UpdateStatus } from '../shared/types';
+
+// Loading the update library takes a while, so it is left until the window is up.
+let autoUpdater: AppUpdater;
 
 /**
  * Self-update through GitHub Releases (public repository, no token needed).
@@ -29,6 +32,12 @@ class Updater extends EventEmitter {
       this.set({ state: 'dev', message: 'Development build: updates are disabled.' });
       return;
     }
+    setTimeout(() => this.initLibrary(), 3000);
+  }
+
+  private initLibrary(): void {
+    if (autoUpdater) return;
+    autoUpdater = (require('electron-updater') as typeof import('electron-updater')).autoUpdater;
     autoUpdater.autoDownload = settings.get<boolean>('updates.autoDownload');
     autoUpdater.allowPrerelease = settings.get<boolean>('updates.prerelease');
     autoUpdater.autoInstallOnAppQuit = true;
@@ -42,7 +51,7 @@ class Updater extends EventEmitter {
       if (key === 'updates.autoDownload') autoUpdater.autoDownload = settings.get<boolean>(key);
       if (key === 'updates.prerelease') autoUpdater.allowPrerelease = settings.get<boolean>(key);
     });
-    if (settings.get<boolean>('updates.autoCheck')) setTimeout(() => this.check(), 3000);
+    if (settings.get<boolean>('updates.autoCheck')) void this.check();
   }
 
   private portableFile = '';
@@ -103,6 +112,7 @@ class Updater extends EventEmitter {
       return this.status;
     }
     if (!app.isPackaged) return this.status;
+    this.initLibrary();
     try {
       await autoUpdater.checkForUpdates();
     } catch (e) {

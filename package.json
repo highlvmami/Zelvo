@@ -16,6 +16,7 @@
     "build:prod": "node scripts/build.mjs --prod",
     "typecheck": "tsc --noEmit",
     "start": "npm run build && electron .",
+    "test:e2e": "node tests/e2e/run.mjs",
     "test": "node --test \"tests/*.test.ts\"",
     "icons": "node scripts/icons.mjs",
     "dist": "npm run build:prod && electron-builder --win --x64",

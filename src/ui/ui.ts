@@ -1181,7 +1181,7 @@ function splash(): void {
   el.id = 'splash';
   el.innerHTML = '<img src="zelvo://assets/logo/zelvo.svg" alt="" />';
   document.body.append(el);
-  setTimeout(() => el.remove(), 750);
+  setTimeout(() => el.remove(), 480);
 }
 
 // B1: the address bar's own menu, with "paste and go".

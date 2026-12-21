@@ -1,3 +1,4 @@
+import os from 'node:os';
 import { viewJson } from './jsonview';
 import { themes } from './themes';
 import { notes } from './notes';
@@ -711,11 +712,12 @@ export class TabManager {
   /** M9: one background tab per round, oldest first, while the whole app is over the limit. */
   private enforceMemory(): void {
     const limit = settings.get<number>('tabs.memoryLimit');
-    if (!limit) return;
-    const used = app.getAppMetrics().reduce((sum, p) => sum + p.memory.workingSetSize, 0) / 1024;
-    if (used <= limit) return;
+    const over = limit > 0 && app.getAppMetrics().reduce((sum, p) => sum + p.memory.workingSetSize, 0) / 1024 > limit;
+    // When the computer itself is short of memory, tabs left alone for five minutes go to sleep early.
+    const tight = !over && settings.get<boolean>('tabs.sleepEnabled') && os.freemem() / os.totalmem() < 0.1;
+    if (!over && !tight) return;
     const oldest = this.tabs
-      .filter(t => !t.state.sleeping && !t.state.pinned && !t.state.audible && !this.isVisible(t) && !t.state.url.startsWith('zelvo://'))
+      .filter(t => (over || t.lastActive < Date.now() - 300_000) && !t.state.sleeping && !t.state.pinned && !t.state.audible && !this.isVisible(t) && !t.state.url.startsWith('zelvo://'))
       .sort((a, b) => a.lastActive - b.lastActive)[0];
     if (oldest) this.sleep(oldest.id);
   }
@@ -1041,10 +1043,24 @@ export class TabManager {
     }
   }
 
+  /** Pages load behind the start animation and appear when it ends. */
+  holdViews(ms: number): void {
+    this.held = true;
+    setTimeout(() => {
+      this.held = false;
+      if (this.win.isDestroyed()) return;
+      this.layout();
+      const wc = this.activeContents();
+      if (!this.locked && wc && !wc.getURL().startsWith('zelvo://')) wc.focus();
+    }, ms);
+  }
+
+  private held = false;
+
   layout(): void {
-    const visible = this.frozen || this.locked ? [] : this.visibleTabs();
+    const visible = this.held || this.frozen || this.locked ? [] : this.visibleTabs();
     const want = new Set(visible.map(x => x.view));
-    const panel = this.frozen || this.locked || this.htmlFullscreen ? null : this.panelProvider?.() ?? null;
+    const panel = this.held || this.frozen || this.locked || this.htmlFullscreen ? null : this.panelProvider?.() ?? null;
     if (panel) want.add(panel.view);
     for (const v of [...this.attached]) if (!want.has(v)) this.detach(v);
     for (const v of want) {

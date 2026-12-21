@@ -21,22 +21,28 @@ class AdBlocker {
   init(): void {
     this.dir = path.join(app.getPath('userData'), 'filters');
     this.sets.builtin = parseFilterList(BUILTIN_FILTERS);
-    // Parsed right after the window is created (no request is handled before this runs), so startup is not held up.
-    setImmediate(() => {
-      for (const id of Object.keys(LISTS) as ListId[]) {
-        const file = path.join(this.dir, id + '.txt');
-        try {
-          if (fs.existsSync(file)) this.sets[id] = parseFilterList(fs.readFileSync(file, 'utf8'));
-        } catch {
-          /* ignore broken cache */
-        }
-      }
-    });
+    // Parsed when the first web request comes, or once the window is up, so startup is not held up.
+    setTimeout(() => this.load(), 2500).unref();
     setTimeout(() => this.refresh(false), 8000).unref();
     setInterval(() => this.refresh(false), DAY / 4).unref();
   }
 
+  private loaded = false;
+  private load(): void {
+    if (this.loaded) return;
+    this.loaded = true;
+    for (const id of Object.keys(LISTS) as ListId[]) {
+      const file = path.join(this.dir, id + '.txt');
+      try {
+        if (fs.existsSync(file)) this.sets[id] = parseFilterList(fs.readFileSync(file, 'utf8'));
+      } catch {
+        /* ignore broken cache */
+      }
+    }
+  }
+
   stats(): { ads: number; trackers: number; updated: number } {
+    this.load();
     const age = (id: ListId) => {
       try {
         return fs.statSync(path.join(this.dir, id + '.txt')).mtimeMs;
@@ -92,6 +98,7 @@ class AdBlocker {
       return false;
     }
     if (this.allowedSite(pageHost)) return false;
+    this.load();
     const hit = (ads && (shouldBlock(this.sets.ads, host, pageHost) || shouldBlock(this.sets.builtin, host, pageHost))) ||
       (trackers && shouldBlock(this.sets.trackers, host, pageHost));
     if (hit && webContentsId !== undefined) this.onBlocked?.(webContentsId, host);

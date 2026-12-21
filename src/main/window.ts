@@ -708,9 +708,8 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     if (extra.adopt) return extra.adopt.forEach(t => tabs.adopt(t));
     if (restore?.length) return tabs.restoreSession(restore, false);
     const urls = initialUrls.length ? initialUrls : [NEWTAB_URL];
-    const open = () => urls.forEach((u, i) => tabs.create(u, { active: i === 0 }));
-    if (settings.get<boolean>('appearance.startupAnimation')) setTimeout(open, 750);
-    else open();
+    if (settings.get<boolean>('appearance.startupAnimation')) tabs.holdViews(450);
+    urls.forEach((u, i) => tabs.create(u, { active: i === 0 }));
     if (crashed.length) {
       const tr = settings.get('general.language') === 'tr';
       send('ui:toast', {
