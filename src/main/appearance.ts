@@ -4,6 +4,7 @@ import { app, dialog, type BrowserWindow, type WebContents } from 'electron';
 import { settings } from './settings-service';
 import { customDir, IMAGE_EXT, VIDEO_EXT } from './backgrounds';
 import { hostOf } from '../shared/url';
+import type { SettingsValues } from '../shared/settings';
 
 // ---- B7: forced dark mode -----------------------------------------------------
 
@@ -48,7 +49,10 @@ export function resetForcedDark(wc: WebContents): void {
 
 // ---- B8: theme export / import ------------------------------------------------
 
-const THEME_PREFIXES = ['appearance.', 'background.'];
+const THEME_PREFIXES = ['appearance.', 'background.', 'newtab.'];
+/** Left out of a shared file: these name sites, or only make sense on this computer. */
+const THEME_PRIVATE = new Set(['newtab.frequentHidden', 'newtab.page', 'newtab.greeting', 'appearance.forceDarkExclude', 'background.colorsBefore']);
+const inTheme = (k: string) => THEME_PREFIXES.some(p => k.startsWith(p)) && !THEME_PRIVATE.has(k);
 
 export async function exportTheme(win: BrowserWindow): Promise<boolean> {
   const r = await dialog.showSaveDialog(win, {
@@ -58,7 +62,7 @@ export async function exportTheme(win: BrowserWindow): Promise<boolean> {
   if (r.canceled || !r.filePath) return false;
   const all = settings.all();
   const values: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(all)) if (THEME_PREFIXES.some(p => k.startsWith(p))) values[k] = v;
+  for (const [k, v] of Object.entries(all)) if (inTheme(k)) values[k] = v;
   let image: { name: string; data: string } | undefined;
   const custom = String(all['background.custom'] || '');
   if (all['background.source'] === 'custom' && custom) {
@@ -85,9 +89,22 @@ export async function importTheme(win: BrowserWindow): Promise<boolean> {
         data.values['background.custom'] = name;
       }
     }
-    for (const [k, v] of Object.entries(data.values as Record<string, unknown>)) {
-      if (THEME_PREFIXES.some(p => k.startsWith(p))) settings.set(k, v);
+    const values = Object.fromEntries(Object.entries(data.values as Record<string, unknown>).filter(([k]) => inTheme(k))) as SettingsValues;
+    // K16: someone else's CSS can hide or imitate parts of the interface, so it needs a yes.
+    if (values['appearance.customCssOn'] === true && String(values['appearance.customCss'] || '').trim()) {
+      const tr = settings.get('general.language') === 'tr';
+      const a = await dialog.showMessageBox(win, { type: 'question', buttons: tr ? ['CSS olmadan al', "CSS'i de al"] : ['Without the CSS', 'With the CSS'], defaultId: 0, cancelId: 0,
+        message: tr ? 'Bu tema kendi CSS kodunu içeriyor' : 'This theme has its own CSS',
+        detail: tr ? 'CSS arayüzün parçalarını gizleyebilir ya da değiştirebilir. Yalnızca güvendiğin birinden geldiyse al.' : 'CSS can hide or change parts of the interface. Take it only from someone you trust.' });
+      if (a.response !== 1) {
+        delete values['appearance.customCssOn'];
+        delete values['appearance.customCss'];
+      }
+    } else {
+      delete values['appearance.customCssOn'];
+      delete values['appearance.customCss'];
     }
+    settings.setMany(values);
     return true;
   } catch {
     return false;

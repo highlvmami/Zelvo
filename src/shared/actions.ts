@@ -79,6 +79,7 @@ export const ACTION_LABELS: Record<string, [string, string]> = {
   'open.convert': ['Karşılaştır ve dönüştür', 'Compare and convert'],
   'open.games': ['Oyunlar', 'Games'],
   'open.transfer': ['Başka bilgisayara taşı', 'Move to another computer'],
+  'view.cssOff': ["Kendi CSS'imi kapat", 'Turn my CSS off'],
   'open.board': ['Araştırma panosu', 'Research board'],
   'open.watch': ['Sayfa takipçisi', 'Page watcher'],
   'page.hideElement': ['Sayfadan öğe gizle', 'Hide a page element'],

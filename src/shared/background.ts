@@ -93,6 +93,8 @@ export function applyTheme(s: SettingsValues): void {
   const font = fonts[String(s['appearance.font'])];
   if (font) r.style.setProperty('--font', `${font}, sans-serif`);
   else r.style.removeProperty('--font');
+  // K12: the icon set is drawn by CSS from the same paths.
+  r.dataset.icons = String(s['appearance.iconSet'] || 'normal');
   // O1: the user's own colors replace the light/dark palette.
   const custom = s['appearance.customColors'] === true;
   const rgb = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(' ');

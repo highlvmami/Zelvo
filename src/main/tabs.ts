@@ -1,3 +1,4 @@
+import { themes } from './themes';
 import { notes } from './notes';
 import { readingList } from './readinglist';
 import { imageViewer } from './pagetweaks';
@@ -109,9 +110,15 @@ export class TabManager {
     return this.tabs.filter(x => this.spaceOf(x) === space);
   }
 
+  /** K4: a workspace can have its own theme. */
+  private announceSpace(): void {
+    if (!this.guest) themes.spaceChanged(this.currentSpace());
+  }
+
   switchSpace(name: string): void {
     if (!this.spaceNames().includes(name)) return;
     this.space = name;
+    this.announceSpace();
     this.split = null;
     const last = this.mine().sort((a, b) => b.lastActive - a.lastActive)[0];
     if (last) this.activate(last.id);
@@ -577,6 +584,7 @@ export class TabManager {
     if (prev && prev !== tab) void this.capture(prev);
     if (tab.state.sleeping) this.wake(tab);
     this.space = this.spaceOf(tab);
+    this.announceSpace();
     this.activeId = id;
     tab.lastActive = Date.now();
     this.layout();

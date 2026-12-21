@@ -10,6 +10,8 @@ export interface Tile {
   title: string;
   url: string;
   folder?: string;
+  /** K6: the new tab page it sits on; none means the first one. */
+  page?: string;
   /** G2: the user's own small picture, as a data URL. */
   icon?: string;
 }
@@ -37,11 +39,11 @@ class TileService extends EventEmitter {
     return d.tiles;
   }
 
-  add(title: string, url: string, folder = '', icon = ''): void {
+  add(title: string, url: string, folder = '', icon = '', page = ''): void {
     if (!/^(https?|file|zelvo):/.test(url)) return;
     this.store.update(d => {
       d.seeded = true;
-      d.tiles.push({ id: crypto.randomUUID(), title: title.slice(0, 80) || url, url: url.slice(0, 4096), folder: folder.trim().slice(0, 40), icon: okIcon(icon) ? icon : undefined });
+      d.tiles.push({ id: crypto.randomUUID(), title: title.slice(0, 80) || url, url: url.slice(0, 4096), folder: folder.trim().slice(0, 40), icon: okIcon(icon) ? icon : undefined, page: page || undefined });
     });
     this.emit('change');
   }
@@ -64,6 +66,14 @@ class TileService extends EventEmitter {
     this.store.update(d => {
       const t = d.tiles.find(x => x.id === id);
       if (t) t.folder = folder.trim().slice(0, 40);
+    });
+    this.emit('change');
+  }
+
+  /** K6: tiles of a deleted page go back to the first page. */
+  dropPage(page: string): void {
+    this.store.update(d => {
+      for (const t of d.tiles) if (t.page === page) delete t.page;
     });
     this.emit('change');
   }

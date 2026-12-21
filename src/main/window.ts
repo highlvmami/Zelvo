@@ -95,7 +95,7 @@ export const recordingKeys = new Set<number>();
 function titleBarColors(priv = false): { color: string; symbolColor: string; height: number } {
   const dark = priv || nativeTheme.shouldUseDarkColors;
   const own = !priv && settings.get<boolean>('appearance.customColors') ? settings.get<string>('appearance.colorText') : '';
-  return { color: '#00000000', symbolColor: own || (dark ? '#E5E7EB' : '#1F2937'), height: Math.round((settings.get<boolean>('appearance.compact') ? 34 : 40) * (settings.get<number>('appearance.uiScale') || 100) / 100) };
+  return { color: '#00000000', symbolColor: own || (dark ? '#E5E7EB' : '#1F2937'), height: Math.round(((settings.get<number>('appearance.tabHeight') || 40) - (settings.get<boolean>('appearance.compact') ? 6 : 0)) * (settings.get<number>('appearance.uiScale') || 100) / 100) };
 }
 
 export function createBrowserWindow(initialUrls: string[], restore?: { url: string; pinned?: boolean; group?: string }[], crashed: { url: string; pinned?: boolean; group?: string }[] = [], extra: { adopt?: Parameters<TabManager['adopt']>[0][]; guest?: boolean } = {}): BrowserWindowContext {
@@ -367,6 +367,10 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'panel.toggle': if (settings.get<boolean>('panel.enabled')) send('ui:panel-toggle'); break;
       case 'adblock.toggleSite': { const u = tabs.active()?.state.url ?? ''; if (/^https?:/.test(u)) { adblock.toggleSite(new URL(u).hostname); tabs.reload(); } break; }
       case 'tab.close': if (tabs.active()) tabs.close(tabs.active()!.id); break;
+      case 'view.cssOff':
+        settings.set('appearance.customCssOn', false);
+        toast(tr() ? "Kendi CSS'in kapatıldı." : 'Your CSS is off.');
+        break;
       case 'tab.reopen': tabs.reopenClosed(); break;
       case 'open.watch': tabs.openInternal('watch'); break;
       case 'open.board': tabs.openInternal('board'); break;
@@ -640,7 +644,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   offs.push(() => clearInterval(themeTimer));
   listen(nativeTheme, 'updated', applyTheme);
   listen(settings, 'change', (key: string) => {
-    if (key === 'appearance.theme' || key === 'appearance.darkFrom' || key === 'appearance.darkTo' || key === 'appearance.compact' || key === 'appearance.customColors' || key === 'appearance.colorText' || key === '*') applyTheme();
+    if (key === 'appearance.theme' || key === 'appearance.darkFrom' || key === 'appearance.darkTo' || key === 'appearance.compact' || key === 'appearance.tabHeight' || key === 'appearance.customColors' || key === 'appearance.colorText' || key === '*') applyTheme();
     if (key.startsWith('appearance.forceDark') || key === '*') for (const wc of tabs.allContents()) applyForcedDark(wc);
   });
 

@@ -1,3 +1,4 @@
+import { themes, backgroundData } from './themes';
 import { todos, previousSession } from './todos';
 import { readingList } from './readinglist';
 import { safety, certificateFor } from './safety';
@@ -917,11 +918,19 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       tabs.restoreSession(list, false);
     },
     'tiles.list': () => tiles.list(),
-    'tiles.add': (title: unknown, url: unknown, folder: unknown, icon: unknown) => tiles.add(str(title, 80), resolveInput(str(url)).url, str(folder, 40), str(icon ?? '', 200_000)),
+    'tiles.add': (title: unknown, url: unknown, folder: unknown, icon: unknown, page: unknown) => tiles.add(str(title, 80), resolveInput(str(url)).url, str(folder, 40), str(icon ?? '', 200_000), str(page ?? '', 20)),
     'tiles.update': (id: unknown, title: unknown, url: unknown, folder: unknown, icon: unknown) => tiles.update(str(id, 100), str(title, 80), resolveInput(str(url)).url, str(folder, 40), str(icon ?? '', 200_000)),
     'tiles.folder': (id: unknown, folder: unknown) => tiles.setFolder(str(id, 100), str(folder, 40)),
     'tiles.remove': (id: unknown) => tiles.remove(str(id, 100)),
     'tiles.move': (id: unknown, to: unknown) => tiles.move(str(id, 100), num(to)),
+    'themes.list': () => ({ looks: themes.list(), spaces: tabs.spaceNames().filter(Boolean) }),
+    'themes.save': (name: unknown) => themes.save(str(name, 40)),
+    'themes.apply': (id: unknown) => themes.apply(str(id, 60)),
+    'themes.remove': (id: unknown) => themes.remove(str(id, 60)),
+    'tiles.dropPage': (page: unknown) => tiles.dropPage(str(page, 20)),
+    'settings.setMany': (values: unknown) => settings.setMany(values && typeof values === 'object' ? (values as Record<string, string>) : {}),
+    'bg.data': (kind: unknown, id: unknown) => backgroundData(str(kind, 10), str(id, 200)),
+    'toolbar.customize': () => send('ui:customize'),
     'theme.export': () => exportTheme(win),
     'theme.import': () => importTheme(win),
     'nav.open': (url: unknown, newTab: unknown) => {
@@ -981,6 +990,7 @@ export function registerIpc(): void {
   sessions.on('change', () => broadcast('sessions'));
   tiles.on('change', () => broadcast('tiles'));
   todos.on('change', () => broadcast('todos'));
+  themes.on('change', () => broadcast('themes'));
   permissions.onChange = () => broadcast('permissions');
   notes.on('change', (id: string) => broadcast('notes', id));
   watcher.on('change', () => broadcast('watch'));

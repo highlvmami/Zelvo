@@ -62,3 +62,15 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .snip { font-size: 12.5px; color: var(--muted); margin: 2px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .snip mark { background: color-mix(in srgb, var(--accent) 25%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
 .list-row.page-hit { align-items: flex-start; }
+
+/* ---- icon sets (K12) ---- */
+:root[data-icons="thin"] .ic { stroke-width: 1.2; }
+:root[data-icons="bold"] .ic { stroke-width: 2.6; }
+:root[data-icons="filled"] .ic { fill: currentColor; fill-opacity: .28; }
+:root[data-icons="color"] .ic[data-i="back"], :root[data-icons="color"] .ic[data-i="forward"], :root[data-icons="color"] .ic[data-i="globe"], :root[data-icons="color"] .ic[data-i="info"] { color: #3b82f6; }
+:root[data-icons="color"] .ic[data-i="reload"], :root[data-icons="color"] .ic[data-i="refresh"], :root[data-icons="color"] .ic[data-i="shield"], :root[data-icons="color"] .ic[data-i="whatsapp"], :root[data-icons="color"] .ic[data-i="check"], :root[data-icons="color"] .ic[data-i="download"] { color: #16a34a; }
+:root[data-icons="color"] .ic[data-i="home"], :root[data-icons="color"] .ic[data-i="folder"], :root[data-icons="color"] .ic[data-i="clock"] { color: #f97316; }
+:root[data-icons="color"] .ic[data-i="star"], :root[data-icons="color"] .ic[data-i="note"], :root[data-icons="color"] .ic[data-i="edit"] { color: #d99a06; }
+:root[data-icons="color"] .ic[data-i="panel"], :root[data-icons="color"] .ic[data-i="filter"], :root[data-icons="color"] .ic[data-i="incognito"], :root[data-icons="color"] .ic[data-i="palette"], :root[data-icons="color"] .ic[data-i="tabs"] { color: #8b5cf6; }
+:root[data-icons="color"] .ic[data-i="camera"], :root[data-icons="color"] .ic[data-i="music"], :root[data-icons="color"] .ic[data-i="image"], :root[data-icons="color"] .ic[data-i="trash"] { color: #e11d48; }
+:root[data-icons="color"] .ic[data-i="file"], :root[data-icons="color"] .ic[data-i="cpu"], :root[data-icons="color"] .ic[data-i="chart"], :root[data-icons="color"] .ic[data-i="search"] { color: #0891b2; }

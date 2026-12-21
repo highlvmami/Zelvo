@@ -1,6 +1,6 @@
 import { api, settings, esc, $, hostOf } from './common';
 import { icon } from '../shared/icons';
-import { CARDS, parseCards } from '../shared/newtab';
+import { CARDS, currentPage, dropCard, pagePatch, parseSizes, type Sizes } from '../shared/newtab';
 import { filtersFromSettings, buildGoogleUrl } from '../shared/search';
 
 // The cards under the tiles. Private tabs never start this module, so they show none of this.
@@ -14,7 +14,12 @@ let todo: Todo[] = [];
 let downloads: Download[] = [];
 
 const T = (tr: string, en: string) => (settings['general.language'] === 'en' ? en : tr);
-const rows = () => Number(settings['newtab.cardRows']) || 5;
+let rowsFor = '';
+/** A taller card shows more rows. */
+const rows = () => {
+  const h = currentPage(settings).sizes[rowsFor]?.[1] ?? 0;
+  return Math.max(Number(settings['newtab.cardRows']) || 5, h ? Math.floor((h - 50) / 30) : 0);
+};
 const hiddenHosts = () => String(settings['newtab.frequentHidden'] || '').split(',').filter(Boolean);
 const name = (url: string) => hostOf(url).replace(/^www\./, '');
 const empty = (s: string) => `<div class="none">${esc(s)}</div>`;
@@ -47,6 +52,7 @@ function paint(id: string): void {
   // Text being typed into the to-do box survives a redraw.
   const typed = id === 'todo' ? el.querySelector<HTMLInputElement>('#todo-new') : null;
   const keep = typed ? { v: typed.value, f: document.activeElement === typed } : null;
+  rowsFor = id;
   el.innerHTML = BODY[id]();
   el.querySelectorAll('img').forEach(i => i.addEventListener('error', () => i.remove()));
   if (!keep) return;
@@ -57,12 +63,17 @@ function paint(id: string): void {
 
 export function renderCards(): void {
   const el = $('#cards');
-  const list = on && settings['newtab.simple'] !== true ? parseCards(settings['newtab.cards']) : [];
+  const page = currentPage(settings);
+  const list = on && settings['newtab.simple'] !== true ? page.cards.split('|').filter(Boolean) : [];
   el.hidden = !list.length;
   const now = [...el.querySelectorAll<HTMLElement>('[data-card]')].map(c => c.dataset.card).join('|');
-  if (now !== list.join('|')) el.innerHTML = list.map(id => `<section class="ncard" data-card="${id}"><h3></h3><div class="cb"></div></section>`).join('');
+  if (now !== list.join('|')) el.innerHTML = list.map(id => `<section class="ncard" data-card="${id}"><h3 draggable="true"></h3><div class="cb"></div><i class="rs" title="${T('Boyutlandır (çift tıkla: eski boyut)', 'Resize (double-click: default size)')}"></i></section>`).join('');
   for (const id of list) {
-    el.querySelector(`[data-card="${id}"] h3`)!.textContent = T(...CARDS[id]);
+    const card = el.querySelector<HTMLElement>(`[data-card="${id}"]`)!;
+    const [w, h] = page.sizes[id] ?? [1, 0];
+    card.style.gridColumn = w > 1 ? `span ${w}` : '';
+    card.style.height = h ? h + 'px' : '';
+    card.querySelector('h3')!.textContent = T(...CARDS[id]);
     paint(id);
   }
 }
@@ -87,9 +98,72 @@ export async function refreshCard(event: string): Promise<void> {
   }
 }
 
+function saveSizes(sizes: Sizes): void {
+  api.invoke('settings.setMany', pagePatch(settings, { sizes }));
+}
+
+/** K5: drag a card by its title to another place; pull its corner to resize it. */
+function dragAndResize(el: HTMLElement): void {
+  let dragging = '';
+  el.addEventListener('dragstart', e => {
+    const card = (e.target as HTMLElement).closest<HTMLElement>('.ncard');
+    if (!card || !(e.target as HTMLElement).matches('h3')) return;
+    dragging = card.dataset.card!;
+    card.classList.add('moving');
+    e.dataTransfer?.setData('text/plain', dragging);
+  });
+  el.addEventListener('dragover', e => {
+    if (dragging) e.preventDefault();
+  });
+  el.addEventListener('drop', e => {
+    e.preventDefault();
+    const over = (e.target as HTMLElement).closest<HTMLElement>('.ncard')?.dataset.card;
+    const list = currentPage(settings).cards.split('|').filter(Boolean);
+    if (dragging && over) api.invoke('settings.setMany', pagePatch(settings, { cards: dropCard(list, dragging, over) }));
+  });
+  el.addEventListener('dragend', () => {
+    dragging = '';
+    el.querySelectorAll('.moving').forEach(c => c.classList.remove('moving'));
+  });
+  el.addEventListener('dblclick', e => {
+    const id = (e.target as HTMLElement).closest('.rs')?.closest<HTMLElement>('.ncard')?.dataset.card;
+    if (!id) return;
+    const sizes = { ...currentPage(settings).sizes };
+    delete sizes[id];
+    saveSizes(sizes);
+  });
+  el.addEventListener('pointerdown', e => {
+    const handle = (e.target as HTMLElement).closest<HTMLElement>('.rs');
+    const card = handle?.closest<HTMLElement>('.ncard');
+    if (!handle || !card) return;
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    const col = (Number(settings['newtab.cardWidth']) || 280) + 14;
+    const start = { x: e.clientX, y: e.clientY, w: card.offsetWidth, h: card.offsetHeight };
+    let size: [number, number] = [1, 0];
+    const move = (m: PointerEvent) => {
+      // Zoom on the page (K8) scales the pointer's distance too.
+      const z = Number(getComputedStyle($('main')).zoom) || 1;
+      const w = Math.min(3, Math.max(1, Math.round((start.w + (m.clientX - start.x) / z + 14) / col)));
+      const h = Math.min(700, Math.max(110, Math.round((start.h + (m.clientY - start.y) / z) / 10) * 10));
+      size = [w, h];
+      card.style.gridColumn = w > 1 ? `span ${w}` : '';
+      card.style.height = h + 'px';
+    };
+    const up = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', up);
+      if (size[1]) saveSizes({ ...parseSizes(currentPage(settings).sizes), [card.dataset.card!]: size });
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+  });
+}
+
 export function initCards(): void {
   on = true;
   load();
+  dragAndResize($('#cards'));
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && load());
   const el = $('#cards');
   el.addEventListener('submit', e => {
@@ -108,7 +182,7 @@ export function initCards(): void {
     if (!b) return;
     const d = b.dataset;
     if (d.hide) api.invoke('settings.set', 'newtab.frequentHidden', [...hiddenHosts(), d.hide].slice(-40).join(',').slice(-2048));
-    else if (d.pin) api.invoke('tiles.add', name(d.pin), d.pin, '', '');
+    else if (d.pin) api.invoke('tiles.add', name(d.pin), d.pin, '', '', currentPage(settings).id);
     else if (d.term) {
       await api.invoke('searches.remove', d.term);
       load();

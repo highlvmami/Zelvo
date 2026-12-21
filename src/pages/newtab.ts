@@ -1,12 +1,15 @@
 import { api, boot, onSettings, onEvent, settings, L, esc, $, hostOf } from './common';
-import { applyBackground, type BgPool } from '../shared/background';
+import { applyBackground, pickBackground, type BgPool } from '../shared/background';
+import { applyEffect } from './newtab-effects';
+import { currentPage, parsePages } from '../shared/newtab';
+import { paletteFrom } from '../shared/looks';
 import { icon } from '../shared/icons';
 import { initCards, renderCards, refreshCard } from './newtab-cards';
 import { initDrawer } from './newtab-drawer';
 import { resolveInput } from '../shared/url';
 import { filtersFromSettings, parseCustomModes } from '../shared/search';
 
-interface Tile { id: string; title: string; url: string; folder?: string; icon?: string }
+interface Tile { id: string; title: string; url: string; folder?: string; icon?: string; page?: string }
 let pickedIcon = '';
 
 $('.sicon').innerHTML = icon('search', 20);
@@ -17,6 +20,71 @@ let editing: Tile | null = null;
 
 function paintBg(): void {
   applyBackground($('#bg'), settings, pool, seed);
+  applyEffect($('#bg'), settings);
+  if (settings['background.autoColor'] === true && !document.body.classList.contains('private')) autoColor();
+}
+
+// K2: the interface takes the colours of the picture on the screen.
+const palettes = new Map<string, Record<string, string | boolean>>();
+async function autoColor(): Promise<void> {
+  const pick = pickBackground(settings, pool, seed);
+  if (pick.kind === 'none' || !pick.id || /\.(mp4|webm|ogv|mov)$/i.test(pick.id)) return;
+  const key = pick.kind + ':' + pick.id;
+  let want = palettes.get(key);
+  if (!want) {
+    const data = await api.invoke<string>('bg.data', pick.kind, pick.id);
+    if (!data) return;
+    const img = new Image();
+    img.src = data;
+    try {
+      await img.decode();
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 48;
+      const c = cv.getContext('2d', { willReadFrequently: true })!;
+      c.drawImage(img, 0, 0, 48, 48);
+      const p = paletteFrom(c.getImageData(0, 0, 48, 48).data);
+      want = { 'appearance.customColors': true, 'appearance.theme': p.dark ? 'dark' : 'light', 'appearance.accent': p.accent, 'appearance.colorFrame': p.frame, 'appearance.colorTab': p.tab, 'appearance.colorPanel': p.panel, 'appearance.colorText': p.text };
+    } catch {
+      return;
+    }
+    palettes.set(key, want);
+  }
+  if (Object.entries(want).some(([k, v]) => settings[k] !== v)) api.invoke('settings.setMany', want);
+}
+
+/** K6: the page on screen; a tile of a page that is gone belongs to the first page. */
+const pageId = () => currentPage(settings).id;
+const onPage = (t: Tile) => {
+  const ids = parsePages(settings['newtab.pages']).map(p => p.id);
+  return (t.page && ids.includes(t.page) ? t.page : '') === pageId();
+};
+
+function renderPages(): void {
+  const el = $('#pages');
+  const pages = parsePages(settings['newtab.pages']);
+  el.hidden = !pages.length || settings['newtab.simple'] === true || document.body.classList.contains('private');
+  const cur = pageId();
+  const first = String(settings['general.language']) === 'en' ? 'Home' : 'Ana sayfa';
+  el.innerHTML = [{ id: '', name: first }, ...pages].map(p => `<button class="chip${p.id === cur ? ' on' : ''}" data-page="${esc(p.id)}">${esc(p.name)}</button>`).join('');
+}
+$('#pages').addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-page]');
+  if (b) api.invoke('settings.set', 'newtab.page', b.dataset.page);
+});
+
+const FONTS: Record<string, string> = { arial: 'Arial, sans-serif', verdana: 'Verdana, sans-serif', trebuchet: '"Trebuchet MS", sans-serif', georgia: 'Georgia, serif', consolas: 'Consolas, monospace', comic: '"Comic Sans MS", cursive', impact: 'Impact, sans-serif', script: '"Segoe Script", cursive' };
+/** K8: font, size and colour of the new tab page. */
+function applyText(): void {
+  const main = $('main');
+  main.style.fontFamily = FONTS[String(settings['newtab.font'])] ?? '';
+  const z = (Number(settings['newtab.textSize']) || 100) / 100;
+  main.style.zoom = String(z);
+  // Widths given in vw would grow with the zoom and push the page sideways.
+  main.style.setProperty('--z', String(z));
+  const own = settings['newtab.ownText'] === true;
+  main.style.setProperty('--text', own ? String(settings['newtab.textColor']) : '');
+  main.style.color = own ? String(settings['newtab.textColor']) : '';
+  main.classList.toggle('own-text', own);
 }
 
 function tileHtml(t: Tile): string {
@@ -49,8 +117,9 @@ function renderTiles(): void {
   const cols = Number(settings['newtab.tileColumns']) || 0;
   el.style.gridTemplateColumns = cols ? `repeat(${cols}, ${({ small: 86, large: 132 } as Record<string, number>)[String(settings['newtab.tileSize'])] ?? 104}px)` : '';
   el.style.width = cols ? 'auto' : '';
-  const folders = [...new Set(tiles.map(t => t.folder).filter(Boolean))] as string[];
-  el.innerHTML = tiles.filter(t => !t.folder).map(tileHtml).join('')
+  const here = tiles.filter(onPage);
+  const folders = [...new Set(here.map(t => t.folder).filter(Boolean))] as string[];
+  el.innerHTML = here.filter(t => !t.folder).map(tileHtml).join('')
     + folders.map(f => `<button class="tile folder" data-folder="${esc(f)}"><span class="ti">${icon('folder', 22)}</span><span class="tt">${esc(f)}</span></button>`).join('')
     + (tiles.length < 24 ? `<button class="tile add" id="add-tile" title="${esc(L('addTile'))}">${icon('plus', 22)}</button>` : '');
   fallbackIcons(el);
@@ -60,7 +129,7 @@ function renderTiles(): void {
 
 function openFolder(name: string): void {
   const dlg = $<HTMLDialogElement>('#folder-dlg');
-  const list = tiles.filter(t => t.folder === name);
+  const list = tiles.filter(t => t.folder === name && onPage(t));
   if (!list.length) return dlg.close();
   $('#folder-name').textContent = name;
   $('#folder-tiles').innerHTML = list.map(tileHtml).join('');
@@ -77,7 +146,7 @@ function applyLayout(): void {
   const img = $('.logo');
   img.hidden = !logo;
   img.style.width = img.style.height = logo + 'px';
-  $('#search').style.width = `min(${Number(settings['newtab.searchWidth'] || 640)}px, 86vw)`;
+  $('#search').style.width = `min(${Number(settings['newtab.searchWidth'] || 640)}px, calc(86vw / var(--z, 1)))`;
   document.body.classList.toggle('layout-top', settings['newtab.position'] === 'top');
   $('#search').style.borderRadius = ({ soft: '16px', square: '4px' } as Record<string, string>)[String(settings['newtab.searchShape'])] ?? '';
   document.body.style.setProperty('--card-alpha', `${Number(settings['newtab.cardOpacity'] ?? 80)}%`);
@@ -173,7 +242,7 @@ dlg.addEventListener('close', async () => {
   if (!url) return;
   const folder = $<HTMLInputElement>('#t-folder').value;
   if (editing) await api.invoke('tiles.update', editing.id, title, url, folder, pickedIcon);
-  else await api.invoke('tiles.add', title, url, folder, pickedIcon);
+  else await api.invoke('tiles.add', title, url, folder, pickedIcon, pageId());
 });
 
 $('#tiles').addEventListener('click', e => {
@@ -241,6 +310,8 @@ $('#tiles').addEventListener('dragend', () => {
 onSettings(() => {
   paintBg();
   applyLayout();
+  applyText();
+  renderPages();
   renderTiles();
   renderCards();
   note.hidden = settings['newtab.note'] !== true || settings['newtab.simple'] === true || document.body.classList.contains('private');
@@ -265,5 +336,7 @@ $('#search').addEventListener('submit', e => {
   pool = await api.invoke<BgPool>('bg.pool');
   paintBg();
   applyLayout();
+  applyText();
+  renderPages();
   loadTiles();
 })();

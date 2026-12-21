@@ -25,7 +25,7 @@
     --border: rgba(255, 255, 255, 0.09);
   }
 }
-:root.compact { --strip-h: 34px; --tool-h: 38px; }
+:root.compact { --tool-h: 38px; }
 :root.no-anim * { transition: none !important; animation: none !important; }
 
 * { box-sizing: border-box; }
@@ -365,3 +365,43 @@ body.rail-auto #rail { width: 8px; overflow: hidden; padding-left: 0; padding-ri
 body.rail-auto #rail > * { opacity: 0; }
 body.rail-auto #rail:hover { width: calc(var(--rail) + 12px); }
 body.rail-auto #rail:hover > * { opacity: 1; }
+
+/* ---- icon sets (K12) ---- */
+:root[data-icons="thin"] .ic { stroke-width: 1.2; }
+:root[data-icons="bold"] .ic { stroke-width: 2.6; }
+:root[data-icons="filled"] .ic { fill: currentColor; fill-opacity: .28; }
+:root[data-icons="color"] .ic[data-i="back"], :root[data-icons="color"] .ic[data-i="forward"], :root[data-icons="color"] .ic[data-i="globe"], :root[data-icons="color"] .ic[data-i="info"] { color: #3b82f6; }
+:root[data-icons="color"] .ic[data-i="reload"], :root[data-icons="color"] .ic[data-i="refresh"], :root[data-icons="color"] .ic[data-i="shield"], :root[data-icons="color"] .ic[data-i="whatsapp"], :root[data-icons="color"] .ic[data-i="check"], :root[data-icons="color"] .ic[data-i="download"] { color: #16a34a; }
+:root[data-icons="color"] .ic[data-i="home"], :root[data-icons="color"] .ic[data-i="folder"], :root[data-icons="color"] .ic[data-i="clock"] { color: #f97316; }
+:root[data-icons="color"] .ic[data-i="star"], :root[data-icons="color"] .ic[data-i="note"], :root[data-icons="color"] .ic[data-i="edit"] { color: #d99a06; }
+:root[data-icons="color"] .ic[data-i="panel"], :root[data-icons="color"] .ic[data-i="filter"], :root[data-icons="color"] .ic[data-i="incognito"], :root[data-icons="color"] .ic[data-i="palette"], :root[data-icons="color"] .ic[data-i="tabs"] { color: #8b5cf6; }
+:root[data-icons="color"] .ic[data-i="camera"], :root[data-icons="color"] .ic[data-i="music"], :root[data-icons="color"] .ic[data-i="image"], :root[data-icons="color"] .ic[data-i="trash"] { color: #e11d48; }
+:root[data-icons="color"] .ic[data-i="file"], :root[data-icons="color"] .ic[data-i="cpu"], :root[data-icons="color"] .ic[data-i="chart"], :root[data-icons="color"] .ic[data-i="search"] { color: #0891b2; }
+
+/* ---- address bar place and width (K10) ---- */
+#omnibox { max-width: calc(100% * var(--omni, 1)); margin-left: auto; margin-right: auto; }
+:root[data-omni="full"] #omnibox { margin: 0 6px; }
+#chrome-bottom { position: relative; z-index: 1; flex: none; display: none; }
+body.bar-bottom #chrome-bottom { display: block; }
+body.bar-bottom #chrome-bottom #toolbar { border-bottom: 0; border-top: 1px solid var(--border); }
+body.bar-bottom.html-fullscreen #chrome-bottom, body.locked #chrome-bottom { display: none; }
+body.bar-bottom #toolbar, body.bar-bottom.autohide:not(.reveal):not(.vertical):not(.customizing) #toolbar { display: flex; }
+body.bar-bottom #customize-tray { top: auto; bottom: 70px; }
+
+/* ---- tab gaps, effects and opening animations (K11, K14) ---- */
+#tabs { gap: var(--tab-gap, 2px); }
+:root[data-tabfx="line"] .tab.active:not(.private)::before { content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; border-radius: 3px; background: var(--accent); }
+:root[data-tabfx="glow"] .tab.active { box-shadow: 0 0 12px 1px color-mix(in srgb, var(--accent) 75%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+:root[data-tabfx="outline"] .tab.active { box-shadow: inset 0 0 0 2px var(--accent); }
+:root[data-tabfx="gradient"] .tab.active:not(.private) { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 45%, rgb(var(--tab-active))), rgb(var(--tab-active))); }
+:root[data-tabfx="solid"] .tab.active:not(.private) { background: color-mix(in srgb, var(--accent) 88%, #000); color: #fff; }
+:root[data-tabfx="solid"] .tab.active:not(.private) :is(.fav, .close, .audio) { color: #fff; }
+.tab.born { animation: tab-fade .22s ease-out; }
+:root[data-tabanim="slide"] .tab.born { animation-name: tab-slide; }
+:root[data-tabanim="rise"] .tab.born { animation-name: tab-rise; }
+:root[data-tabanim="pop"] .tab.born { animation-name: tab-pop; }
+@keyframes tab-fade { from { opacity: 0; } }
+@keyframes tab-slide { from { opacity: 0; transform: translateX(-36px); } }
+@keyframes tab-rise { from { opacity: 0; transform: translateY(100%); } }
+@keyframes tab-pop { from { opacity: 0; transform: scale(.6); } }
+@media (prefers-reduced-motion: reduce) { .tab.born { animation: none; } }

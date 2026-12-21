@@ -1,10 +1,11 @@
 import { icon } from '../shared/icons';
 import { t, type StringKey } from '../shared/i18n';
 import { applyBackground, applyTheme } from '../shared/background';
+import { safeCss } from '../shared/looks';
 import type { Lang, SettingsValues } from '../shared/settings';
 import type { Bookmark, Suggestion, TabGroup, TabsSnapshot, TabState, UpdateStatus } from '../shared/types';
 import { setupOverlays } from './overlays';
-import { play } from './sounds';
+import { play, type Sound } from './sounds';
 
 interface UIBridge {
   invoke<T = unknown>(method: string, ...args: unknown[]): Promise<T>;
@@ -64,6 +65,7 @@ function applySettings(s: SettingsValues): void {
   document.documentElement.style.setProperty('--tab-max', `${s['tabs.maxWidth']}px`);
   $('btn-home').hidden = s['general.showHomeButton'] === false;
   applyTabLayout(s);
+  applyLooks(s);
   document.documentElement.dataset.tabshape = String(s['appearance.tabShape'] || 'rounded');
   document.body.classList.toggle('glass', !!s['appearance.glass'] && s['appearance.glass'] !== 'off');
   applyToolbarOrder(String(s['appearance.toolbarOrder'] || ''));
@@ -76,10 +78,56 @@ function applySettings(s: SettingsValues): void {
   const names: Record<string, [string, string]> = mode.startsWith('c:') ? { [mode]: [mode.slice(2), mode.slice(2)] } : { none: ['Genel', 'General'], lesson: ['Okul', 'School'], work: ['İş', 'Work'], code: ['Kod', 'Code'], shopping: ['Alışveriş', 'Shopping'], academic: ['Akademik', 'Academic'] };
   $('filter-label').textContent = mode !== 'none' ? names[mode]?.[lang === 'tr' ? 0 : 1] ?? '' : '';
   fl.title = lang === 'tr' ? 'Arama filtreleri' : 'Search filters';
+  for (const [id, , , names] of EXTRA_ITEMS) document.querySelector<HTMLElement>(`[data-item="${id}"]`)!.title = names.split('|')[lang === 'tr' ? 0 : 1];
   applyI18n();
   renderTabs();
   sendBounds();
   window.dispatchEvent(new CustomEvent('zelvo-settings', { detail: s }));
+}
+
+// ---------------------------------------------------------------- detailed looks (K10-K15)
+const ownCss = document.createElement('style');
+document.head.appendChild(ownCss);
+function applyLooks(s: SettingsValues): void {
+  const r = document.documentElement;
+  const compact = s['appearance.compact'] === true;
+  r.style.setProperty('--strip-h', `${(Number(s['appearance.tabHeight']) || 40) - (compact ? 6 : 0)}px`);
+  r.style.setProperty('--tab-gap', `${Number(s['appearance.tabGap'] ?? 2)}px`);
+  const width = Number(s['appearance.omniboxWidth']) || 100;
+  r.style.setProperty('--omni', String(width / 100));
+  r.dataset.omni = width >= 100 ? 'full' : 'part';
+  r.dataset.tabfx = String(s['appearance.tabEffect'] || 'none');
+  r.dataset.tabanim = String(s['appearance.tabAnim'] || 'none');
+  // The title bar's buttons sit in the toolbar with vertical tabs, so there it stays at the top.
+  const bottom = s['appearance.toolbarPos'] === 'bottom' && s['tabs.layout'] !== 'vertical';
+  document.body.classList.toggle('bar-bottom', bottom);
+  const bar = $('toolbar');
+  if (bottom && bar.parentElement !== $('chrome-bottom')) $('chrome-bottom').appendChild(bar);
+  if (!bottom && bar.parentElement !== $('chrome')) $('tabstrip').after(bar);
+  const css = s['appearance.customCssOn'] === true ? safeCss(String(s['appearance.customCss'] || '')) : '';
+  if (ownCss.textContent !== css) ownCss.textContent = css;
+}
+
+function sound(name: Sound): void {
+  if (settings['appearance.sounds']) play(name, String(settings['appearance.soundPack'] || 'soft'), Number(settings['appearance.soundVolume'] ?? 50));
+}
+document.addEventListener('pointerdown', e => {
+  if (settings['appearance.soundClick'] === true && (e.target as HTMLElement).closest('button, .tab, .group-chip')) sound('click');
+}, true);
+
+// K9: extra toolbar buttons; they wait in the tray until dragged to the toolbar.
+const EXTRA_ITEMS: [string, string, string, string][] = [
+  ['private', 'incognito', 'tab.newPrivate', 'Gizli sekme|New private tab'], ['shot', 'camera', 'page.screenshot', 'Ekran görüntüsü|Screenshot'],
+  ['notes', 'note', 'open.notes', 'Notlar|Notes'], ['history', 'clock', 'open.history', 'Geçmiş|History'],
+  ['reader', 'file', 'page.reader', 'Okuma modu|Reader mode'], ['settings', 'palette', 'open.settings', 'Ayarlar|Settings'],
+];
+for (const [id, ic, act] of EXTRA_ITEMS) {
+  const b = document.createElement('button');
+  b.className = 'icon-btn off';
+  b.dataset.item = id;
+  b.innerHTML = icon(ic, 18);
+  b.addEventListener('click', () => !document.body.classList.contains('customizing') && api.invoke('action', act));
+  $('extra-items').before(b);
 }
 
 // ---------------------------------------------------------------- tab layout (A1) & toolbar order (B6)
@@ -263,7 +311,27 @@ function chipEl(g: TabGroup, count: number, existing: Map<string, HTMLElement>):
   return el;
 }
 
+let seenTabs: Set<number> | null = null;
+let seenSpace = '';
+/** K13, K14: only tabs opened or closed while looking count, not a change of workspace. */
+function noticeTabs(): Set<number> {
+  const ids = new Set(snap.tabs.map(x => x.id));
+  const born = new Set<number>();
+  if (seenTabs && seenSpace === snap.space) {
+    for (const id of ids) if (!seenTabs.has(id)) born.add(id);
+    const gone = [...seenTabs].some(id => !ids.has(id));
+    if (settings['appearance.soundTabs'] !== false) {
+      if (born.size) sound('open');
+      else if (gone) sound('close');
+    }
+  }
+  if (ids.size) seenTabs = ids;
+  seenSpace = snap.space;
+  return born;
+}
+
 function renderTabs(): void {
+  const born = noticeTabs();
   const sb = $('btn-space');
   $('btn-media').hidden = !snap.media;
   $('btn-media').title = lang === 'tr' ? 'Mini oynatıcı' : 'Mini player';
@@ -280,7 +348,12 @@ function renderTabs(): void {
       if (g) list.push(chipEl(g, snap.tabs.filter(x => x.groupId === g.id).length, existing));
     }
     prevGroup = tab.groupId;
-    list.push(tabEl(tab, existing));
+    const el = tabEl(tab, existing);
+    if (born.has(tab.id) && settings['appearance.tabAnim'] && settings['appearance.tabAnim'] !== 'none') {
+      el.classList.add('born');
+      el.addEventListener('animationend', () => el.classList.remove('born'), { once: true });
+    }
+    list.push(el);
   }
   existing.forEach(el => el.remove());
   list.forEach((el, i) => {
@@ -554,7 +627,9 @@ function renderSuggestions(): void {
   if (!sugs.length) return hideSuggestions();
   const r = $('omnibox').getBoundingClientRect();
   sugEl.style.left = r.left + 'px';
-  sugEl.style.top = r.bottom + 6 + 'px';
+  const below = !document.body.classList.contains('bar-bottom');
+  sugEl.style.top = below ? r.bottom + 6 + 'px' : 'auto';
+  sugEl.style.bottom = below ? 'auto' : innerHeight - r.top + 6 + 'px';
   sugEl.style.width = r.width + 'px';
   const iconFor: Record<Suggestion['type'], string> = { search: 'search', url: 'globe', history: 'clock', bookmark: 'star', calc: 'calc', tab: 'tabs', page: 'file' };
   sugEl.innerHTML = sugs.map((s, i) => {
@@ -737,7 +812,7 @@ window.addEventListener('keydown', e => {
   snap = init.tabs;
   applySettings(init.settings);
   if (settings['appearance.startupAnimation']) splash();
-  if (settings['appearance.sounds']) play('start');
+  sound('start');
   showUpdate(init.update);
   $('dl-badge').hidden = init.downloads === 0;
   renderBookmarksBar();
@@ -1038,7 +1113,7 @@ api.on('ui:focus', (st: { on: boolean; until: number }) => {
 $('focus-stop').addEventListener('click', () => api.invoke('focus.toggle'));
 
 // ---------------------------------------------------------------- startup animation & sounds (L4)
-api.on('ui:download-done', () => settings['appearance.sounds'] && play('done'));
+api.on('ui:download-done', () => sound('done'));
 function splash(): void {
   const el = document.createElement('div');
   el.id = 'splash';

@@ -1,6 +1,29 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v2.0.0 — Ayrıntılı kişiselleştirme (21.12.2026)
+----------------------------------------------------
+Hepsi yeni sekmedeki "Özelleştir" panelinde; çoğu Ayarlar → Görünüm'de de var.
+- Temalarım: o anki renkler, arka plan, sekme, simge ve yazı ayarları adla kaydedilir; tek tıkla uygulanır, silinir. Aynı adla kaydetmek eskisinin yerine geçer (en fazla 50).
+- Gündüz ve gece teması: iki kayıtlı tema ve başlangıç saatleri seçilir; saat gelince kendiliğinden geçer, kapatınca kendi görünümün geri gelir.
+- Çalışma alanı başına tema: alana geçince onun teması açılır. Alan teması gündüz/gece temasından önce gelir. Ayarlar tüm pencerelerde ortak olduğu için tema bütün pencerelerde değişir.
+- Arayüz renklerini arka plan resminden alma: yeni sekme açılınca resmin baskın rengi vurgu, çerçeve, sekme ve panel renklerine uygulanır. Kapatınca önceki renkler geri gelir. Videolarda çalışmaz.
+- Kartlar başlığından tutulup sürüklenerek yer değiştirir; sağ alt köşesinden 1–3 sütun genişliğe ve istenen yüksekliğe boyutlandırılır (köşeye çift tık: eski boyut). Uzun kart daha çok satır gösterir.
+- Ana ekran sayfaları (ör. Okul, Oyun): her sayfanın kendi kutuları ve kartları var; sayfalar arama kutusunun altında. Silinen sayfanın kutuları ana sayfaya taşınır (en fazla 8 sayfa).
+- Hareketli arka planlar: yıldızlar, kar, dalgalar, baloncuklar, bağlı noktalar; hız ayarlı. Sekme arkadayken durur; animasyonlar kapalıysa ya da Windows'ta "animasyonları azalt" açıksa görünmez.
+- Ana ekran yazı tipi (9 seçenek), boyutu (%80–160) ve rengi.
+- Araç çubuğuna eklenebilir 6 yeni düğme (gizli sekme, ekran görüntüsü, notlar, geçmiş, okuma modu, ayarlar); panelden "Araç çubuğunu sürükleyerek düzenle".
+- Adres çubuğu üstte ya da altta; adres kutusu genişliği %30–100. Altta iken öneriler yukarı açılır, kendiliğinden gizlenmez; dikey sekmelerde her zaman üsttedir.
+- Sekme yüksekliği (30–56 px), sekmeler arası boşluk ve etkin sekme efekti (alt çizgi, parıltı, çerçeve, renk geçişi, vurgu renginde).
+- Simge setleri: normal, ince, kalın, dolgulu, renkli.
+- Ses paketleri (yumuşak, retro oyun, tahta, cam), ses düzeyi, sekme açma/kapatma ve tıklama sesleri. Sesler dosyasız, anında üretilir.
+- Sekme açılış animasyonu: yandan kayma, aşağıdan çıkma, büyüme, belirme.
+- Kendi CSS kodun: yalnızca tarayıcının çerçevesine uygulanır, sitelere değil. İnternetten dosya yükleyen kurallar (@import, url) silinir. Ctrl+Alt+Shift+C kapatır.
+- Tüm görünüm tek .zelvo-theme dosyasında: renkler, arka plan resmi, kartlar, sayfalar, yazı ve sekme ayarları. Kutuların, gezdiğin siteler ve gizlediğin siteler dosyaya girmez. İçinde CSS olan bir dosya alınırken ayrıca sorulur.
+- Kayıtlı temalar yedeğe eklenebilir.
+- Zaten vardı: araç çubuğunu sürükleyerek düzenleme (menü → Araç çubuğunu düzenle); tema dosyası dışa/içe aktarma (artık ana ekranı da içeriyor).
+- Denendi (gizli pencerede): tema kaydet/uygula, gündüz teması, kapatınca geri dönme, resimden renk ve kapatınca eski renkler, sayfa ve sayfaya kutu, kart boyutu, yıldız efekti, yazı tipi ve boyutu, adres çubuğu altta, sekme yüksekliği/boşluğu/parıltı, kalın simgeler, CSS ve @import'un silinmesi, yeni sekme animasyonu. Denenemedi: seslerin kulakla dinlenmesi, efektlerin gerçek ekranda akıcılığı, alan teması geçişinin elle denenmesi, tema dosyasındaki CSS sorusu.
+
 v1.9.0 — Ana ekran kartları ve Özelleştir paneli (20.12.2026)
 ----------------------------------------------------
 - Yeni sekmede kartlar: Sık girilenler (+ ile hızlı erişime eklenir, x ile gizlenir), Sık aradıklarım, Son kapatılanlar ve "Geçen oturumu aç", Yapılacaklar, Son indirilenler. Gizli sekmede hiçbiri görünmez.

@@ -1,3 +1,4 @@
+import { themes } from './themes';
 import { todos, previousSession } from './todos';
 import { splitList } from '../shared/search';
 import { searches } from './searches';
@@ -125,6 +126,7 @@ app.whenReady().then(() => {
   downloads.init();
   sessions.init();
   todos.init();
+  themes.init();
   tiles.init();
   readingList.init();
   searches.init();
@@ -221,6 +223,7 @@ function flushAll(): void {
   downloads.flush();
   sessions.flush();
   todos.flush();
+  themes.flush();
   tiles.flush();
   readingList.flush();
   searches.flush();

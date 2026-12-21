@@ -42,6 +42,16 @@ Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [ver
 
 ### Özellikler (şu an çalışanlar — v1.1)
 
+**v2.0.0 ile gelenler**
+- Kendi temalarını adla kaydetme ve aralarında geçme; gündüz/gece için ayrı tema; çalışma alanı başına tema
+- Arayüz renklerini arka plan resminden alma (videolarda değil)
+- Ana ekranda kartları sürükleyerek yerleştirme ve boyutlandırma; birden çok ana ekran sayfası (Okul, Oyun gibi), her birinin kendi kutuları ve kartları
+- Hareketli arka planlar (yıldız, kar, dalga, baloncuk, bağlı noktalar), ana ekran yazı tipi, boyutu ve rengi
+- Adres çubuğu üstte ya da altta, genişliği ayarlı; sekme yüksekliği, aralığı ve etkin sekme efekti; simge setleri; sekme açılış animasyonu
+- Ses paketi ve ses düzeyi; sekme ve tıklama sesleri
+- Kendi CSS kodun (yalnızca tarayıcı çerçevesine, internetten dosya yüklemez; Ctrl+Alt+Shift+C kapatır)
+- Tüm görünümü (arka plan, kartlar ve sayfalar dahil) tek dosya olarak paylaşma ve içe aktarma
+
 **v1.9.0 ile gelenler**
 - Yeni sekmede kartlar: sık girilenler, sık aradıklarım, son kapatılanlar (ve "geçen oturumu aç"), yapılacaklar, son indirilenler. Her biri kapatılabilir ve sıralanabilir; gizli sekmede hiçbiri görünmez
 - Arama kutusunun altında arama modu düğmeleri (Genel, Okul, İş ve kendi modların)
@@ -268,6 +278,16 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png), [setup wizard](docs/screenshots/welcome.png), [data and profiles](docs/screenshots/data-profiles.png), [gestures](docs/screenshots/gestures.png)).
 
 ### Features (working today — v1.1)
+
+**New in v2.0.0**
+- Save your own named themes and switch between them; separate day and night themes; a theme per workspace
+- Interface colours taken from the background picture (not for videos)
+- Drag and resize the cards on the new tab page; several new tab pages (like School, Games), each with its own tiles and cards
+- Moving backgrounds (stars, snow, waves, bubbles, linked dots), new tab font, size and colour
+- Address bar at the top or bottom with adjustable width; tab height, spacing and active tab effect; icon sets; tab opening animation
+- Sound packs and volume; tab and click sounds
+- Your own CSS (browser frame only, loads nothing from the internet; Ctrl+Alt+Shift+C turns it off)
+- Share and import the whole look as one file, background, cards and pages included
 
 **New in v1.9.0**
 - Cards on the new tab page: most visited, frequent searches, recently closed (with "reopen last session"), to-do, recent downloads. Each can be turned off and reordered; private tabs show none
