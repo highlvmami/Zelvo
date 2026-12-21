@@ -30,7 +30,7 @@ button.lang { background: none; border: 1px solid var(--line); color: var(--text
 .btn.main { background: linear-gradient(90deg, var(--acc), var(--acc2)); color: #04211c; border: 0; }
 .note { color: var(--mute); font-size: 13px; margin-top: 12px; }
 .shot { margin: 34px auto 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.35); }
-.shot img { display: block; width: 100%; height: auto; }
+.shot video, .shot img { display: block; width: 100%; height: auto; }
 h2 { font-size: 28px; margin: 64px 0 18px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
@@ -67,13 +67,14 @@ html[lang="en"] [data-tr] { display: none; }
       <a class="btn" href="https://github.com/highlvmami/Zelvo"><span data-tr>Kaynak kodu</span><span data-en>Source code</span></a>
     </div>
     <div class="note"><span data-tr>Windows 10 ve 11. Kurulum dosyası kod imzalı olmadığı için SmartScreen uyarı verebilir: Ek bilgi → Yine de çalıştır.</span><span data-en>Windows 10 and 11. The installer is not code-signed, so SmartScreen may warn: More info → Run anyway.</span></div>
-    <div class="shot"><img src="screenshots/newtab.png" alt="Zelvo" /></div>
+    <div class="shot"><video src="tour.mp4" poster="screenshots/newtab.png" autoplay muted loop playsinline controls aria-label="Zelvo"></video></div>
+    <div class="note"><span data-tr>Videodaki örnek sayfalar: Vikipedi (CC BY-SA).</span><span data-en>Sample pages in the video: Wikipedia (CC BY-SA).</span></div>
   </section>
 
   <h2 id="ozellikler"><span data-tr>Neler var?</span><span data-en>What's inside</span></h2>
   <div class="grid">
     <div class="card"><h3><span data-tr>Sekmeler</span><span data-en>Tabs</span></h3><p><span data-tr>Gruplar, çalışma alanları, dikey sekmeler, bölünmüş ekran, sekme adı, rengi ve kilidi, uyuyan sekmeler.</span><span data-en>Groups, workspaces, vertical tabs, split view, tab names, colors and locks, sleeping tabs.</span></p></div>
-    <div class="card"><h3><span data-tr>Gizlilik</span><span data-en>Privacy</span></h3><p><span data-tr>Reklam ve izleyici engelleme, üçüncü taraf çerez engeli, kötü amaçlı site uyarısı, gizli ve misafir pencereleri, kilit ekranı.</span><span data-en>Ad and tracker blocking, third-party cookie blocking, malware warnings, private and guest windows, lock screen.</span></p></div>
+    <div class="card"><h3><span data-tr>Gizlilik</span><span data-en>Privacy</span></h3><p><span data-tr>Reklam ve izleyici engelleme, üçüncü taraf çerez engeli, kötü amaçlı site uyarısı, gizli ve misafir pencereleri, kilit ekranı, verileri şifreyle şifreleme.</span><span data-en>Ad and tracker blocking, third-party cookie blocking, malware warnings, private and guest windows, lock screen.</span></p></div>
     <div class="card"><h3><span data-tr>Özelleştirme</span><span data-en>Customization</span></h3><p><span data-tr>Temalar, renkler, arka plan, kısayol ve fare hareketleri, araç çubuğu düzeni; ayarlarda arama.</span><span data-en>Themes, colors, backgrounds, shortcuts and mouse gestures, toolbar layout; search in settings.</span></p></div>
     <div class="card"><h3><span data-tr>Araçlar</span><span data-en>Tools</span></h3><p><span data-tr>Okuma modu, ekran görüntüsü ve işaretleme, sekme ekran kaydı, mini oynatıcı, PDF araçları, okuma listesi, sayfa takipçisi.</span><span data-en>Reader mode, screenshots and markup, tab recording, mini player, PDF tools, reading list, page watcher.</span></p></div>
     <div class="card"><h3><span data-tr>Parolalar</span><span data-en>Passwords</span></h3><p><span data-tr>Şifreleri kaydet ve doldur, ana parola, CSV içe aktarma, form doldurma. Veriler bilgisayarında kalır.</span><span data-en>Save and fill passwords, master password, CSV import, form fill. Data stays on your computer.</span></p></div>

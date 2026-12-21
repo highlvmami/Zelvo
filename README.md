@@ -40,13 +40,24 @@ Arama her zaman doğrudan Google'ın kendi sayfasında yapılır.
 
 Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [veri ve profiller](docs/screenshots/data-profiles.png) · [fare hareketleri](docs/screenshots/gestures.png) · [QR ile telefona gönderme](docs/screenshots/qr.png) · [odak modu](docs/screenshots/focus.png) · [çevrimdışı mini oyun](docs/screenshots/offline-game.png)
 
-### Özellikler (şu an çalışanlar — v1.1)
+![Zelvo tanıtım](docs/tour.gif)
+
+Tanıtımdaki örnek sayfalar Vikipedi'dendir (CC BY-SA).
+
+### Özellikler (şu an çalışanlar)
+
+**v2.4**
+
+- Verileri açılış şifresiyle gerçekten şifreleme (AES-256-GCM, isteğe bağlı): geçmiş, yer imleri, notlar, ayarlar ve diğer veri dosyaları
+- Şifrelemenin kapsamadıkları: site çerezleri ve önbelleği, çevrimdışı sayfalar, eklenen arka plan resimleri, indirilen dosyalar, dışa aktarılan yedekler
+- Daha hızlı açılış, sadeleşen ayarlar, gruplanmış ⋮ menüsü, hazır "Sorun bildir" formu
+
 
 **v2.2.0 ile gelenler**
 - Açılış şifresi (kurtarma kodu ve sıfırlama ile); seçilen sitelere şifre; ekran paylaşımı modu; son 1 saati silme
 - Sekme notu ve sekme sınırı; Sade/Öğrenci/Oyuncu düzenleri; klasörden slayt gösterisi
 - APA kaynakça, bilgi kartları, tabloyu CSV kaydetme, yazdırılabilir kısayol listesi
-- Sınırlar: şifre bir ekran kilididir, diskteki dosyaları şifrelemez; kaynakça sayfanın verdiği bilgiye bağlıdır
+- Sınırlar: "Verileri şifrele" açılmadıkça şifre yalnızca bir ekran kilididir; kaynakça sayfanın verdiği bilgiye bağlıdır
 
 **v2.1.0 ile gelenler**
 - Bölünmüş ekranda 4 sayfaya kadar; dikey sekmelerde ağaç görünümü
@@ -237,6 +248,8 @@ npm run icons        # seçili logodan simgeleri yeniden üret
 
 Sürüm yayınlamak: `package.json` içindeki sürümü artır, `npm run dist` ile derle ve `release/` içindeki `Zelvo-Setup-x.y.z.exe`, `.blockmap` ve `latest.yml` dosyalarını GitHub Release olarak yayınla (`gh release create vX.Y.Z ...`).
 
+Testler: `npm test` (birim) ve `npm run build` sonrası `npm run test:e2e` (tarayıcıyı gizli pencerede açıp dener).
+
 ### Mimari
 
 ```mermaid
@@ -289,13 +302,22 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 
 See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png), [setup wizard](docs/screenshots/welcome.png), [data and profiles](docs/screenshots/data-profiles.png), [gestures](docs/screenshots/gestures.png)).
 
-### Features (working today — v1.1)
+![Zelvo tour](docs/tour.gif)
+
+### Features (working today)
+
+**v2.4**
+
+- Real encryption of the data with the start password (AES-256-GCM, optional): history, bookmarks, notes, settings and the other data files
+- Not covered by it: site cookies and cache, offline pages, background pictures you added, downloaded files, exported backups
+- Faster start, simpler settings, a grouped ⋮ menu and a filled-in "Report a problem" form
+
 
 **New in v2.2.0**
 - Start password (with recovery code and reset); password for chosen sites; screen sharing mode; wipe the last hour
 - Tab notes and a tab limit; Plain/Student/Gamer layouts; slideshow from a folder
 - APA references, study cards, save tables as CSV, printable shortcut list
-- Limits: the password is a screen lock and does not encrypt files on disk; references depend on what the page declares
+- Limits: unless "Encrypt the data" is on, the password is only a screen lock; references depend on what the page declares
 
 **New in v2.1.0**
 - Split view with up to 4 pages; tree view for vertical tabs
@@ -475,6 +497,8 @@ See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/scr
 
 Requirements: Node.js 22+ (24 recommended), Windows 10/11. Commands: `npm install`, `npm start`, `npm run typecheck`, `npm test`, `npm run dist`, `npm run icons`.
 To publish, bump the version in `package.json`, run `npm run dist` and upload the installer, its `.blockmap` and `latest.yml` from `release/` as a GitHub release.
+
+Tests: `npm test` (unit) and, after `npm run build`, `npm run test:e2e` (opens the real browser in a hidden window).
 
 ### Architecture
 

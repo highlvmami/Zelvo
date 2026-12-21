@@ -1,6 +1,20 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v2.4.0 — Gerçek şifreleme, hız ve sadelik (22.12.2026)
+----------------------------------------------------
+- Verileri şifrele (Ayarlar → Gizlilik, şifre kutusunun altında): geçmiş, yer imleri, notlar, ayarlar ve Zelvo'nun diğer veri dosyaları şifrenle kilitlenir (AES-256-GCM). Açınca Zelvo her açılışta önce şifreyi sorar.
+  - Şifre en az 8 karakter olmalı. Şifrelerken yeni bir kurtarma kodu verilir; eskisi geçersiz olur. İkisi birden kaybolursa veriler geri gelmez.
+  - Kapsamadıkları: site çerezleri ve önbelleği, çevrimdışı sayfalar, eklediğin arka plan resimleri, indirilen dosyalar, dışa aktardığın yedekler. Dil ve tema gibi birkaç değer açılış penceresi için açık kalır.
+- Açılış hızlandı: geliştirme bilgisayarında ölçülen süre yaklaşık 1,6 saniyeden 0,65 saniyeye indi. Başlangıç RAM kullanımı aynı kaldı (yaklaşık 520 MB).
+- Bilgisayarın boş belleği %10'un altına inince 5 dakikadır bakılmayan sekmeler erken uyutulur.
+- Ayarlar sadeleşti: az kullanılanlar "Ayrıntıları göster" düğmesinin arkasında, benzer olanlar tek satırda. Aramada hepsi çıkar.
+- ⋮ menüsü gruplara ayrıldı: Sekmeler ve pencereler, Bu sayfa, Okuma ve takip, Video ve ses, Araçlar, Gizlilik, Yardım.
+- Yardım → "Sorun bildir": sürüm bilgisi yazılmış GitHub formunu açar. Göndermek sana kalır; GitHub hesabı gerekir.
+- Düzeltildi: şifreli site listesinden site çıkarma, site ayarlarını silme düğmesiyle karışıyordu.
+- Geliştirme: gerçek tarayıcıyı gizli pencerede açıp ana özellikleri deneyen test (npm run test:e2e), winget dosyalarını üreten betik, siteye tanıtım videosu.
+- Denenemedi: şifre penceresinin gerçek ekranda görünümü (çizimi ayrı pencerede denendi), sıfırlama onay penceresi, menünün ekrandaki yeri.
+
 v2.3.0 — Şifre kutusu düzeltmesi ve bellek temizleme (22.12.2026)
 ----------------------------------------------------
 - Düzeltildi: ayarlarda "şifre" diye arayınca yalnızca aç/kapat düğmesi çıkıyor, şifre yazılacak kutu görünmüyordu. Kutu artık düğmenin hemen altında; ⋮ → "Zelvo'ya şifre koy" doğrudan oraya götürür.
