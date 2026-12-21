@@ -257,6 +257,19 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       ]).popup({ window: win });
     },
     'tabs.mute': (id: unknown) => tabs.toggleMute(num(id)),
+    // Frees Zelvo's own memory: tabs out of sight are put to sleep and the caches are emptied.
+    'memory.free': async () => {
+      const used = () => app.getAppMetrics().reduce((n, m) => n + m.memory.workingSetSize, 0) / 1024;
+      const asleep = () => windows.reduce((n, c) => n + c.tabs.allStates().filter(x => x.sleeping).length, 0);
+      const before = used();
+      const sleptBefore = asleep();
+      for (const c of windows) for (const x of c.tabs.allStates()) c.tabs.sleep(x.id);
+      await session.defaultSession.clearCache();
+      await session.defaultSession.clearCodeCaches({});
+      // The sleeping tabs' processes need a moment to end before they stop being counted.
+      await new Promise(r => setTimeout(r, 1500));
+      return { tabs: asleep() - sleptBefore, mb: Math.max(0, Math.round(before - used())) };
+    },
     'sys.stats': async (detail: unknown) => {
       if (detail) await readNet();
       return systemStats();
@@ -598,7 +611,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
         { label: tr ? 'Geliştirici araçları' : 'Developer tools', accelerator: 'F12', enabled: settings.get<boolean>('advanced.devtools'), click: () => runAction('app.devtools') },
         { type: 'separator' },
         { label: tr ? 'Ayarlar' : 'Settings', accelerator: 'Ctrl+,', click: () => runAction('open.settings') },
-        { label: tr ? (lock.hasPassword() ? 'Açılış şifresini değiştir…' : "Zelvo'ya şifre koy…") : (lock.hasPassword() ? 'Change start password…' : 'Set a password for Zelvo…'), click: () => tabs.openInActiveOrNew('zelvo://settings/#privacy') },
+        { label: tr ? (lock.hasPassword() ? 'Açılış şifresini değiştir…' : "Zelvo'ya şifre koy…") : (lock.hasPassword() ? 'Change start password…' : 'Set a password for Zelvo…'), click: () => tabs.openInActiveOrNew('zelvo://settings/#privacy/privacy.lockEnabled') },
         { label: tr ? 'Zelvo hakkında' : 'About Zelvo', click: () => runAction('open.about') },
         { type: 'separator' },
         { label: tr ? 'Zelvo\'yu kilitle' : 'Lock Zelvo', accelerator: 'Ctrl+Shift+L', visible: lock.active(), click: () => runAction('app.lock') },

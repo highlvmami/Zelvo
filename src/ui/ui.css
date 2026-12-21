@@ -436,3 +436,7 @@ body.sharing #bookmarksbar, body.sharing #rail [data-action="open.history"], bod
 
 .crow .sw { margin-left: auto; flex: none; min-width: 64px; border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 12px; padding: 3px 10px; cursor: pointer; }
 .crow .sw.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+#rail .stats #mem-free { border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 9px; letter-spacing: -.2px; padding: 3px 0; width: calc(var(--rail) - 2px); cursor: pointer; overflow: hidden; }
+#rail .stats #mem-free:hover { background: var(--hover); }
+#rail .stats #mem-free:disabled { opacity: .5; cursor: default; }

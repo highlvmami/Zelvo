@@ -184,6 +184,14 @@ function cssWidgets(): string {
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" data-act="css-save">${tr ? 'Kaydet' : 'Save'}</button>${saved.map(x => `<button class="btn" data-act="css-edit" data-o="${esc(x.host)}">${esc(x.host)}</button>`).join('')}</div></div>`;
 }
 
+/** The password form sits right under its switch, in the category and in search results alike. */
+function passwordWidget(): string {
+  const tr = lang === 'tr';
+  const lk = `<div class="row col"><div class="lbl"><div>${tr ? 'Kilit ekranı şifresi' : 'Lock screen password'}</div><div class="d">${lockInfo.hasPassword ? (tr ? 'Şifre belirlendi. Değiştirmek için önce mevcut şifreyi girin; yeni şifreyi boş bırakırsanız kilit kaldırılır.' : 'A password is set. Enter the current one to change it; leave the new one empty to remove the lock.') : (tr ? 'Kilit ekranını kullanmak için bir şifre belirleyin (en az 4 karakter). Şifre değil, yalnızca tuzlanmış scrypt özeti saklanır.' : 'Set a password to use the lock screen (at least 4 characters). Only a salted scrypt hash is stored.')}</div></div>
+    <form class="lockform" data-form="lock">${lockInfo.hasPassword ? `<input type="password" name="cur" placeholder="${tr ? 'Mevcut şifre' : 'Current password'}" autocomplete="off" />` : ''}<input type="password" name="next" placeholder="${tr ? 'Yeni şifre' : 'New password'}" autocomplete="off" /><input type="password" name="again" placeholder="${tr ? 'Yeni şifre (tekrar)' : 'Repeat new password'}" autocomplete="off" /><button class="btn primary">${tr ? 'Kaydet' : 'Save'}</button>${lockInfo.active ? `<button type="button" class="btn" data-act="lock-now">${tr ? 'Şimdi kilitle' : 'Lock now'}</button>` : ''}<span class="msg">${esc(lockMsg)}</span></form>${lockCode ? `<div class="d" style="margin-top:10px">${tr ? 'Kurtarma kodun (şifreni unutursan bununla kaldırırsın; bir yere yaz, bir daha gösterilmez):' : 'Your recovery code (removes the password if you forget it; write it down, it is not shown again):'}<br><code style="font:700 17px Consolas,monospace;user-select:all">${esc(lockCode)}</code></div>` : ''}</div>`;
+  return lk;
+}
+
 function privacyWidgets(): string {
   const tr = lang === 'tr';
   const date = adStats.updated ? new Date(adStats.updated).toLocaleString(lang) : (tr ? 'henüz indirilmedi (yerleşik kısa liste kullanılıyor)' : 'not downloaded yet (using the built-in short list)');
@@ -191,15 +199,13 @@ function privacyWidgets(): string {
   const ft = `<div class="row"><div class="lbl"><div>${tr ? 'Sayfa metni dizini' : 'Page text index'}</div><div class="d">${pageCount.toLocaleString(lang)} ${tr ? 'sayfa dizinlendi. Geçmiş sayfasında “Sayfa içeriğinde ara” ile kullanılır.' : 'pages indexed. Used by “Search page content” on the History page.'}</div></div><div class="ctl"><button class="btn danger" data-act="ft-clear">${tr ? 'Dizini temizle' : 'Clear index'}</button></div></div>`;
   const permRows = perms.length ? perms.map(p => `<div class="perm"><span class="o">${esc(p.origin)}</span><span>${esc(PERM_NAMES[p.permission]?.[tr ? 0 : 1] ?? p.permission)}</span><span class="${p.allow ? 'ok' : 'no'}">${p.allow ? (tr ? 'İzin verildi' : 'Allowed') : (tr ? 'Engellendi' : 'Blocked')}</span><button class="btn ghost" data-act="perm-rm" data-o="${esc(p.origin)}" data-p="${esc(p.permission)}">${icon('close', 14)}</button></div>`).join('') : `<div class="d">${tr ? 'Kayıtlı site izni yok.' : 'No saved site permissions.'}</div>`;
   const pm = `<div class="row col"><div class="lbl"><div>${tr ? 'Site izinleri' : 'Site permissions'}</div></div><div class="perms">${permRows}</div>${perms.length ? `<div><button class="btn danger" data-act="perm-clear">${tr ? 'Tümünü sıfırla' : 'Reset all'}</button></div>` : ''}</div>`;
-  const lk = `<div class="row col"><div class="lbl"><div>${tr ? 'Kilit ekranı şifresi' : 'Lock screen password'}</div><div class="d">${lockInfo.hasPassword ? (tr ? 'Şifre belirlendi. Değiştirmek için önce mevcut şifreyi girin; yeni şifreyi boş bırakırsanız kilit kaldırılır.' : 'A password is set. Enter the current one to change it; leave the new one empty to remove the lock.') : (tr ? 'Kilit ekranını kullanmak için bir şifre belirleyin (en az 4 karakter). Şifre değil, yalnızca tuzlanmış scrypt özeti saklanır.' : 'Set a password to use the lock screen (at least 4 characters). Only a salted scrypt hash is stored.')}</div></div>
-    <form class="lockform" data-form="lock">${lockInfo.hasPassword ? `<input type="password" name="cur" placeholder="${tr ? 'Mevcut şifre' : 'Current password'}" autocomplete="off" />` : ''}<input type="password" name="next" placeholder="${tr ? 'Yeni şifre' : 'New password'}" autocomplete="off" /><input type="password" name="again" placeholder="${tr ? 'Yeni şifre (tekrar)' : 'Repeat new password'}" autocomplete="off" /><button class="btn primary">${tr ? 'Kaydet' : 'Save'}</button>${lockInfo.active ? `<button type="button" class="btn" data-act="lock-now">${tr ? 'Şimdi kilitle' : 'Lock now'}</button>` : ''}<span class="msg">${esc(lockMsg)}</span></form>${lockCode ? `<div class="d" style="margin-top:10px">${tr ? 'Kurtarma kodun (şifreni unutursan bununla kaldırırsın; bir yere yaz, bir daha gösterilmez):' : 'Your recovery code (removes the password if you forget it; write it down, it is not shown again):'}<br><code style="font:700 17px Consolas,monospace;user-select:all">${esc(lockCode)}</code></div>` : ''}</div>`;
   const ckRows = cookies.length ? cookies.map(c => `<div class="perm"><span class="o">${esc(c.domain)}</span><span>${c.n} ${tr ? 'çerez' : 'cookies'}</span><button class="btn ghost" data-act="cookie-rm" data-o="${esc(c.domain)}" title="${tr ? 'Çerezleri ve site verisini sil' : 'Delete cookies and site data'}">${icon('trash', 14)}</button></div>`).join('') : `<div class="d">${tr ? 'Çerez yok.' : 'No cookies.'}</div>`;
   const ck = `<div class="row col"><div class="lbl"><div>${tr ? 'Çerezler ve site verileri' : 'Cookies and site data'}</div><div class="d">${tr ? 'Silersen o sitede oturumun kapanır.' : 'Deleting signs you out of that site.'}</div></div><div class="perms" style="max-height:260px;overflow:auto">${ckRows}</div></div>`;
   // D2: sites that ask for the password.
   const sl = `<div class="row col"><div class="lbl"><div>${tr ? 'Şifreli siteler' : 'Locked sites'}</div><div class="d">${lockInfo.hasPassword ? (tr ? 'Bu siteler açılırken Zelvo şifresi sorulur. Zelvo kapanana ya da kilitlenene kadar açık kalır. Listeden çıkarmak da şifre ister.' : 'These sites ask for the Zelvo password. They stay open until Zelvo closes or locks. Removing one asks for the password too.') : (tr ? 'Önce yukarıdan bir Zelvo şifresi belirle.' : 'Set a Zelvo password above first.')}</div></div>
     <div class="perms">${lockedSites.map(s => `<div class="perm"><span class="o">${esc(s)}</span><button class="btn ghost" data-act="site-rm" data-o="${esc(s)}">${icon('close', 14)}</button></div>`).join('')}</div>
     <form class="lockform" data-form="site"><input name="site" placeholder="${tr ? 'ornek.com' : 'example.com'}" maxlength="200" /><input type="password" name="pw" placeholder="${tr ? 'Şifre (çıkarmak için)' : 'Password (to remove)'}" autocomplete="off" /><button class="btn primary" ${lockInfo.hasPassword ? '' : 'disabled'}>${tr ? 'Siteyi ekle' : 'Add site'}</button><span class="msg">${esc(siteMsg)}</span></form></div>`;
-  return ad + ft + pm + ck + lk + sl;
+  return ad + ft + pm + ck + sl;
 }
 
 function highlight(text: string, q: string): string {
@@ -293,7 +299,7 @@ function render(): void {
     const all = matches.filter(m => m.category === c.id);
     const shown = q || showDetail ? all : all.filter(d => !DETAIL_KEYS.has(d.key));
     const hiddenCount = all.length - shown.length;
-    const rows = shown.map(d => rowHtml(d, q)).join('') + (hiddenCount ? `<div class="row"><div class="lbl"><div class="d">${lang === 'tr' ? `${hiddenCount} ayrıntılı ayar gizli.` : `${hiddenCount} detailed settings are hidden.`}</div></div><div class="ctl"><button class="btn" data-act="detail">${lang === 'tr' ? 'Ayrıntıları göster' : 'Show details'}</button></div></div>` : '');
+    const rows = shown.map(d => rowHtml(d, q) + (d.key === 'privacy.lockEnabled' ? passwordWidget() : '')).join('') + (hiddenCount ? `<div class="row"><div class="lbl"><div class="d">${lang === 'tr' ? `${hiddenCount} ayrıntılı ayar gizli.` : `${hiddenCount} detailed settings are hidden.`}</div></div><div class="ctl"><button class="btn" data-act="detail">${lang === 'tr' ? 'Ayrıntıları göster' : 'Show details'}</button></div></div>` : '');
     const extra = !q && c.id === 'background' ? backgroundWidgets() : '';
     const about = !q && c.id === 'updates' ? aboutSection() : '';
     const priv = !q && c.id === 'privacy' ? privacyWidgets() : !q && c.id === 'data' ? dataWidgets() : !q && c.id === 'input' ? inputWidgets() + menuWidgets() : !q && c.id === 'advanced' ? advancedWidgets() : !q && c.id === 'general' ? defaultWidgets() : !q && c.id === 'search' ? setWidgets() : !q && c.id === 'tools' ? extWidgets() + hiddenWidgets() : '';
@@ -375,6 +381,11 @@ main.addEventListener('change', e => {
   const key = el.dataset.k;
   if (!key) return;
   const def = SETTINGS.find(s => s.key === key)!;
+  if (key === 'privacy.lockEnabled' && el.checked && !lockInfo.hasPassword) {
+    // The switch alone does nothing without a password: say so and put the cursor where it is typed.
+    lockMsg = lang === 'tr' ? 'Kilidin çalışması için şifreni yazıp Kaydet’e bas.' : 'Type a password and press Save for the lock to work.';
+    setTimeout(() => main.querySelector<HTMLInputElement>('[data-form="lock"] input[name="next"]')?.focus(), 200);
+  }
   if (def.type === 'boolean') api.invoke('settings.set', key, el.checked);
   else if (def.type === 'select' || def.type === 'text' || def.type === 'date') api.invoke('settings.set', key, el.value);
   else if (def.type === 'number') api.invoke('settings.set', key, Number(el.value));

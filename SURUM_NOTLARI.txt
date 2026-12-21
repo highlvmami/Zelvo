@@ -1,6 +1,12 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v2.3.0 — Şifre kutusu düzeltmesi ve bellek temizleme (22.12.2026)
+----------------------------------------------------
+- Düzeltildi: ayarlarda "şifre" diye arayınca yalnızca aç/kapat düğmesi çıkıyor, şifre yazılacak kutu görünmüyordu. Kutu artık düğmenin hemen altında; ⋮ → "Zelvo'ya şifre koy" doğrudan oraya götürür.
+- Şifre yokken düğmeyi açarsan imleç şifre kutusuna gelir. Kilidin çalışması için şifre yazıp Kaydet'e basmak gerekir.
+- Sol alttaki CPU/RAM göstergesine "Temizle" düğmesi: görünmeyen sekmeleri uyutur ve Zelvo'nun önbelleğini boşaltır. Diğer programların belleğine dokunmaz. Uyutulan sekmede yarım kalan form silinebilir.
+
 v2.2.0 — Açılış şifresi, ders araçları ve gizlilik (22.12.2026)
 ----------------------------------------------------
 Açılış şifresi

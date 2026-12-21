@@ -888,7 +888,8 @@ api.on('ui:lock', (on: boolean) => overlays.setLocked(on));
 
 // ---------------------------------------------------------------- toast & QR (E6)
 let toastTimer = 0;
-api.on('ui:toast', (msg: string | { text: string; action?: { label: string; id: string }; sticky?: boolean }) => {
+api.on('ui:toast', showToast);
+function showToast(msg: string | { text: string; action?: { label: string; id: string }; sticky?: boolean }): void {
   const el = $('toast');
   const m = typeof msg === 'string' ? { text: msg } : msg;
   el.textContent = m.text;
@@ -920,7 +921,7 @@ api.on('ui:toast', (msg: string | { text: string; action?: { label: string; id: 
     requestAnimationFrame(sendBounds);
   };
   toastTimer = window.setTimeout(hide, m.sticky ? 30000 : 3200);
-});
+}
 const qrEl = $('qr');
 const closeQr = () => {
   if (qrEl.hidden) return;
@@ -1039,9 +1040,16 @@ async function renderRail(): Promise<void> {
   items.sort((a, b) => rank(a.id) - rank(b.id));
   const clock = settings['panel.railClock'] === true ? '<div class="clock"><b id="rail-time"></b><span id="rail-batt"></span></div>' : '';
   const detail = settings['panel.railStatsDetail'] === true;
-  const stats = settings['panel.railStats'] !== false ? `<div id="rail-stats" class="stats"><div data-s="cpu">CPU<b>–</b></div><div data-s="ram">RAM<b>–</b></div>${detail ? `<div data-s="disk">${lang === 'tr' ? 'DİSK' : 'DISK'}<b>–</b></div><div data-s="net">↓<b>–</b></div>` : ''}</div>` : '';
+  const stats = settings['panel.railStats'] !== false ? `<div id="rail-stats" class="stats"><div data-s="cpu">CPU<b>–</b></div><div data-s="ram">RAM<b>–</b></div>${detail ? `<div data-s="disk">${lang === 'tr' ? 'DİSK' : 'DISK'}<b>–</b></div><div data-s="net">↓<b>–</b></div>` : ''}<button id="mem-free" title="${lang === 'tr' ? 'Belleği temizle: görünmeyen sekmeleri uyutur, önbelleği boşaltır (yarım kalan formlar silinebilir)' : 'Free memory: puts hidden tabs to sleep and empties the cache (unfinished forms may be lost)'}">${lang === 'tr' ? 'Temizle' : 'Free'}</button></div>` : '';
   rail.innerHTML = items.map(i => i.html(lab)).join('') + '<div class="grow"></div>' + clock + stats;
   rail.querySelectorAll<HTMLImageElement>('img').forEach(img => img.addEventListener('error', () => img.replaceWith(document.createRange().createContextualFragment(icon('globe', 20)))));
+  document.getElementById('mem-free')?.addEventListener('click', async e => {
+    const b = e.currentTarget as HTMLButtonElement;
+    b.disabled = true;
+    const r = await api.invoke<{ tabs: number; mb: number }>('memory.free');
+    b.disabled = false;
+    if (r) showToast(lang === 'tr' ? `Bellek temizlendi: ${r.tabs} sekme uyutuldu, yaklaşık ${r.mb} MB boşaldı.` : `Memory freed: ${r.tabs} tabs put to sleep, about ${r.mb} MB released.`);
+  });
   pollStats();
   tickClock();
 }
