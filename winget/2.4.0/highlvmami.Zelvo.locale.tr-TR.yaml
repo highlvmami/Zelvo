@@ -1,0 +1,20 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.locale.1.10.0.schema.json
+
+PackageIdentifier: highlvmami.Zelvo
+PackageVersion: 2.4.0
+PackageLocale: tr-TR
+Publisher: Muhammet Oruçoğlu
+PublisherUrl: https://github.com/highlvmami
+PublisherSupportUrl: https://github.com/highlvmami/Zelvo/issues
+PackageName: Zelvo
+PackageUrl: https://highlvmami.github.io/Zelvo/
+License: MIT
+LicenseUrl: https://github.com/highlvmami/Zelvo/blob/main/LICENSE
+ShortDescription: Windows için ücretsiz, açık kaynak web tarayıcısı
+Description: Reklam ve izleyici engelleme, sekme grupları, bölünmüş ekran ve yerel veri şifreleme içeren Chromium tabanlı tarayıcı. API anahtarı ve kota yok.
+Tags:
+- browser
+- web-browser
+ReleaseNotesUrl: https://github.com/highlvmami/Zelvo/releases/tag/v2.4.0
+ManifestType: locale
+ManifestVersion: 1.10.0
