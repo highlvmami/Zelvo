@@ -20,6 +20,8 @@ export interface TabState {
   /** The user's own tab name, color and close protection. */
   name?: string;
   color?: string;
+  /** A3: a short reminder stuck on the tab, such as "read later". */
+  note?: string;
   locked?: boolean;
   /** S1: the tab whose link opened this one. */
   openerId?: number;

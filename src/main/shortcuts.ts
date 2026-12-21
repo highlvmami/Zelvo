@@ -36,6 +36,8 @@ export const DEFAULT_SHORTCUTS: Record<string, string[]> = {
   'app.panic': ['Ctrl+Shift+Space'],
   'window.reopen': ['Ctrl+Alt+Shift+T'],
   'open.clipboard': ['Ctrl+Alt+V'],
+  'privacy.lastHour': ['Ctrl+Shift+Delete'],
+  'ui.share': ['Ctrl+Shift+H'],
   'view.cssOff': ['Ctrl+Alt+Shift+C'],
   'search.modeNone': ['Ctrl+Alt+1'],
   'search.modeLesson': ['Ctrl+Alt+2'],

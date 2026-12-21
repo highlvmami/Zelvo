@@ -26,12 +26,15 @@ let pageCount = 0;
 let lockMsg = '';
 /** Shown once, right after the password is set. */
 let lockCode = '';
+let lockedSites: string[] = [];
+let siteMsg = '';
 
 async function loadPrivacy(): Promise<void> {
   [perms, lockInfo, adStats, pageCount] = await Promise.all([
     api.invoke<Perm[]>('permissions.list'), api.invoke<typeof lockInfo>('lock.status'),
     api.invoke<typeof adStats>('adblock.stats'), api.invoke<number>('fulltext.count'),
   ]);
+  lockedSites = await api.invoke<string[]>('sitelock.list');
 }
 
 // ---- data & profiles (H1, H2, L1) ----
@@ -192,7 +195,11 @@ function privacyWidgets(): string {
     <form class="lockform" data-form="lock">${lockInfo.hasPassword ? `<input type="password" name="cur" placeholder="${tr ? 'Mevcut şifre' : 'Current password'}" autocomplete="off" />` : ''}<input type="password" name="next" placeholder="${tr ? 'Yeni şifre' : 'New password'}" autocomplete="off" /><input type="password" name="again" placeholder="${tr ? 'Yeni şifre (tekrar)' : 'Repeat new password'}" autocomplete="off" /><button class="btn primary">${tr ? 'Kaydet' : 'Save'}</button>${lockInfo.active ? `<button type="button" class="btn" data-act="lock-now">${tr ? 'Şimdi kilitle' : 'Lock now'}</button>` : ''}<span class="msg">${esc(lockMsg)}</span></form>${lockCode ? `<div class="d" style="margin-top:10px">${tr ? 'Kurtarma kodun (şifreni unutursan bununla kaldırırsın; bir yere yaz, bir daha gösterilmez):' : 'Your recovery code (removes the password if you forget it; write it down, it is not shown again):'}<br><code style="font:700 17px Consolas,monospace;user-select:all">${esc(lockCode)}</code></div>` : ''}</div>`;
   const ckRows = cookies.length ? cookies.map(c => `<div class="perm"><span class="o">${esc(c.domain)}</span><span>${c.n} ${tr ? 'çerez' : 'cookies'}</span><button class="btn ghost" data-act="cookie-rm" data-o="${esc(c.domain)}" title="${tr ? 'Çerezleri ve site verisini sil' : 'Delete cookies and site data'}">${icon('trash', 14)}</button></div>`).join('') : `<div class="d">${tr ? 'Çerez yok.' : 'No cookies.'}</div>`;
   const ck = `<div class="row col"><div class="lbl"><div>${tr ? 'Çerezler ve site verileri' : 'Cookies and site data'}</div><div class="d">${tr ? 'Silersen o sitede oturumun kapanır.' : 'Deleting signs you out of that site.'}</div></div><div class="perms" style="max-height:260px;overflow:auto">${ckRows}</div></div>`;
-  return ad + ft + pm + ck + lk;
+  // D2: sites that ask for the password.
+  const sl = `<div class="row col"><div class="lbl"><div>${tr ? 'Şifreli siteler' : 'Locked sites'}</div><div class="d">${lockInfo.hasPassword ? (tr ? 'Bu siteler açılırken Zelvo şifresi sorulur. Zelvo kapanana ya da kilitlenene kadar açık kalır. Listeden çıkarmak da şifre ister.' : 'These sites ask for the Zelvo password. They stay open until Zelvo closes or locks. Removing one asks for the password too.') : (tr ? 'Önce yukarıdan bir Zelvo şifresi belirle.' : 'Set a Zelvo password above first.')}</div></div>
+    <div class="perms">${lockedSites.map(s => `<div class="perm"><span class="o">${esc(s)}</span><button class="btn ghost" data-act="site-rm" data-o="${esc(s)}">${icon('close', 14)}</button></div>`).join('')}</div>
+    <form class="lockform" data-form="site"><input name="site" placeholder="${tr ? 'ornek.com' : 'example.com'}" maxlength="200" /><input type="password" name="pw" placeholder="${tr ? 'Şifre (çıkarmak için)' : 'Password (to remove)'}" autocomplete="off" /><button class="btn primary" ${lockInfo.hasPassword ? '' : 'disabled'}>${tr ? 'Siteyi ekle' : 'Add site'}</button><span class="msg">${esc(siteMsg)}</span></form></div>`;
+  return ad + ft + pm + ck + lk + sl;
 }
 
 function highlight(text: string, q: string): string {
@@ -323,6 +330,12 @@ main.addEventListener('submit', async e => {
     await loadData();
     return render();
   }
+  if (form.dataset.form === 'site') {
+    const ok = await api.invoke<boolean>('sitelock.add', String(new FormData(form).get('site') ?? ''));
+    siteMsg = ok ? '' : lang === 'tr' ? 'Geçerli bir site adresi yaz.' : 'Enter a valid site address.';
+    await loadPrivacy();
+    return render();
+  }
   if (form.dataset.form !== 'lock') return;
   const fd = new FormData(form);
   const tr = lang === 'tr';
@@ -433,7 +446,13 @@ main.addEventListener('click', async e => {
     cookies = await api.invoke('cookies.list');
     render();
   }
-  else if (act === 'lock-now') api.invoke('lock.now');
+  else if (act === 'site-rm') {
+    const pw = main.querySelector<HTMLInputElement>('[data-form="site"] input[name="pw"]')?.value ?? '';
+    const r = await api.invoke<{ ok: boolean; wait?: number }>('sitelock.remove', t.closest<HTMLElement>('[data-o]')!.dataset.o, pw);
+    siteMsg = r.ok ? '' : r.wait ? (lang === 'tr' ? `Çok fazla deneme. ${r.wait} sn bekle.` : `Too many attempts. Wait ${r.wait} s.`) : lang === 'tr' ? 'Çıkarmak için aşağıdaki kutuya doğru şifreyi yaz.' : 'Type the right password below to remove it.';
+    await loadPrivacy();
+    render();
+  } else if (act === 'lock-now') api.invoke('lock.now');
   else if (act === 'logs-open') api.invoke('logs.open');
   else if (act === 'logs-export') api.invoke('logs.export');
   else if (act === 'make-default') api.invoke('default.make');

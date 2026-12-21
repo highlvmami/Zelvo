@@ -18,6 +18,17 @@ let pool: BgPool | undefined;
 let tiles: Tile[] = [];
 let editing: Tile | null = null;
 
+// B3: the slideshow moves on while the page stays open.
+let slideAt = '';
+setInterval(() => {
+  if (document.hidden || settings['background.rotate'] !== 'slide') return;
+  const id = pickBackground(settings, pool).id;
+  if (id !== slideAt) {
+    slideAt = id;
+    paintBg();
+  }
+}, 1000);
+
 function paintBg(): void {
   applyBackground($('#bg'), settings, pool, seed);
   applyEffect($('#bg'), settings);
@@ -139,6 +150,7 @@ function openFolder(name: string): void {
 
 /** T1: greeting, logo size, search width and placement. */
 function applyLayout(): void {
+  document.body.classList.toggle('sharing', settings['privacy.shareMode'] === true);
   const greeting = $('#greeting');
   greeting.textContent = String(settings['newtab.greeting'] || '');
   greeting.hidden = !greeting.textContent;

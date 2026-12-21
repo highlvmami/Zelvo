@@ -11,7 +11,7 @@ interface CmdResult {
   tabs: { id: number; title: string; url: string; private: boolean }[];
   items: Suggestion[];
   pages: { url: string; title: string; snippet: string }[];
-  settings: { key: string; label: string; category: string }[];
+  settings: { key: string; label: string; category: string; on?: boolean }[];
 }
 
 interface Row {
@@ -20,9 +20,17 @@ interface Row {
   title: string;
   sub: string;
   run: (newTab: boolean) => void;
+  /** F2: the state of an on/off setting; the row has a switch that stays open when used. */
+  on?: boolean;
 }
 
 const COMMANDS: { id: string; icon: string; tr: string; en: string; keys?: string }[] = [
+  { id: 'page.cite', icon: 'file', tr: 'Bu sayfadan kaynakça (APA)', en: 'Cite this page (APA)' },
+  { id: 'open.cards', icon: 'file', tr: 'Bilgi kartları', en: 'Study cards' },
+  { id: 'page.table', icon: 'download', tr: 'Tabloyu CSV olarak kaydet', en: 'Save table as CSV' },
+  { id: 'open.shortcuts', icon: 'info', tr: 'Kısayol listesi (yazdır)', en: 'Shortcut list (print)' },
+  { id: 'ui.share', icon: 'incognito', tr: 'Ekran paylaşımı modu', en: 'Screen sharing mode', keys: 'Ctrl+Shift+H' },
+  { id: 'privacy.lastHour', icon: 'clock', tr: 'Son 1 saati sil', en: 'Wipe the last hour', keys: 'Ctrl+Shift+Delete' },
   { id: 'tab.new', icon: 'plus', tr: 'Yeni sekme', en: 'New tab', keys: 'Ctrl+T' },
   { id: 'tab.newPrivate', icon: 'incognito', tr: 'Yeni gizli sekme', en: 'New private tab', keys: 'Ctrl+Shift+N' },
   { id: 'tab.reopen', icon: 'reload', tr: 'Kapatılan sekmeyi yeniden aç', en: 'Reopen closed tab', keys: 'Ctrl+Shift+T' },
@@ -89,7 +97,7 @@ export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => 
     list.innerHTML = rows.map((r, i) => {
       const head = r.kind !== lastKind ? `<div class="head">${esc(heads[r.kind])}</div>` : '';
       lastKind = r.kind;
-      return `${head}<div class="crow${i === sel ? ' sel' : ''}" data-i="${i}">${icon(r.icon)}<div class="txt"><div class="t">${esc(r.title)}</div>${r.sub ? `<div class="s">${esc(r.sub)}</div>` : ''}</div></div>`;
+      return `${head}<div class="crow${i === sel ? ' sel' : ''}" data-i="${i}">${icon(r.icon)}<div class="txt"><div class="t">${esc(r.title)}</div>${r.sub ? `<div class="s">${esc(r.sub)}</div>` : ''}</div>${r.on === undefined ? '' : `<button class="sw${r.on ? ' on' : ''}" data-toggle="${i}" role="switch" aria-checked="${r.on}" title="${tr ? 'Aç/kapat' : 'Turn on/off'}">${r.on ? (tr ? 'Açık' : 'On') : (tr ? 'Kapalı' : 'Off')}</button>`}</div>`;
     }).join('');
     list.querySelector('.sel')?.scrollIntoView({ block: 'nearest' });
   };
@@ -118,7 +126,7 @@ export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => 
       out.push({ kind: 'page', icon: 'file', title: p.title, sub: p.snippet, run: nt => api.invoke('nav.open', p.url, nt) });
     }
     for (const s of res.settings) {
-      out.push({ kind: 'setting', icon: 'menu', title: s.label, sub: s.key, run: () => api.invoke('nav.open', `zelvo://settings/#${s.category}/${encodeURIComponent(s.key)}`, true) });
+      out.push({ kind: 'setting', icon: 'menu', title: s.label, sub: s.key, on: s.on, run: () => api.invoke('nav.open', `zelvo://settings/#${s.category}/${encodeURIComponent(s.key)}`, true) });
     }
     rows = out;
     sel = 0;
@@ -145,6 +153,13 @@ export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => 
     const row = (e.target as HTMLElement).closest<HTMLElement>('.crow');
     if (!row) return;
     e.preventDefault();
+    const sw = (e.target as HTMLElement).closest<HTMLElement>('[data-toggle]');
+    if (sw) {
+      const r = rows[Number(sw.dataset.toggle)];
+      r.on = !r.on;
+      api.invoke('settings.set', r.sub, r.on);
+      return draw();
+    }
     runRow(Number(row.dataset.i), e.ctrlKey || e.button === 1);
   });
   root.addEventListener('mousedown', e => {

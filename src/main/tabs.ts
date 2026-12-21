@@ -72,6 +72,8 @@ export class TabManager {
   onPageReady?: (wc: WebContents) => void;
   onPeek?: (url: string, priv: boolean) => void;
   onAction?: (action: string) => void;
+  onLimit?: (max: number, blocked: boolean) => void;
+  onTable?: (wc: WebContents, at: { x: number; y: number }) => void;
   /** Side panel view to lay out next to the pages (E1). */
   panelProvider?: () => { view: WebContentsView; bounds: Rect } | null;
 
@@ -194,7 +196,14 @@ export class TabManager {
     return view;
   }
 
-  create(url = NEWTAB_URL, opts: { active?: boolean; afterId?: number; groupId?: string; sleeping?: boolean; title?: string; private?: boolean } = {}): number {
+  create(url = NEWTAB_URL, opts: { active?: boolean; afterId?: number; groupId?: string; sleeping?: boolean; title?: string; private?: boolean; force?: boolean } = {}): number {
+    // A4: at the limit the user is told, and if they asked for it no new tab opens.
+    const max = settings.get<number>('tabs.limit');
+    if (max > 0 && !opts.force && !opts.sleeping && this.tabs.length >= max) {
+      const block = settings.get<boolean>('tabs.limitBlock') && this.activeId >= 0;
+      this.onLimit?.(max, block);
+      if (block) return this.activeId;
+    }
     const opener = this.get(opts.afterId ?? -1);
     const priv = (this.guest || (opts.private ?? opener?.state.private ?? false)) && settings.get<boolean>('tabs.private');
     const view = this.makeView(priv);
@@ -627,7 +636,7 @@ export class TabManager {
   }
 
   /** A1-A3: the user's own name, color and lock for a tab. */
-  setMark(id: number, mark: { name?: string; color?: string; locked?: boolean }): void {
+  setMark(id: number, mark: { name?: string; color?: string; locked?: boolean; note?: string }): void {
     const tab = this.get(id);
     if (!tab) return;
     Object.assign(tab.state, mark);
@@ -1123,20 +1132,20 @@ export class TabManager {
   }
 
   /** Serializable layout for session saving (A5). */
-  sessionData(): { url: string; title: string; pinned: boolean; group: string; space: string; name?: string; color?: string; locked?: boolean }[] {
+  sessionData(): { url: string; title: string; pinned: boolean; group: string; space: string; name?: string; color?: string; locked?: boolean; note?: string }[] {
     return this.tabs.filter(x => !x.state.private && x.state.url && !x.state.url.startsWith('zelvo://error')).map(x => ({
-      url: x.state.url, title: x.state.title, pinned: x.state.pinned, space: this.spaceOf(x), name: x.state.name, color: x.state.color, locked: x.state.locked,
+      url: x.state.url, title: x.state.title, pinned: x.state.pinned, space: this.spaceOf(x), name: x.state.name, color: x.state.color, locked: x.state.locked, note: x.state.note,
       group: x.state.groupId ? JSON.stringify(this.groups.find(g => g.id === x.state.groupId) ?? {}) : '',
     }));
   }
 
-  restoreSession(items: { url: string; title?: string; pinned?: boolean; group?: string; space?: string; name?: string; color?: string; locked?: boolean }[], replace: boolean): void {
+  restoreSession(items: { url: string; title?: string; pinned?: boolean; group?: string; space?: string; name?: string; color?: string; locked?: boolean; note?: string }[], replace: boolean): void {
     const old = replace ? [...this.tabs] : [];
     const groupMap = new Map<string, string>();
     let first = -1;
     for (const it of items) {
       if (!/^(https?|file|zelvo):/.test(it.url)) continue;
-      const id = first < 0 ? this.create(it.url, { active: false }) : this.create(it.url, { active: false, sleeping: true, title: it.title });
+      const id = first < 0 ? this.create(it.url, { active: false, force: true }) : this.create(it.url, { active: false, sleeping: true, title: it.title });
       if (first < 0) first = id;
       const tab = this.get(id)!;
       if (it.space) tab.space = it.space;
@@ -1144,6 +1153,7 @@ export class TabManager {
       if (it.name) tab.state.name = String(it.name).slice(0, 80);
       if (it.color) tab.state.color = String(it.color);
       if (it.locked) tab.state.locked = true;
+      if (it.note) tab.state.note = String(it.note).slice(0, 120);
       if (it.group) {
         try {
           const g = JSON.parse(it.group) as TabGroup;
@@ -1162,6 +1172,10 @@ export class TabManager {
     }
     if (first >= 0) this.activate(first);
     for (const tab of old) this.close(tab.id);
+  }
+
+  forgetClosed(): void {
+    this.closedStack.length = 0;
   }
 
   count(): number {
@@ -1378,6 +1392,7 @@ export class TabManager {
     if (settings.get<boolean>('advanced.devtools')) {
       items.push({ label: tr ? 'İncele' : 'Inspect', click: () => wc.inspectElement(p.x, p.y) });
     }
+    if (!p.isEditable && /^(https?|file):/.test(wc.getURL())) items.push({ label: tr ? 'Tabloyu Excel/CSV olarak kaydet…' : 'Save table as Excel/CSV…', click: () => this.onTable?.(wc, { x: p.x, y: p.y }) });
     if (p.linkURL && /^https?:/.test(p.linkURL)) {
       items.push({ label: tr ? 'Bağlantıyı sistem tarayıcısında aç' : 'Open link in system browser', click: () => shell.openExternal(p.linkURL) });
     }

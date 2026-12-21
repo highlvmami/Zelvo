@@ -1,6 +1,32 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v2.2.0 — Açılış şifresi, ders araçları ve gizlilik (22.12.2026)
+----------------------------------------------------
+Açılış şifresi
+- ⋮ menüsü → "Zelvo'ya şifre koy": Zelvo açılırken yalnızca şifre sorar. Şifre koyunca bir kez "kurtarma kodu" gösterilir; bir yere yaz.
+- Şifreni unutursan kilit ekranında "Şifremi unuttum": kurtarma koduyla şifre kalkar, verilerin durur. Kod da yoksa "Zelvo'yu sıfırla" bu profildeki her şeyi siler (geri alınamaz; indirdiğin dosyalar kalır).
+- Bu bir ekran kilididir; bilgisayardaki dosyaları şifrelemez.
+
+Düzeltilen hatalar
+- "Varsayılana döndür" artık tüm kişiselleştirmeyi sıfırlıyor (adres çubuğunun yeri, sekmeler, renkler, sesler, CSS dahil). Kayıtlı temaların, sayfaların ve kutuların durur.
+- Kişiselleştirme panelinde başlık ve kapatma düğmesi aşağı kaydırınca yerinde kalıyor.
+- Yan panelde aynı simgeler artık iki kez görünmüyor; panel sayfaları ortalı ve dar siteler (Spotify) sağdan kesilmiyor.
+- Üç nokta menüsü düğmenin altında, sağda açılıyor.
+
+Yeni
+- Sekmeye not iliştirme (sekmeye sağ tık) ve sekme sayısı sınırı (Ayarlar → Sekmeler).
+- Hazır düzenler: Sade, Öğrenci, Oyuncu (Özelleştir paneli ve ilk kurulum).
+- Kendi klasöründen arka plan slayt gösterisi (en fazla 60 resim kopyalanır).
+- Açık sayfadan APA 7 kaynakça ve "Kaynakçam" sayfası. Sayfa yazar ya da tarih vermiyorsa eksik kalır.
+- Bilgi kartları: deste, soru-cevap, bilemediklerini tekrar sorma.
+- Son 1 saati silme (Ctrl+Shift+Delete). İlk kez bu saat içinde girilen sitelerin çerezleri de silinir; eski sitelerde oturum açık kalır.
+- Seçtiğin sitelere Zelvo şifresi (Ayarlar → Gizlilik). Geçmişte site adı yine görünür.
+- Ekran paylaşımı modu (Ctrl+Shift+H): adres noktalara döner, yer imleri, ana ekran kutuları ve geçmiş önerileri gizlenir. Sekme başlıkları görünmeye devam eder.
+- Tabloyu CSV olarak kaydetme (tabloya sağ tık); Excel'de açılır.
+- İlk kurulumda düzen ve şifre adımı; Ctrl+K aramasında aç/kapat ayarlarını tek tıkla değiştirme; yazdırılabilir kısayol listesi.
+- Denendi (gizli pencerede): şifre ve sıfırlama, dört hata, sekme sınırı ve notu, düzenler, paylaşım modu, kaynakça, kartlar, siteye şifre, tablo kaydetme, son 1 saati silme, kısayol listesi, aç/kapat düğmesi. Denenemedi: klasör seçme penceresi ve slayt geçişi, gerçek bir yazıcıdan yazdırma.
+
 v2.1.0 — Araçlar, güvenlik ve sekme geliştirmeleri (21.12.2026)
 ----------------------------------------------------
 - Bölünmüş ekranda 4 sayfaya kadar: Menü → Araçlar → "Bölünmüş ekrana sayfa ekle". 3 sayfa yan yana, 4 sayfa 2x2 durur; 2 sayfada ayırıcı çizgi eskisi gibi sürüklenir.

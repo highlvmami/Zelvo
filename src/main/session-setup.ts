@@ -1,3 +1,4 @@
+import { extras } from './extras';
 import { sitePrefs } from './siteprefs';
 import { refilterGoogle, filtersFromSettings } from '../shared/search';
 import { siteOf } from '../shared/thirdparty';
@@ -44,6 +45,9 @@ export function setupSession(ses: Session, opts: { ephemeral?: boolean } = {}): 
   ses.webRequest.onBeforeRequest((details, cb) => {
     if (details.resourceType === 'mainFrame' && focus.blocks(details.url)) {
       return cb({ redirectURL: 'zelvo://error/?' + new URLSearchParams({ code: 'focus', url: details.url }) });
+    }
+    if (details.resourceType === 'mainFrame' && extras.blocks(details.url)) {
+      return cb({ redirectURL: 'zelvo://error/?' + new URLSearchParams({ code: 'sitelock', url: details.url }) });
     }
     if (details.resourceType === 'mainFrame' && details.method === 'GET') {
       const again = refilterGoogle(details.url, filtersFromSettings(settings.all()));

@@ -126,6 +126,15 @@ class LockService {
     }
   }
 
+  /** The password check used outside the lock screen, with the same limit on guessing. */
+  attempt(password: string): { ok: boolean; wait?: number } {
+    const now = Date.now();
+    if (now < this.blockedUntil) return { ok: false, wait: Math.ceil((this.blockedUntil - now) / 1000) };
+    if (!this.verify(password)) return this.failed(now);
+    this.failures = 0;
+    return { ok: true };
+  }
+
   lockNow(): void {
     if (!this.active() || !this.windows.size) return;
     this.locked = true;

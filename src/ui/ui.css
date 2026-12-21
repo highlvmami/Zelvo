@@ -429,3 +429,10 @@ body:not(.focus):has(#rail:not([hidden])) #sidepanel .apps { display: none; }
 body:not(.focus):has(#rail:not([hidden])) #sidepanel .ptitle { display: block; }
 /* the page sits in the middle: the same gap on the side without the resize grip */
 #panel-host, body:not(.rail-right) #panel-host { margin: 0 12px; }
+
+/* ---- screen sharing mode ---- */
+body.sharing #address { -webkit-text-security: disc; }
+body.sharing #bookmarksbar, body.sharing #rail [data-action="open.history"], body.sharing #rail [data-action="open.bookmarks"] { display: none !important; }
+
+.crow .sw { margin-left: auto; flex: none; min-width: 64px; border: 1px solid var(--border); border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 12px; padding: 3px 10px; cursor: pointer; }
+.crow .sw.on { background: var(--accent); border-color: var(--accent); color: #fff; }

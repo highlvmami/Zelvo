@@ -1,3 +1,4 @@
+import { PACKS } from '../shared/packs';
 import { api, settings, esc, $, onEvent } from './common';
 import { icon } from '../shared/icons';
 import { CARDS, moveCard, currentPage, pagePatch, parsePages } from '../shared/newtab';
@@ -10,7 +11,7 @@ import { SETTINGS_BY_KEY } from '../shared/settings';
 const T = (tr: string, en: string) => (settings['general.language'] === 'en' ? en : tr);
 const SECTIONS: [string, string, string[]][] = [
   ['Temalarım', 'My themes', ['@themes', 'theme.schedule', '@schedule', '@spaces']],
-  ['Arka plan', 'Background', ['background.enabled', 'background.source', '@gallery', 'background.color', 'background.color2', 'background.angle', 'background.blur', 'background.dim', 'background.brightness', 'background.fit', 'background.rotate', 'background.autoColor', 'background.effect', 'background.effectSpeed']],
+  ['Arka plan', 'Background', ['background.enabled', 'background.source', '@gallery', 'background.color', 'background.color2', 'background.angle', 'background.blur', 'background.dim', 'background.brightness', 'background.fit', 'background.rotate', 'background.slideSeconds', '@folder', 'background.autoColor', 'background.effect', 'background.effectSpeed']],
   ['Yerleşim', 'Layout', ['newtab.simple', 'newtab.position', 'newtab.greeting', 'newtab.logoSize', 'newtab.searchWidth', 'newtab.searchShape', 'newtab.modePicker', 'newtab.note']],
   ['Yazı', 'Text', ['newtab.font', 'newtab.textSize', 'newtab.ownText', 'newtab.textColor']],
   ['Ana ekran sayfaları', 'New tab pages', ['@pages']],
@@ -32,6 +33,7 @@ function applies(key: string): boolean {
   const src = settings['background.source'];
   if (key === 'background.color') return src === 'color' || src === 'gradient';
   if (key === 'background.color2' || key === 'background.angle') return src === 'gradient';
+  if (key === 'background.slideSeconds') return settings['background.rotate'] === 'slide';
   if (key === 'background.fit' || key === 'background.rotate') return src === 'builtin' || src === 'custom';
   return true;
 }
@@ -105,11 +107,13 @@ function cardsHtml(): string {
 function render(): void {
   $('#dr-title').textContent = T('Özelleştir', 'Customize');
   $('#dr-body').innerHTML = `<div class="dp">${PRESETS.map((p, i) => `<button class="chip" data-preset="${i}"><i style="background:${p[3]}"></i>${esc(T(p[0], p[1]))}</button>`).join('')}</div>`
+    + `<div class="packs"><b>${T('Hazır düzen', 'Ready layout')}</b>${PACKS.map(p => `<button class="btn" data-pack="${p.id}" title="${esc(T(p.trDesc, p.enDesc))}">${esc(T(p.tr, p.en))}</button>`).join('')}</div>`
     + SECTIONS.map(([tr, en, keys], i) => `<details data-sec="${i}" ${openSections.has(i) ? 'open' : ''}><summary>${esc(T(tr, en))}</summary>${keys.map(k => (SPECIAL[k] ? SPECIAL[k]() : control(k))).join('')}</details>`).join('')
     + `<button class="btn ghost" id="dr-reset">${T('Her şeyi varsayılana döndür', 'Reset all personalisation')}</button>`;
 }
 
 const SPECIAL: Record<string, () => string> = {
+  '@folder': () => (settings['background.source'] === 'builtin' || settings['background.source'] === 'custom' ? `<div class="drow"><button class="btn ghost" id="bg-folder">${T('Klasörden slayt gösterisi kur', 'Slideshow from a folder')}</button></div>` : ''),
   '@gallery': galleryHtml, '@cards': cardsHtml, '@themes': themesHtml, '@schedule': scheduleHtml, '@spaces': spacesHtml, '@pages': pagesHtml, '@css': cssHtml,
   '@toolbar': () => `<div class="drow"><button class="btn ghost" data-toolbar>${T('Araç çubuğunu sürükleyerek düzenle', 'Arrange the toolbar by dragging')}</button></div>`,
   '@soundtest': () => (settings['appearance.sounds'] ? `<div class="drow"><button class="btn ghost" data-sound="open">${T('Sekme sesini dinle', 'Play tab sound')}</button><button class="btn ghost" data-sound="done">${T('İndirme sesini dinle', 'Play download sound')}</button></div>` : ''),
@@ -246,6 +250,16 @@ export function initDrawer(): void {
       await set('appearance.theme', p[2]);
       await set('appearance.accent', p[3]);
       await set('appearance.animations', p[4]);
+    } else if (b.dataset.pack) {
+      await api.invoke('look.pack', b.dataset.pack);
+      Object.assign(settings, await api.invoke('settings.all'));
+      await loadGallery();
+    } else if (b.id === 'bg-folder') {
+      const n = await api.invoke<number>('bg.addFolder');
+      if (n) {
+        Object.assign(settings, await api.invoke('settings.all'));
+        await loadGallery();
+      }
     } else if (b.id === 'dr-reset') {
       if (!confirm(T('Tüm kişiselleştirme (ana ekran, arka plan, renkler, sekmeler, adres çubuğu, sesler, CSS) varsayılana dönsün mü? Kayıtlı temaların, sayfaların, kutuların ve listelerin silinmez.', 'Reset all personalisation (new tab, background, colours, tabs, address bar, sounds, CSS)? Saved themes, pages, tiles and lists stay.'))) return;
       await api.invoke('look.reset');

@@ -19,6 +19,7 @@ export function pickBackground(s: SettingsValues, pool?: BgPool, seed = Math.ran
   if (!list.length || mode === 'off' || !mode) return { kind: source, id: chosen };
   let i = 0;
   if (mode === 'newtab') i = Math.floor(seed * list.length);
+  else if (mode === 'slide') i = Math.floor(Date.now() / (Math.max(5, Number(s['background.slideSeconds']) || 30) * 1000));
   else if (mode === 'hourly') i = Math.floor(Date.now() / HOUR);
   else if (mode === 'daily') {
     const d = new Date();

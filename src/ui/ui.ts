@@ -135,6 +135,8 @@ for (const [id, ic, act] of EXTRA_ITEMS) {
 function applyTabLayout(s: SettingsValues): void {
   const vertical = s['tabs.layout'] === 'vertical';
   document.body.classList.toggle('vertical', vertical);
+  // D3: the address turns into dots and the bookmarks bar goes away.
+  document.body.classList.toggle('sharing', s['privacy.shareMode'] === true);
   document.documentElement.style.setProperty('--vt-w', `${s['tabs.verticalWidth'] ?? 240}px`);
   if (vertical && tabsEl.parentElement !== $('vtabs')) $('vtabs').append(tabsEl, $('newtab'));
   if (!vertical && tabsEl.parentElement !== $('tabstrip')) {
@@ -280,7 +282,7 @@ function tabEl(tab: TabState, existing: Map<string, HTMLElement>): HTMLElement {
   el.classList.toggle('locked', !!tab.locked);
   el.classList.toggle('colored', !!tab.color);
   el.style.setProperty('--tc', tab.color ?? 'transparent');
-  el.title = tab.sleeping ? `${title}\n(${lang === 'tr' ? 'uyuyor' : 'sleeping'})` : title;
+  el.title = (tab.sleeping ? `${title}\n(${lang === 'tr' ? 'uyuyor' : 'sleeping'})` : title) + (tab.note ? `\n📝 ${tab.note}` : '');
   const fav = el.querySelector('.fav')!;
   const favKey = `${tab.private}|${tab.loading}|${tab.favicon}|${tab.url.startsWith('zelvo://')}`;
   if (fav.getAttribute('data-k') !== favKey) {
@@ -288,7 +290,7 @@ function tabEl(tab: TabState, existing: Map<string, HTMLElement>): HTMLElement {
     fav.setAttribute('data-k', favKey);
   }
   const label = el.querySelector('.title')!;
-  if (!label.querySelector('input')) label.textContent = (tab.locked ? '🔒 ' : '') + title;
+  if (!label.querySelector('input')) label.textContent = (tab.locked ? '🔒 ' : '') + (tab.note ? '📝 ' : '') + title;
   const audio = el.querySelector<HTMLButtonElement>('.audio')!;
   audio.hidden = !(tab.audible || tab.muted);
   audio.innerHTML = icon(tab.muted ? 'mute' : 'volume', 14);
@@ -1202,21 +1204,21 @@ $('bookmarksbar').addEventListener('drop', e => {
 });
 
 // A1: type a name straight into the tab. An empty name goes back to the page title.
-api.on('ui:tab-rename', (id: number) => setTimeout(() => {
+function editTab(id: number, field: 'name' | 'note'): void {
   const label = tabsEl.querySelector<HTMLElement>(`.tab[data-id="${id}"] .title`);
   const tab = snap.tabs.find(t => t.id === id);
   if (!label || !tab) return;
   const input = document.createElement('input');
   input.className = 'gedit';
-  input.maxLength = 80;
-  input.value = tab.name ?? '';
-  input.placeholder = tab.title;
+  input.maxLength = field === 'note' ? 120 : 80;
+  input.value = tab[field] ?? '';
+  input.placeholder = field === 'note' ? (lang === 'tr' ? 'Not: sonra bak…' : 'Note: read later…') : tab.title;
   label.replaceChildren(input);
   input.focus();
   const done = (save: boolean) => {
     const v = input.value;
     input.remove();
-    if (save) api.invoke('tabs.rename', id, v);
+    if (save) api.invoke(field === 'note' ? 'tabs.note' : 'tabs.rename', id, v);
     renderTabs();
   };
   input.addEventListener('mousedown', e => e.stopPropagation());
@@ -1225,7 +1227,9 @@ api.on('ui:tab-rename', (id: number) => setTimeout(() => {
     if (e.key === 'Escape') done(false);
   });
   input.addEventListener('blur', () => input.isConnected && done(true));
-}, 50));
+}
+api.on('ui:tab-rename', (id: number) => setTimeout(() => editTab(id, 'name'), 50));
+api.on('ui:tab-note', (id: number) => setTimeout(() => editTab(id, 'note'), 50));
 
 // F3: the toolbar comes back while the pointer is on the top area or the address bar is in use.
 let concealTimer: ReturnType<typeof setTimeout> | undefined;

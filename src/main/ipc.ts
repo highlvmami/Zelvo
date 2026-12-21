@@ -1,3 +1,5 @@
+import { extras } from './extras';
+import { PACKS } from '../shared/packs';
 import { parsePages } from '../shared/newtab';
 import { SETTINGS_BY_KEY } from '../shared/settings';
 import { requestReset } from './reset';
@@ -52,7 +54,7 @@ import { history } from './history';
 import { bookmarks } from './bookmarks';
 import { downloads } from './downloads';
 import { updater } from './updater';
-import { addCustom, listBuiltin, listCustom, removeCustom } from './backgrounds';
+import { addCustom, addFolder, listBuiltin, listCustom, removeCustom } from './backgrounds';
 import { parseCustomModes } from '../shared/search';
 import { searches } from './searches';
 import { SETTINGS, CATEGORIES, searchSettings, type Lang } from '../shared/settings';
@@ -292,6 +294,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       if (recordFile && data instanceof Uint8Array) fs.appendFileSync(recordFile, data);
     },
     'tabs.rename': (id: unknown, name: unknown) => tabs.setMark(num(id), { name: str(name, 80).trim() || undefined }),
+    'tabs.note': (id: unknown, note: unknown) => tabs.setMark(num(id), { note: str(note, 120).trim() || undefined }),
     'address.menu': () => {
       const tr = settings.get('general.language') === 'tr';
       Menu.buildFromTemplate([
@@ -341,6 +344,8 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
         { label: tr ? 'Yeniden yükle' : 'Reload', click: () => tabs.reload(tid) },
         { label: tr ? 'Çoğalt' : 'Duplicate', click: () => tabs.duplicate(tid) },
         { label: tr ? 'Ad ver…' : 'Rename…', click: () => send('ui:tab-rename', tid) },
+        { label: tab.state.note ? (tr ? 'Notu değiştir…' : 'Change note…') : (tr ? 'Not iliştir…' : 'Attach a note…'), click: () => send('ui:tab-note', tid) },
+        ...(tab.state.note ? [{ label: tr ? 'Notu kaldır' : 'Remove note', click: () => tabs.setMark(tid, { note: undefined }) }] : []),
         { label: tr ? 'Renk' : 'Color', submenu: [['', 'Yok', 'None'], ['#ef4444', 'Kırmızı', 'Red'], ['#f97316', 'Turuncu', 'Orange'], ['#eab308', 'Sarı', 'Yellow'], ['#22c55e', 'Yeşil', 'Green'], ['#3b82f6', 'Mavi', 'Blue'], ['#a855f7', 'Mor', 'Purple']].map(([c, a, b]) => ({ label: tr ? a : b, type: 'radio' as const, checked: (tab.state.color ?? '') === c, click: () => tabs.setMark(tid, { color: c || undefined }) })) },
         ...(/^https?:/.test(tab.state.url) && !tab.state.private ? [{ label: tr ? 'Bu sitenin rengi' : 'Colour of this site', submenu: [['', 'Yok', 'None'], ['#ef4444', 'Kırmızı', 'Red'], ['#f97316', 'Turuncu', 'Orange'], ['#eab308', 'Sarı', 'Yellow'], ['#22c55e', 'Yeşil', 'Green'], ['#3b82f6', 'Mavi', 'Blue'], ['#a855f7', 'Mor', 'Purple']].map(([c, a, b]) => ({ label: tr ? a : b, type: 'radio' as const, checked: (sitePrefs.get(tab.state.url).color ?? '') === c, click: () => { sitePrefs.set(tab.state.url, { color: c }); tabs.setMark(tid, {}); } })) }] : []),
         { label: tr ? 'Kilitle (kapanmasın)' : 'Lock (keep open)', type: 'checkbox', checked: !!tab.state.locked, click: () => { tabs.activate(tid); runAction('tab.lock'); } },
@@ -445,16 +450,17 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
         const ans = quickAnswer(query);
         if (ans) out.push({ type: 'calc', url: '', title: ans });
       }
-      for (const t of searches.match(query, 3)) out.push({ type: 'search', url: googleSearchUrl(t, filters), title: t });
+      const sharing = settings.get<boolean>('privacy.shareMode');
+      for (const t of sharing ? [] : searches.match(query, 3)) out.push({ type: 'search', url: googleSearchUrl(t, filters), title: t });
       const resolved = resolveInput(query, filters);
       if (resolved.kind === 'url') out.push({ type: 'url', url: resolved.url, title: resolved.url });
       out.push({ type: 'search', url: googleSearchUrl(query, filters), title: query });
       const seen = new Set(out.map(s => s.url));
       const lq = query.toLowerCase();
-      for (const b of bookmarks.list(query).slice(0, 3)) {
+      for (const b of sharing ? [] : bookmarks.list(query).slice(0, 3)) {
         if (!seen.has(b.url)) { seen.add(b.url); out.push({ type: 'bookmark', url: b.url, title: b.title }); }
       }
-      for (const h of history.suggest(lq, 6)) {
+      for (const h of sharing ? [] : history.suggest(lq, 6)) {
         if (!seen.has(h.url)) { seen.add(h.url); out.push({ type: 'history', url: h.url, title: h.title }); }
       }
       // A strong history match beats the plain search row.
@@ -554,6 +560,12 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
             { label: tr ? 'Pano geçmişi' : 'Clipboard history', click: () => runAction('open.clipboard') },
             { label: tr ? 'Oyunlar' : 'Games', click: () => runAction('open.games') },
             { label: tr ? 'Rozetlerim' : 'My badges', click: () => runAction('open.badges') },
+            { label: tr ? 'Bu sayfadan kaynakça (APA)' : 'Cite this page (APA)', click: () => runAction('page.cite') },
+            { label: tr ? 'Bilgi kartları' : 'Study cards', click: () => runAction('open.cards') },
+            { label: tr ? 'Tabloyu CSV olarak kaydet' : 'Save table as CSV', click: () => runAction('page.table') },
+            { label: tr ? 'Kısayol listesi (yazdır)' : 'Shortcut list (print)', click: () => runAction('open.shortcuts') },
+            { label: tr ? 'Ekran paylaşımı modu' : 'Screen sharing mode', accelerator: 'Ctrl+Shift+H', click: () => runAction('ui.share') },
+            { label: tr ? 'Son 1 saati sil…' : 'Wipe the last hour…', accelerator: 'Ctrl+Shift+Delete', click: () => runAction('privacy.lastHour') },
           ] },
           ...(/\.pdf($|[?#])/i.test(tabs.activeContents()?.getURL() ?? '') ? [
             { label: tr ? 'PDF: bu sayfaya yer imi ekle/kaldır' : 'PDF: bookmark this page', click: () => runAction('pdf.mark') },
@@ -631,11 +643,13 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       if (!query || onlyTabs) return { tabs: tabsHit, items: [], pages: [], settings: [] };
       const items: Suggestion[] = [];
       const seen = new Set<string>();
-      for (const b of bookmarks.list(query).slice(0, 5)) if (!seen.has(b.url)) { seen.add(b.url); items.push({ type: 'bookmark', url: b.url, title: b.title }); }
-      for (const u of tabs.recentlyClosed().filter(u => u.toLowerCase().includes(lq)).slice(0, 4)) if (!seen.has(u)) { seen.add(u); items.push({ type: 'history', url: u, title: (lang === 'en' ? 'Closed tab: ' : 'Kapatılan sekme: ') + u }); }
-      for (const h of history.suggest(lq, 6)) if (!seen.has(h.url)) { seen.add(h.url); items.push({ type: 'history', url: h.url, title: h.title }); }
-      const pages = query.length >= 3 ? fulltext.search(query, 6).filter(p => !seen.has(p.url)) : [];
-      const sets = query.length >= 2 ? searchSettings(query, lang).slice(0, 5).map(d => ({ key: d.key, label: d[lang].label, category: d.category })) : [];
+      // D3: nothing from the past is listed while the screen is shared.
+      const sharing = settings.get<boolean>('privacy.shareMode');
+      for (const b of sharing ? [] : bookmarks.list(query).slice(0, 5)) if (!seen.has(b.url)) { seen.add(b.url); items.push({ type: 'bookmark', url: b.url, title: b.title }); }
+      for (const u of sharing ? [] : tabs.recentlyClosed().filter(u => u.toLowerCase().includes(lq)).slice(0, 4)) if (!seen.has(u)) { seen.add(u); items.push({ type: 'history', url: u, title: (lang === 'en' ? 'Closed tab: ' : 'Kapatılan sekme: ') + u }); }
+      for (const h of sharing ? [] : history.suggest(lq, 6)) if (!seen.has(h.url)) { seen.add(h.url); items.push({ type: 'history', url: h.url, title: h.title }); }
+      const pages = !sharing && query.length >= 3 ? fulltext.search(query, 6).filter(p => !seen.has(p.url)) : [];
+      const sets = query.length >= 2 ? searchSettings(query, lang).slice(0, 5).map(d => ({ key: d.key, label: d[lang].label, category: d.category, ...(d.type === 'boolean' ? { on: settings.get<boolean>(d.key) } : {}) })) : [];
       return { tabs: tabsHit, items, pages, settings: sets };
     },
     'nav.open': (url: unknown, newTab: unknown) => {
@@ -983,9 +997,29 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'clip.remove': (i: unknown) => clipHistory.remove(num(i)),
     'clip.clear': () => clipHistory.clear(),
     'badges.list': () => badges.list(),
+    'cards.get': () => extras.cardDecks(),
+    'cards.save': (list: unknown) => extras.saveDecks(list),
+    'cite.list': () => extras.citations(),
+    'cite.remove': (id: unknown) => extras.removeCitation(str(id, 40)),
+    'sitelock.list': () => extras.lockedSites(),
+    'sitelock.add': (site: unknown) => extras.addSite(str(site, 300)),
+    'sitelock.remove': (site: unknown, pw: unknown) => extras.removeSite(str(site, 300), str(pw, 1000)),
+    'sitelock.unlock': (url: unknown, pw: unknown) => extras.openSite(str(url, 4000), str(pw, 1000)),
+    'page.printSelf': () => tabs.activeContents()?.print(),
     'qr.open': (url: unknown) => {
       const u = str(url);
       if (/^https?:\/\//i.test(u)) tabs.create(u, { afterId: tabs.active()?.id });
+    },
+    'look.pack': (id: unknown) => {
+      const pack = PACKS.find(p => p.id === str(id, 20));
+      if (!pack) return;
+      themes.forget();
+      settings.setMany(pack.values);
+    },
+    'bg.addFolder': async () => {
+      const added = await addFolder(win);
+      if (added.length) settings.setMany({ 'background.custom': added[0], 'background.source': 'custom', 'background.rotate': 'slide' });
+      return added.length;
     },
     'look.reset': () => {
       themes.forget();

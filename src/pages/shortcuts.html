@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    table { width: 100%; border-collapse: collapse; }
+    td { padding: 5px 8px; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+    td:last-child { text-align: right; white-space: nowrap; font-family: Consolas, monospace; }
+    #list { columns: 2 320px; column-gap: 28px; }
+    tr { break-inside: avoid; }
+    @media print { :root, body { --bg: #fff; --text: #000; --border: #ccc; background: #fff; color: #000; } #print { display: none; } #list { columns: 2; } td { font-size: 10.5px; padding: 2px 4px; } }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="page-head"><h1 id="h"></h1><button class="btn primary" id="print"></button></div>
+    <div id="list"></div>
+  </div>
+  <script src="shortcuts.js"></script>
+</body>
+</html>

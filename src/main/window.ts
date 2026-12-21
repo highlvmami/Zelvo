@@ -1,3 +1,4 @@
+import { extras } from './extras';
 import { badges } from './badges';
 import { BADGES } from '../shared/badges';
 import { askPassword } from './prompts';
@@ -236,6 +237,14 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     send('ui:qr', { url, svg: await qrSvg(url), title: tabs.active()?.state.title ?? '' });
   };
   tabs.onAction = a => runAction(a);
+  const table = async (wc: Electron.WebContents, at?: { x: number; y: number }) => {
+    const r = await extras.saveTable(win, wc, at);
+    if (r !== 'cancel') toast(r === 'saved' ? (tr() ? 'Tablo kaydedildi.' : 'Table saved.') : (tr() ? 'Bu sayfada tablo bulunamadı.' : 'No table on this page.'));
+  };
+  tabs.onTable = table;
+  tabs.onLimit = (max, blocked) => toast(blocked
+    ? (tr() ? `Sekme sınırı (${max}) dolu; yeni sekme açılmadı.` : `Tab limit (${max}) reached; no new tab was opened.`)
+    : (tr() ? `${max} sekme sınırını geçtin.` : `You are past the limit of ${max} tabs.`));
   listen(focus, 'change', st => send('ui:focus', st));
   win.webContents.on('did-finish-load', () => send('ui:focus', focus.state()));
   offs.push(lock.attach({ setLocked: on => tabs.setLocked(on), send: on => send('ui:lock', on) }));
@@ -373,7 +382,23 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'open.whatsnew': tabs.openInternal('whatsnew'); break;
       case 'tab.search': ui.focus(); send('ui:command', 'tabs'); break;
       case 'ui.command': if (settings.get<boolean>('general.commandBar')) { ui.focus(); send('ui:command'); } break;
-      case 'app.lock': lock.lockNow(); break;
+      case 'app.lock': extras.relock(); lock.lockNow(); break;
+      case 'page.table': if (tabs.activeContents()) table(tabs.activeContents()!); break;
+      case 'page.cite': {
+        const c = tabs.activeContents();
+        if (c) extras.cite(c).then(ok => (ok ? tabs.openInternal('cite') : toast(tr() ? 'Kaynakça yalnızca web sayfalarından çıkarılır.' : 'References can only be made from web pages.')));
+        break;
+      }
+      case 'open.cite': tabs.openInternal('cite'); break;
+      case 'open.cards': tabs.openInternal('cards'); break;
+      case 'open.shortcuts': tabs.openInternal('shortcuts'); break;
+      case 'privacy.lastHour': extras.wipeLastHour(win).then(ok => { if (ok) { tabs.forgetClosed(); toast(tr() ? 'Son 1 saatin izleri silindi.' : 'The last hour is wiped.'); } }); break;
+      case 'ui.share': {
+        const on = !settings.get<boolean>('privacy.shareMode');
+        settings.set('privacy.shareMode', on);
+        toast(on ? (tr() ? 'Ekran paylaşımı modu açık: adres ve yer imleri gizli.' : 'Screen sharing mode on: address and bookmarks hidden.') : (tr() ? 'Ekran paylaşımı modu kapandı.' : 'Screen sharing mode off.'));
+        break;
+      }
       case 'page.screenshot': shot(false); break;
       case 'page.screenshotFull': shot(true); break;
       case 'page.reader': reader(); break;

@@ -61,6 +61,12 @@ class Searches {
     });
   }
 
+  clearSince(since: number): void {
+    this.store.update(d => {
+      d.terms = d.terms.filter(t => t.last < since);
+    });
+  }
+
   clear(): void {
     this.store.update(d => {
       d.terms = [];

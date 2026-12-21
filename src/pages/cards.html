@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    form { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    form input { flex: 1; min-width: 180px; }
+    .d, .c { display: flex; gap: 10px; align-items: center; padding: 10px 14px; margin-bottom: 8px; }
+    .d b, .c span { flex: 1; overflow-wrap: anywhere; }
+    .c i { color: var(--muted); font-style: normal; flex: 1; overflow-wrap: anywhere; }
+    #study { text-align: center; }
+    #face { min-height: 220px; display: grid; place-items: center; padding: 24px; font-size: 22px; cursor: pointer; white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 14px; }
+    #study .btn { margin: 0 4px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="page-head"><h1 id="h"></h1><button class="btn ghost" id="back" hidden></button></div>
+    <div id="view"></div>
+  </div>
+  <script src="cards.js"></script>
+</body>
+</html>

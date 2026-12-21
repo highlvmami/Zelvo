@@ -42,6 +42,12 @@ Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [ver
 
 ### Özellikler (şu an çalışanlar — v1.1)
 
+**v2.2.0 ile gelenler**
+- Açılış şifresi (kurtarma kodu ve sıfırlama ile); seçilen sitelere şifre; ekran paylaşımı modu; son 1 saati silme
+- Sekme notu ve sekme sınırı; Sade/Öğrenci/Oyuncu düzenleri; klasörden slayt gösterisi
+- APA kaynakça, bilgi kartları, tabloyu CSV kaydetme, yazdırılabilir kısayol listesi
+- Sınırlar: şifre bir ekran kilididir, diskteki dosyaları şifrelemez; kaynakça sayfanın verdiği bilgiye bağlıdır
+
 **v2.1.0 ile gelenler**
 - Bölünmüş ekranda 4 sayfaya kadar; dikey sekmelerde ağaç görünümü
 - Site raporunda izin düğmeleri (kamera/mikrofon, konum, bildirim, pano); program indirirken onay; şifresiz (HTTP) sitelerde uyarı şeridi
@@ -284,6 +290,12 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png), [setup wizard](docs/screenshots/welcome.png), [data and profiles](docs/screenshots/data-profiles.png), [gestures](docs/screenshots/gestures.png)).
 
 ### Features (working today — v1.1)
+
+**New in v2.2.0**
+- Start password (with recovery code and reset); password for chosen sites; screen sharing mode; wipe the last hour
+- Tab notes and a tab limit; Plain/Student/Gamer layouts; slideshow from a folder
+- APA references, study cards, save tables as CSV, printable shortcut list
+- Limits: the password is a screen lock and does not encrypt files on disk; references depend on what the page declares
 
 **New in v2.1.0**
 - Split view with up to 4 pages; tree view for vertical tabs

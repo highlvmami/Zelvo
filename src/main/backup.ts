@@ -10,6 +10,8 @@ export const BACKUP_FILES: { file: string; tr: string; en: string; default: bool
   { file: 'bookmarks.json', tr: 'Yer imleri', en: 'Bookmarks', default: true },
   { file: 'tiles.json', tr: 'Yeni sekme kısayolları', en: 'New tab shortcuts', default: true },
   { file: 'badges.json', tr: 'Rozetler', en: 'Badges', default: true },
+  { file: 'cards.json', tr: 'Bilgi kartları', en: 'Study cards', default: true },
+  { file: 'cites.json', tr: 'Kaynakça', en: 'References', default: true },
   { file: 'themes.json', tr: 'Kayıtlı temalar', en: 'Saved themes', default: true },
   { file: 'todos.json', tr: 'Yapılacaklar', en: 'To-do list', default: true },
   { file: 'notes.json', tr: 'Notlar', en: 'Notes', default: true },

@@ -59,3 +59,23 @@ export function removeCustom(id: string): void {
   const p = path.join(customDir(), safe);
   if (fs.existsSync(p)) fs.rmSync(p);
 }
+
+/** B3: copies the pictures of one folder (not its subfolders) into the gallery, for the slideshow. */
+export async function addFolder(win: BrowserWindow): Promise<string[]> {
+  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
+  if (r.canceled || !r.filePaths[0]) return [];
+  const images = MEDIA_EXT.filter(e => !/\.(mp4|webm|ogv|m4v)$/.test(e));
+  const files = fs.readdirSync(r.filePaths[0]).filter(f => images.includes(path.extname(f).toLowerCase())).sort().slice(0, 60);
+  fs.mkdirSync(customDir(), { recursive: true });
+  const added: string[] = [];
+  for (const f of files) {
+    const name = crypto.randomBytes(6).toString('hex') + path.extname(f).toLowerCase();
+    try {
+      fs.copyFileSync(path.join(r.filePaths[0], f), path.join(customDir(), name));
+      added.push(name);
+    } catch {
+      /* unreadable file: skip it */
+    }
+  }
+  return added;
+}
