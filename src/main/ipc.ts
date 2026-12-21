@@ -2,7 +2,7 @@ import { extras } from './extras';
 import { PACKS } from '../shared/packs';
 import { parsePages } from '../shared/newtab';
 import { SETTINGS_BY_KEY } from '../shared/settings';
-import { requestReset } from './reset';
+import { askReset } from './reset';
 import { clipHistory } from './cliphistory';
 import { badges } from './badges';
 import { themes, backgroundData } from './themes';
@@ -623,18 +623,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'lock.hasCode': () => lock.hasCode(),
     'lock.recover': (code: unknown) => lock.recover(str(code, 100)),
     // Only from the lock screen, and only after a yes in a system dialog.
-    'lock.wipe': async () => {
-      if (!lock.locked) return false;
-      const tr = settings.get('general.language') === 'tr';
-      const r = await dialog.showMessageBox(win, {
-        type: 'warning', buttons: tr ? ['Vazgeç', 'Her şeyi sil ve sıfırla'] : ['Cancel', 'Erase everything and reset'], defaultId: 0, cancelId: 0, noLink: true,
-        message: tr ? 'Zelvo sıfırlansın mı?' : 'Reset Zelvo?',
-        detail: tr ? 'Bu profildeki her şey kalıcı olarak silinir: geçmiş, yer imleri, kayıtlı şifreler, notlar, ayarlar, temalar ve site oturumları. Geri alınamaz. İndirdiğin dosyalar silinmez.' : 'Everything in this profile is erased for good: history, bookmarks, saved passwords, notes, settings, themes and site sign-ins. This cannot be undone. Downloaded files stay.',
-      });
-      if (r.response !== 1) return false;
-      requestReset();
-      return true;
-    },
+    'lock.wipe': () => lock.locked && askReset(win),
     'panel.apps': () => panelApps(),
     'panel.show': (id: unknown, r: Rect) => panel.show(str(id, 2000), { x: num(r?.x), y: num(r?.y), width: num(r?.width), height: num(r?.height) }),
     'panel.hide': () => panel.hide(),
@@ -734,7 +723,9 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'history.fulltext': (q: unknown) => fulltext.search(str(q, 500), 50),
     'fulltext.count': () => fulltext.count(),
     'fulltext.clear': () => fulltext.clear(),
-    'lock.status': () => ({ hasPassword: lock.hasPassword(), active: lock.active() }),
+    'lock.status': () => ({ hasPassword: lock.hasPassword(), active: lock.active(), encrypted: lock.encrypted() }),
+    'lock.encrypt': (pw: unknown) => lock.encrypt(str(pw, 1000)),
+    'lock.decrypt': (pw: unknown) => lock.decrypt(str(pw, 1000)),
     'lock.setPassword': (cur: unknown, next: unknown) => lock.setPassword(str(cur, 1000), str(next, 1000)),
     'lock.now': () => runAction('app.lock'),
     'permissions.list': () => permissions.list(),

@@ -10,7 +10,7 @@ fs.rmSync('dist', { recursive: true, force: true });
 const common = { loader: { '.txt': 'text' }, bundle: true, sourcemap: !prod, minify: prod, logLevel: 'warning', target: 'es2023' };
 
 await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', platform: 'node', format: 'cjs', external: ['electron', 'electron-updater'] });
-await build({ ...common, entryPoints: { ui: 'src/preload/ui.ts', internal: 'src/preload/internal.ts' }, outdir: 'dist/preload', platform: 'node', format: 'cjs', external: ['electron'] });
+await build({ ...common, entryPoints: { ui: 'src/preload/ui.ts', internal: 'src/preload/internal.ts', gate: 'src/preload/gate.ts' }, outdir: 'dist/preload', platform: 'node', format: 'cjs', external: ['electron'] });
 await build({ ...common, entryPoints: ['src/ui/ui.ts'], outfile: 'dist/ui/ui.js', platform: 'browser', format: 'iife' });
 
 const pages = fs.readdirSync('src/pages').filter(f => f.endsWith(".ts") && !f.endsWith(".d.ts") && f !== 'common.ts' && f !== 'game.ts');

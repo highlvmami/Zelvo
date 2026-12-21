@@ -20,12 +20,13 @@ let activeCat: CategoryId = (location.hash.slice(1).split('/')[0] as CategoryId)
 let focusKey = decodeURIComponent(location.hash.split('/')[1] ?? '');
 interface Perm { origin: string; permission: string; allow: boolean }
 let perms: Perm[] = [];
-let lockInfo = { hasPassword: false, active: false };
+let lockInfo = { hasPassword: false, active: false, encrypted: false };
 let adStats = { ads: 0, trackers: 0, updated: 0 };
 let pageCount = 0;
 let lockMsg = '';
 /** Shown once, right after the password is set. */
 let lockCode = '';
+let encMsg = '';
 let lockedSites: string[] = [];
 let siteMsg = '';
 
@@ -189,7 +190,9 @@ function passwordWidget(): string {
   const tr = lang === 'tr';
   const lk = `<div class="row col"><div class="lbl"><div>${tr ? 'Kilit ekranı şifresi' : 'Lock screen password'}</div><div class="d">${lockInfo.hasPassword ? (tr ? 'Şifre belirlendi. Değiştirmek için önce mevcut şifreyi girin; yeni şifreyi boş bırakırsanız kilit kaldırılır.' : 'A password is set. Enter the current one to change it; leave the new one empty to remove the lock.') : (tr ? 'Kilit ekranını kullanmak için bir şifre belirleyin (en az 4 karakter). Şifre değil, yalnızca tuzlanmış scrypt özeti saklanır.' : 'Set a password to use the lock screen (at least 4 characters). Only a salted scrypt hash is stored.')}</div></div>
     <form class="lockform" data-form="lock">${lockInfo.hasPassword ? `<input type="password" name="cur" placeholder="${tr ? 'Mevcut şifre' : 'Current password'}" autocomplete="off" />` : ''}<input type="password" name="next" placeholder="${tr ? 'Yeni şifre' : 'New password'}" autocomplete="off" /><input type="password" name="again" placeholder="${tr ? 'Yeni şifre (tekrar)' : 'Repeat new password'}" autocomplete="off" /><button class="btn primary">${tr ? 'Kaydet' : 'Save'}</button>${lockInfo.active ? `<button type="button" class="btn" data-act="lock-now">${tr ? 'Şimdi kilitle' : 'Lock now'}</button>` : ''}<span class="msg">${esc(lockMsg)}</span></form>${lockCode ? `<div class="d" style="margin-top:10px">${tr ? 'Kurtarma kodun (şifreni unutursan bununla kaldırırsın; bir yere yaz, bir daha gösterilmez):' : 'Your recovery code (removes the password if you forget it; write it down, it is not shown again):'}<br><code style="font:700 17px Consolas,monospace;user-select:all">${esc(lockCode)}</code></div>` : ''}</div>`;
-  return lk;
+  const enc = lockInfo.hasPassword ? `<div class="row col"><div class="lbl"><div>${tr ? 'Verileri şifrele' : 'Encrypt the data'}${lockInfo.encrypted ? ` <span class="ok">${tr ? 'Açık' : 'On'}</span>` : ''}</div><div class="d">${tr ? 'Geçmiş, yer imleri, notlar, ayarlar ve Zelvo’nun diğer veri dosyaları şifrenle kilitlenir (AES-256). Bilgisayarı kullanan biri dosyaları açsa da okuyamaz. Şifre ve kurtarma kodu ikisi birden kaybolursa veriler geri gelmez.' : 'History, bookmarks, notes, settings and Zelvo’s other data files are locked with your password (AES-256). Someone who opens the files cannot read them. If both the password and the recovery code are lost, the data cannot be brought back.'}</div><div class="d">${tr ? 'Kapsamadıkları: sitelerin çerez ve önbelleği, çevrimdışı sayfalar, eklediğin arka plan resimleri, indirilen dosyalar.' : 'Not covered: cookies and cache of sites, offline pages, background pictures you added, downloaded files.'}</div></div>
+    <form class="lockform" data-form="enc"><input type="password" name="cur" placeholder="${tr ? 'Mevcut şifre' : 'Current password'}" autocomplete="off" /><button class="btn${lockInfo.encrypted ? '' : ' primary'}">${lockInfo.encrypted ? (tr ? 'Şifrelemeyi kaldır' : 'Remove encryption') : (tr ? 'Verileri şifrele' : 'Encrypt the data')}</button><span class="msg">${esc(encMsg)}</span></form></div>` : '';
+  return lk + enc;
 }
 
 function privacyWidgets(): string {
@@ -342,6 +345,17 @@ main.addEventListener('submit', async e => {
     await loadPrivacy();
     return render();
   }
+  if (form.dataset.form === 'enc') {
+    const r = await api.invoke<{ ok: boolean; wait?: number; error?: string; code?: string }>(lockInfo.encrypted ? 'lock.decrypt' : 'lock.encrypt', String(new FormData(form).get('cur') ?? ''));
+    const t = (a: string, b: string) => (lang === 'tr' ? a : b);
+    if (r.code) lockCode = r.code;
+    encMsg = r.ok ? (r.code ? t('Şifrelendi. Yeni kurtarma kodun yukarıda; eskisi artık geçmez.', 'Encrypted. Your new recovery code is above; the old one no longer works.') : t('Şifreleme kaldırıldı.', 'Encryption removed.'))
+      : r.error === 'short8' ? t('Şifreleme için şifren en az 8 karakter olmalı. Önce yukarıdan değiştir.', 'Encryption needs a password of at least 8 characters. Change it above first.')
+      : r.error === 'write' ? t('Dosyalar yazılamadı; hiçbir şey değişmedi.', 'The files could not be written; nothing was changed.')
+      : r.wait ? t(`Çok fazla deneme. ${r.wait} sn bekle.`, `Too many attempts. Wait ${r.wait} s.`) : t('Şifre yanlış.', 'Wrong password.');
+    await loadPrivacy();
+    return render();
+  }
   if (form.dataset.form !== 'lock') return;
   const fd = new FormData(form);
   const tr = lang === 'tr';
@@ -351,7 +365,7 @@ main.addEventListener('submit', async e => {
     const r = await api.invoke<{ ok: boolean; error?: string; code?: string }>('lock.setPassword', String(fd.get('cur') ?? ''), next);
     lockCode = r.code ?? (r.ok ? '' : lockCode);
     lockMsg = r.ok ? (next ? (tr ? 'Şifre kaydedildi.' : 'Password saved.') : (tr ? 'Kilit kaldırıldı.' : 'Lock removed.'))
-      : r.error === 'wrong' ? (tr ? 'Mevcut şifre yanlış.' : 'Current password is wrong.') : (tr ? 'Şifre en az 4 karakter olmalı.' : 'Use at least 4 characters.');
+      : r.error === 'wrong' ? (tr ? 'Mevcut şifre yanlış.' : 'Current password is wrong.') : r.error === 'short8' ? (tr ? 'Veriler şifreliyken şifre en az 8 karakter olmalı.' : 'With encrypted data the password needs at least 8 characters.') : r.error === 'write' ? (tr ? 'Dosyalar yazılamadı; hiçbir şey değişmedi.' : 'The files could not be written; nothing was changed.') : (tr ? 'Şifre en az 4 karakter olmalı.' : 'Use at least 4 characters.');
     if (r.ok && next && !settings['privacy.lockEnabled']) await api.invoke('settings.set', 'privacy.lockEnabled', true);
   }
   await loadPrivacy();

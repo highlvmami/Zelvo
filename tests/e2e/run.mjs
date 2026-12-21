@@ -61,7 +61,7 @@ async function stop() {
   const done = new Promise(r => app.on('exit', r));
   if (app.exitCode === null) {
     try {
-      const ui = await page(fs.existsSync(path.join(dir, 'e2e-gate')) ? 'gate.html' : UI);
+      const ui = await page(UI);
       ui.call('action', 'app.quit').catch(() => {});
     } catch { /* already gone */ }
     if (await Promise.race([done, sleep(6000).then(() => 'late')]) === 'late') app.kill();
@@ -144,6 +144,46 @@ const tests = {
     assert.equal(await ui.call('suggest', 'deneme'), null);
     assert.equal((await ui.call('lock.unlock', 'yanlis')).ok, false);
     assert.equal((await ui.call('lock.unlock', PASSWORD)).ok, true);
+  },
+  'encrypted data: unreadable on disk, back after the password': async () => {
+    const s = await page('zelvo://settings');
+    const file = f => fs.readFileSync(path.join(dir, f), 'utf8');
+    assert.equal((await s.call('lock.encrypt', 'yanlis')).ok, false);
+    const r = await s.call('lock.encrypt', PASSWORD);
+    assert.match(r.code, /^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/);
+    for (const f of ['history.json', 'bookmarks.json', 'settings.json']) {
+      assert.ok(file(f).startsWith('{"zelvo":"sealed"'), f + ' is sealed');
+      assert.ok(!file(f).includes('127.0.0.1'), f + ' shows no address');
+    }
+    await stop();
+    await start();
+    const gate = await page('gate.html');
+    await until('the password box', () => gate.run(`!!document.getElementById('go').textContent`));
+    assert.equal((await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).some(p => p.url.includes(UI)), false);
+    assert.equal(await gate.run(`gate.open('yanlis').then(x => x.ok)`), false);
+    await gate.run(`(() => { document.getElementById('pw').value = '${PASSWORD}'; document.getElementById('open').requestSubmit(); })()`);
+    const ui = await page(UI);
+    await until('a tab', () => ui.run(`document.querySelectorAll('.tab').length`));
+    assert.equal(await ui.run(`document.getElementById('lockscreen').hidden`), true);
+    const nt = await page('zelvo://newtab');
+    assert.ok((await nt.call('history.list', '', 0, 0)).some(e => e.url === site));
+    assert.equal(await ui.call('bookmarks.isBookmarked', site), true);
+    assert.equal((await nt.call('settings.all'))['privacy.lockEnabled'], true);
+
+    // The recovery code opens it too and takes password and encryption off.
+    await stop();
+    await start();
+    const again = await page('gate.html');
+    await until('the code box', () => again.run(`!!document.getElementById('rgo').textContent`));
+    assert.equal(await again.run(`gate.recover('AAAA-AAAA-AAAA-AAAA').then(x => x.ok)`), false);
+    again.run(`void gate.recover('${r.code.toLowerCase()}')`).catch(() => {});
+    const ui2 = await page(UI);
+    await until('a tab', () => ui2.run(`document.querySelectorAll('.tab').length`));
+    const nt2 = await page('zelvo://newtab');
+    await until('plain files', () => !file('history.json').includes('"sealed"') && file('history.json').includes('127.0.0.1'));
+    const st = await nt2.call('lock.status');
+    assert.deepEqual([st.hasPassword, st.active, st.encrypted], [false, false, false]);
+    assert.ok((await nt2.call('history.list', '', 0, 0)).some(e => e.url === site));
   },
 };
 

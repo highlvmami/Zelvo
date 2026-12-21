@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' file:" />
+  <title>Zelvo</title>
+  <style>
+    :root { color-scheme: light dark; --bg: #f4f6fb; --text: #111827; --muted: #5b6475; --border: #cfd5e1; --panel: #fff; --accent: #5b5fef; --bad: #c81e1e; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #14161c; --text: #f1f5f9; --muted: #a3acbd; --border: #3b4150; --panel: #1e222b; --bad: #f87171; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px 40px; background: var(--bg); color: var(--text); font: 14px 'Segoe UI', sans-serif; text-align: center; user-select: none; }
+    h1 { margin: 0; font-size: 19px; font-weight: 650; }
+    form { display: flex; gap: 8px; width: 100%; max-width: 330px; }
+    input { flex: 1; min-width: 0; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); color: inherit; font: inherit; }
+    input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    button { font: inherit; cursor: pointer; border: 0; border-radius: 10px; padding: 9px 16px; background: var(--accent); color: #fff; }
+    button:disabled { opacity: .6; }
+    .lnk { background: none; padding: 2px; color: var(--muted); text-decoration: underline; font-size: 12.5px; }
+    .bad { color: var(--bad); }
+    #msg { min-height: 19px; font-size: 13px; }
+    #help { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    #help p { margin: 0; color: var(--muted); font-size: 12.5px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <img src="../../assets/logo/zelvo.svg" width="60" height="60" alt="" />
+  <h1 id="h"></h1>
+  <form id="open"><input id="pw" type="password" autocomplete="off" autofocus /><button id="go"></button></form>
+  <div id="msg" class="bad" role="alert"></div>
+  <button class="lnk" id="forgot" type="button"></button>
+  <div id="help" hidden>
+    <p id="t"></p>
+    <form id="rec"><input id="code" type="text" autocomplete="off" spellcheck="false" maxlength="30" placeholder="XXXX-XXXX-XXXX-XXXX" /><button id="rgo"></button></form>
+    <button class="lnk bad" id="reset" type="button"></button>
+  </div>
+  <script src="gate.js"></script>
+</body>
+</html>

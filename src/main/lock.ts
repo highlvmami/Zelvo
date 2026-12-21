@@ -1,7 +1,8 @@
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { app, powerMonitor } from 'electron';
-import { JsonStore } from './store';
+import { getDataKey, JsonStore, rewriteAll, setDataKey } from './store';
+import { unwrapKey, wrapKey, type WrappedKey } from '../shared/sealed';
 import { settings } from './settings-service';
 
 interface LockData {
@@ -10,7 +11,14 @@ interface LockData {
   /** For a forgotten password: the hash of the code shown once when the password was set. */
   codeSalt?: string;
   codeHash?: string;
+  /** B1: the key of the sealed data files, wrapped by the password and by the recovery code. */
+  keys?: { password: WrappedKey; code: WrappedKey };
 }
+
+const MIN_SEALED = 8;
+const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+/** 16 letters and digits without the look-alikes (0/O, 1/I/L), in groups of four. */
+const newCode = () => Array.from({ length: 16 }, () => ABC[crypto.randomInt(ABC.length)]).join('').replace(/(.{4})(?!$)/g, '$1-');
 
 const KEYLEN = 64;
 // The code is accepted with or without dashes and in either case.
@@ -26,10 +34,12 @@ class LockService {
   private failures = 0;
   private blockedUntil = 0;
   locked = false;
+  private passed = false;
+  private dropAfterStart = false;
   private windows = new Set<{ setLocked: (on: boolean) => void; send: (on: boolean) => void }>();
 
   init(): void {
-    this.store = new JsonStore(path.join(app.getPath('userData'), 'lock.json'), () => ({}), 0);
+    this.store = new JsonStore(path.join(app.getPath('userData'), 'lock.json'), () => ({}), 0, true);
     setInterval(() => this.checkIdle(), 30_000).unref();
     powerMonitor.on('lock-screen', () => {
       if (this.active()) this.lockNow();
@@ -40,7 +50,8 @@ class LockService {
   attach(hooks: { setLocked: (on: boolean) => void; send: (on: boolean) => void }): () => void {
     const first = !this.windows.size;
     this.windows.add(hooks);
-    if (first && this.active()) this.lockNow();
+    // With sealed data the password was given before the window was made.
+    if (first && this.active() && !this.passed) this.lockNow();
     else if (this.locked) hooks.setLocked(true);
     return () => void this.windows.delete(hooks);
   }
@@ -75,20 +86,107 @@ class LockService {
   setPassword(current: string, next: string): { ok: boolean; error?: string; code?: string } {
     if (this.hasPassword() && !this.verify(current)) return { ok: false, error: 'wrong' };
     if (!next) {
+      if (!this.unseal()) return { ok: false, error: 'write' };
       this.store.set({});
       this.store.flush();
       settings.set('privacy.lockEnabled', false);
       return { ok: true };
     }
-    if (next.length < 4) return { ok: false, error: 'short' };
+    const key = this.encrypted() ? getDataKey() : null;
+    if (next.length < (key ? MIN_SEALED : 4)) return { ok: false, error: key ? 'short8' : 'short' };
     const salt = crypto.randomBytes(16).toString('base64');
-    // 16 letters and digits without the look-alikes (0/O, 1/I/L), in groups of four.
-    const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-    const code = Array.from({ length: 16 }, () => abc[crypto.randomInt(abc.length)]).join('').replace(/(.{4})(?!$)/g, '$1-');
+    const code = newCode();
     const codeSalt = crypto.randomBytes(16).toString('base64');
-    this.store.set({ salt, hash: this.derive(next, salt).toString('base64'), codeSalt, codeHash: this.derive(plain(code), codeSalt).toString('base64') });
+    this.store.set({ salt, hash: this.derive(next, salt).toString('base64'), codeSalt, codeHash: this.derive(plain(code), codeSalt).toString('base64'), ...(key ? { keys: { password: wrapKey(key, next), code: wrapKey(key, plain(code)) } } : {}) });
     this.store.flush();
     return { ok: true, code };
+  }
+
+  // ---- B1: sealed data files
+  encrypted(): boolean {
+    return !!this.store.get().keys;
+  }
+
+  /** Seals every data file. A new recovery code is made, since the old one cannot open the key. */
+  encrypt(password: string): { ok: boolean; wait?: number; error?: string; code?: string } {
+    if (this.encrypted()) return { ok: true };
+    const r = this.attempt(password);
+    if (!r.ok) return r;
+    if (password.length < MIN_SEALED) return { ok: false, error: 'short8' };
+    const key = crypto.randomBytes(32);
+    const code = newCode();
+    const codeSalt = crypto.randomBytes(16).toString('base64');
+    const before = this.store.get();
+    // The wrapped key goes to disk first: from here on every file, sealed or still plain, can be read again.
+    this.store.set({ ...before, codeSalt, codeHash: this.derive(plain(code), codeSalt).toString('base64'), keys: { password: wrapKey(key, password), code: wrapKey(key, plain(code)) } });
+    this.store.flush();
+    setDataKey(key);
+    this.passed = true;
+    try {
+      rewriteAll();
+      settings.writeBoot();
+    } catch {
+      if (this.unseal()) this.store.set(before);
+      return { ok: false, error: 'write' };
+    }
+    return { ok: true, code };
+  }
+
+  decrypt(password: string): { ok: boolean; wait?: number; error?: string } {
+    const r = this.attempt(password);
+    if (!r.ok) return r;
+    return this.unseal() ? { ok: true } : { ok: false, error: 'write' };
+  }
+
+  /** Writes the files plain again; the wrapped key is dropped only when all of them are. */
+  private unseal(): boolean {
+    const key = getDataKey();
+    if (!this.encrypted()) return true;
+    if (!key) return false;
+    setDataKey(null);
+    try {
+      rewriteAll();
+    } catch {
+      setDataKey(key);
+      return false;
+    }
+    const { keys: _keys, ...rest } = this.store.get();
+    this.store.set(rest);
+    this.store.flush();
+    settings.writeBoot();
+    return true;
+  }
+
+  /** At start, before any data is read. */
+  openData(password: string): { ok: boolean; wait?: number } {
+    return this.takeKey(this.store.get().keys?.password, password);
+  }
+
+  recoverData(code: string): { ok: boolean; wait?: number } {
+    const r = this.takeKey(this.store.get().keys?.code, plain(code));
+    if (r.ok) this.dropAfterStart = true;
+    return r;
+  }
+
+  private takeKey(wrapped: WrappedKey | undefined, secret: string): { ok: boolean; wait?: number } {
+    const now = Date.now();
+    if (now < this.blockedUntil) return { ok: false, wait: Math.ceil((this.blockedUntil - now) / 1000) };
+    const key = wrapped ? unwrapKey(wrapped, secret) : null;
+    if (!key) return this.failed(now);
+    this.failures = 0;
+    this.passed = true;
+    setDataKey(key);
+    settings.reload();
+    return { ok: true };
+  }
+
+  /** Once every service has read its file: the recovery code takes the password and the sealing off. */
+  started(): void {
+    if (!this.dropAfterStart || !this.unseal()) return;
+    this.dropAfterStart = false;
+    this.store.set({});
+    this.store.flush();
+    settings.set('privacy.lockEnabled', false);
   }
 
   hasCode(): boolean {
@@ -103,6 +201,7 @@ class LockService {
     const b = Buffer.from(d.codeHash ?? '', 'base64');
     const a = d.codeSalt ? this.derive(plain(code), d.codeSalt) : null;
     if (!a || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return this.failed(now);
+    if (!this.unseal()) return { ok: false };
     this.store.set({});
     this.store.flush();
     settings.set('privacy.lockEnabled', false);

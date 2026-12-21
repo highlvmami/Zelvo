@@ -1,3 +1,4 @@
+import { openGate } from './gate';
 import { extras } from './extras';
 import { applyPendingReset } from './reset';
 import { clipHistory } from './cliphistory';
@@ -116,12 +117,18 @@ app.on('second-instance', (_e, argv) => {
   else tabs.create(NEWTAB_URL);
 });
 
+/** False while the start password is awaited: there is nothing loaded to save. */
+let booted = false;
 let quitting = false;
 
 let wasUnclean = false;
 let firstRun = false;
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  lock.init();
+  // Sealed data: nothing is read before the password.
+  const closeGate = lock.encrypted() ? await openGate() : null;
+  booted = true;
   wasUnclean = initCrashLog();
   // Decided before any service writes its file: a profile with no data at all is a first run.
   firstRun = !['welcome.done', 'settings.json', 'history.json'].some(f => fs.existsSync(path.join(app.getPath('userData'), f)));
@@ -140,7 +147,6 @@ app.whenReady().then(() => {
   fulltext.init();
   permissions.init();
   adblock.init();
-  lock.init();
   extras.init();
   notes.init();
   stats.init();
@@ -175,6 +181,8 @@ app.whenReady().then(() => {
   registerIpc();
   onWindowCreated(watchWindow);
   createBrowserWindow(startupUrls(), restoreItems(), crashed.filter(t => /^(https?|file):/.test(t.url)));
+  closeGate?.();
+  lock.started();
   updater.init();
 
   // Save the open tabs continuously so the session can be restored (also after a crash).
@@ -225,6 +233,7 @@ app.on('before-quit', () => {
 app.on('window-all-closed', () => app.quit());
 
 function flushAll(): void {
+  if (!booted) return;
   settings.flush();
   history.flush();
   bookmarks.flush();
@@ -258,14 +267,16 @@ function flushAll(): void {
 lifecycle.flushAll = flushAll;
 
 app.on('before-quit', () => {
+  if (!booted) return;
   downloads.pauseAllForExit();
   flushAll();
 });
-app.on('quit', () => markCleanExit());
+app.on('quit', () => booted && markCleanExit());
 
 // D3: clear selected browsing data when Zelvo exits.
 let cleared = false;
 app.on('will-quit', e => {
+  if (!booted) return;
   const sites = splitList(settings.get('privacy.clearSites'));
   const all = settings.get<boolean>('privacy.clearOnExit');
   if (cleared || (!all && !sites.length)) return;

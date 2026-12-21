@@ -1,3 +1,4 @@
+import { readData, sealIfNeeded } from './store';
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, dialog, type BrowserWindow } from 'electron';
@@ -34,7 +35,7 @@ export async function exportBackup(win: BrowserWindow, files: string[], flushAll
     if (!files.includes(f.file)) continue;
     const p = path.join(app.getPath('userData'), f.file);
     try {
-      if (fs.existsSync(p)) data[f.file] = JSON.parse(fs.readFileSync(p, 'utf8'));
+      if (fs.existsSync(p)) data[f.file] = readData(p).value;
     } catch {
       /* skip unreadable */
     }
@@ -65,7 +66,7 @@ export async function importBackup(win: BrowserWindow, beforeRestart: () => void
   beforeRestart();
   for (const f of names) {
     const target = path.join(app.getPath('userData'), f);
-    fs.writeFileSync(target + '.tmp', JSON.stringify(parsed.data[f]));
+    fs.writeFileSync(target + '.tmp', JSON.stringify(sealIfNeeded(parsed.data[f], f)));
     fs.renameSync(target + '.tmp', target);
   }
   app.relaunch();
