@@ -1,6 +1,22 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v2.1.0 — Araçlar, güvenlik ve sekme geliştirmeleri (21.12.2026)
+----------------------------------------------------
+- Bölünmüş ekranda 4 sayfaya kadar: Menü → Araçlar → "Bölünmüş ekrana sayfa ekle". 3 sayfa yan yana, 4 sayfa 2x2 durur; 2 sayfada ayırıcı çizgi eskisi gibi sürüklenir.
+- Dikey sekmelerde ağaç görünümü: bir bağlantıdan açılan sekme, açıldığı sekmenin altında içeri kaymış durur (4 kata kadar). Ayarlar → Sekmeler'den kapatılabilir.
+- Site raporunda (adres çubuğundaki kilit) kamera ve mikrofon, konum, bildirim ve pano okuma için Sor / İzin / Engel düğmeleri.
+- Program ve betik indirirken onay: .exe, .msi, .bat, .ps1, .vbs gibi dosyalar sen "Yine de indir" demeden tamamlanmaz. Ayarlar → Gizlilik'ten kapatılabilir.
+- Şifresiz (HTTP) sitelerde adres çubuğunun altında kırmızı uyarı şeridi ve "Şifreli bağlantıyı dene" düğmesi. Bu bilgisayar ve yerel ağ adresleri hariç.
+- Pano geçmişi (Ctrl+Alt+V): Zelvo öndeyken kopyaladığın son 20 yazı. Yalnızca bellekte tutulur, diske yazılmaz; varsayılan kapalı (Ayarlar → Araçlar).
+- Okuma modunda satır aralığı ayarı.
+- Mini oynatıcıda (müzik düğmesi) her sekme için ses düzeyi (−/+) ve "Hepsini sustur / Hepsinin sesini aç".
+- QR kod okuyucu: Menü → Araçlar → "QR kod oku". Sayfanın görüntüsündeki ya da seçtiğin resimdeki kodlar (en fazla 6) bu bilgisayarda okunur; bağlantı sen "Aç" demeden açılmaz.
+- JSON dosyaları renkli, katlanabilir ağaç olarak açılır; "Ham metin" ve "Kopyala" düğmeleri var.
+- Rozetler: gezilen sayfa, arama, engellenen reklam, kullanılan gün, not, yer imi, indirme, biten iş ve kayıtlı temadan 13 rozet (Menü → Araçlar → Rozetlerim). Yeni rozette küçük bildirim çıkar.
+- Zaten vardı (yeniden eklenmedi): odak modu ve site engelleme, site başına süre ve haftalık özet (İstatistikler), PDF olarak kaydet, form doldurma, video hızı 0,25x–4x, okuma modunda sepya ve yazı tipi, açık sekmelerde arama, renk damlalığı, cetvel, internet yokken oyun.
+- Denendi (gizli pencerede): 4'lü bölünmüş ekran, ağaç girintisi, JSON görünümü, HTTP uyarı şeridi (neverssl.com), QR çözme (üretilen kodla), rozet listesi. Denenemedi: pano geçmişi (gizli pencere hiç öne gelmediği için), QR için sayfa görüntüsü alma, izin düğmeleri ve indirme onay penceresi elle.
+
 v2.0.0 — Ayrıntılı kişiselleştirme (21.12.2026)
 ----------------------------------------------------
 Hepsi yeni sekmedeki "Özelleştir" panelinde; çoğu Ayarlar → Görünüm'de de var.

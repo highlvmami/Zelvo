@@ -1,3 +1,4 @@
+import { viewJson } from './jsonview';
 import { themes } from './themes';
 import { notes } from './notes';
 import { readingList } from './readinglist';
@@ -57,7 +58,7 @@ export class TabManager {
   private timers: NodeJS.Timeout[] = [];
   private tabs: Tab[] = [];
   private groups: TabGroup[] = [];
-  private split: { a: number; b: number; ratio: number } | null = null;
+  private split: { a: number; b: number; ratio: number; more: number[] } | null = null;
   private activeId = -1;
   private bounds: Rect = { x: 0, y: 80, width: 800, height: 600 };
   private htmlFullscreen = false;
@@ -130,7 +131,7 @@ export class TabManager {
     if (!tab || !this.spaceNames().includes(name) || this.spaceOf(tab) === name) return;
     tab.space = name;
     tab.state.groupId = '';
-    if (this.split && (this.split.a === id || this.split.b === id)) this.split = null;
+    this.dropFromSplit(id);
     this.pruneGroups();
     if (this.activeId !== id) {
       this.layout();
@@ -206,6 +207,7 @@ export class TabManager {
         id, title: t(this.lang, 'newTab'), url, favicon: '', loading: false, canGoBack: false,
         canGoForward: false, audible: false, muted: false, pinned: false, crashed: false, zoom: 1,
         sleeping: false, groupId: priv ? '' : opts.groupId ?? opener?.state.groupId ?? '', private: priv, blocked: 0, speed: 1, volume: 1,
+        openerId: opener?.id,
       },
     };
 
@@ -245,7 +247,7 @@ export class TabManager {
     const idx = this.tabs.findIndex(x => x.id === id);
     if (idx < 0 || (this.tabs.length < 2 && !allowLast)) return undefined;
     const [tab] = this.tabs.splice(idx, 1);
-    if (this.split && (this.split.a === id || this.split.b === id)) this.split = null;
+    this.dropFromSplit(id);
     this.detach(tab.view);
     this.unwire.get(id)?.();
     this.unwire.delete(id);
@@ -316,6 +318,7 @@ export class TabManager {
       if (!s.private) stickies.apply(wc, settings.get('general.language') === 'tr');
       if (!s.private) extensions.apply(wc);
       if (s.speed !== 1 || s.volume !== 1) applyMedia(wc, s.speed, s.volume);
+      viewJson(wc);
     });
     wc.on('page-title-updated', (_e, title) => {
       s.title = title;
@@ -364,7 +367,7 @@ export class TabManager {
     });
     wc.on('focus', () => {
       // In split view the focused pane becomes the active tab.
-      if (this.split && this.activeId !== tab.id && (this.split.a === tab.id || this.split.b === tab.id)) {
+      if (this.activeId !== tab.id && this.inSplit(tab.id)) {
         this.activeId = tab.id;
         tab.lastActive = Date.now();
         this.emit();
@@ -445,7 +448,7 @@ export class TabManager {
       this.closedStack.push(url);
       if (this.closedStack.length > 25) this.closedStack.shift();
     }
-    if (this.split && (this.split.a === id || this.split.b === id)) this.split = null;
+    this.dropFromSplit(id);
     this.detach(tab.view);
     this.alive(tab)?.close();
     this.pruneGroups();
@@ -826,11 +829,41 @@ export class TabManager {
     if (!active) return;
     let b = otherId && otherId !== active.id ? otherId : -1;
     if (b < 0) b = this.create(NEWTAB_URL, { active: false, afterId: active.id });
-    this.split = { a: active.id, b, ratio: this.split?.ratio ?? 0.5 };
+    this.split = { a: active.id, b, ratio: this.split?.ratio ?? 0.5, more: [] };
     const tb = this.get(b);
     if (tb?.state.sleeping) this.wake(tb);
     this.layout();
     this.emit();
+  }
+
+  /** S2: up to four pages side by side; the third and fourth share the width equally. */
+  splitAdd(): boolean {
+    const active = this.active();
+    if (!active) return false;
+    if (!this.split || !this.inSplit(active.id)) {
+      this.splitWith();
+      return true;
+    }
+    if (this.split.more.length >= 2) return false;
+    this.split.more.push(this.create(NEWTAB_URL, { active: false, afterId: active.id }));
+    this.layout();
+    this.emit();
+    return true;
+  }
+
+  inSplit(id: number): boolean {
+    return !!this.split && (this.split.a === id || this.split.b === id || this.split.more.includes(id));
+  }
+
+  private dropFromSplit(id: number): void {
+    const sp = this.split;
+    if (!sp || !this.inSplit(id)) return;
+    if (sp.more.includes(id)) sp.more = sp.more.filter(x => x !== id);
+    else if (sp.more.length) {
+      const next = sp.more.shift()!;
+      if (sp.a === id) sp.a = next;
+      else sp.b = next;
+    } else this.split = null;
   }
 
   unsplit(): void {
@@ -986,8 +1019,8 @@ export class TabManager {
   private visibleTabs(): Tab[] {
     const active = this.active();
     if (!active) return [];
-    if (this.split && !this.htmlFullscreen && (this.split.a === active.id || this.split.b === active.id)) {
-      return [this.get(this.split.a), this.get(this.split.b)].filter((x): x is Tab => !!x && !x.state.sleeping);
+    if (this.split && !this.htmlFullscreen && this.inSplit(active.id)) {
+      return [this.split.a, this.split.b, ...this.split.more].map(id => this.get(id)).filter((x): x is Tab => !!x && !x.state.sleeping);
     }
     return [active];
   }
@@ -1019,7 +1052,14 @@ export class TabManager {
       return;
     }
     const b = this.bounds;
-    if (visible.length === 2 && this.split) {
+    if (visible.length > 2) {
+      // Three in a row, or four in two rows.
+      const cols = visible.length === 4 ? 2 : 3;
+      const rows = Math.ceil(visible.length / cols);
+      const w = Math.floor((b.width - SPLIT_GAP * (cols - 1)) / cols);
+      const h = Math.floor((b.height - SPLIT_GAP * (rows - 1)) / rows);
+      visible.forEach((t, i) => t.view.setBounds({ x: b.x + (i % cols) * (w + SPLIT_GAP), y: b.y + Math.floor(i / cols) * (h + SPLIT_GAP), width: w, height: h }));
+    } else if (visible.length === 2 && this.split) {
       const wa = Math.round((b.width - SPLIT_GAP) * this.split.ratio);
       visible[0].view.setBounds({ x: b.x, y: b.y, width: wa, height: b.height });
       visible[1].view.setBounds({ x: b.x + wa + SPLIT_GAP, y: b.y, width: b.width - wa - SPLIT_GAP, height: b.height });
@@ -1074,7 +1114,7 @@ export class TabManager {
       media: this.tabs.some(x => !x.state.sleeping && (x.media || x.state.audible)),
       activeId: this.activeId,
       groups: this.groupList(),
-      split: this.split ? { a: this.split.a, b: this.split.b, ratio: this.split.ratio } : null,
+      split: this.split ? { a: this.split.a, b: this.split.b, ratio: this.split.ratio, more: [...this.split.more] } : null,
     };
   }
 

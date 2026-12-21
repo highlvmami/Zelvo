@@ -405,3 +405,15 @@ body.bar-bottom #customize-tray { top: auto; bottom: 70px; }
 @keyframes tab-rise { from { opacity: 0; transform: translateY(100%); } }
 @keyframes tab-pop { from { opacity: 0; transform: scale(.6); } }
 @media (prefers-reduced-motion: reduce) { .tab.born { animation: none; } }
+
+/* ---- tree of tabs (S1) ---- */
+body.vertical .tab { margin-left: calc(var(--depth, 0) * 14px); }
+body.vertical .tab[style*="--depth: 1"]::after, body.vertical .tab[style*="--depth: 2"]::after, body.vertical .tab[style*="--depth: 3"]::after, body.vertical .tab[style*="--depth: 4"]::after { content: ''; position: absolute; left: -8px; top: 50%; width: 6px; border-top: 1px solid var(--border); }
+
+/* ---- unencrypted site strip (G4) ---- */
+#insecure { display: flex; align-items: center; gap: 10px; flex: none; padding: 5px 12px; background: #b91c1c; color: #fff; font-size: 12.5px; }
+#insecure[hidden] { display: none; }
+#insecure span { flex: 1; }
+#insecure .btn { padding: 2px 10px; font-size: 12px; background: rgba(255,255,255,.18); color: #fff; border: 1px solid rgba(255,255,255,.4); }
+#insecure .icon-btn { color: #fff; }
+body.html-fullscreen #insecure, body.locked #insecure { display: none; }

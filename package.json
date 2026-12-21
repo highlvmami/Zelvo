@@ -1,7 +1,7 @@
 {
   "name": "zelvo",
   "productName": "Zelvo",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Zelvo — fast, private and deeply customizable desktop web browser.",
   "main": "dist/main/main.js",
   "author": "Muhammet Oruçoğlu",
@@ -80,10 +80,11 @@
     "electron": "^45.7.0",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
+    "jsqr": "^1.4.0",
     "png-to-ico": "^3.0.2",
+    "qrcode": "^1.5.4",
     "sharp": "^0.35.6",
-    "typescript": "^7.0.2",
-    "qrcode": "^1.5.4"
+    "typescript": "^7.0.2"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"

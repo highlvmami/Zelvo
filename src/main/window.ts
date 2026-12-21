@@ -1,3 +1,5 @@
+import { badges } from './badges';
+import { BADGES } from '../shared/badges';
 import { askPassword } from './prompts';
 import { searches } from './searches';
 import fs from 'node:fs';
@@ -76,6 +78,11 @@ function wireGlobals(): void {
   pdf.init(() => {
     const t = current()?.tabs.active();
     return t && !t.state.private && !t.state.sleeping ? current()!.tabs.activeContents() : undefined;
+  });
+  badges.on('earned', (ids: string[]) => {
+    const tr = settings.get('general.language') !== 'en';
+    const names = BADGES.filter(b => ids.includes(b.id)).map(b => (tr ? b.tr : b.en)).join(', ');
+    current()?.win.webContents.send('ui:toast', tr ? `Yeni rozet: ${names} 🎉` : `New badge: ${names} 🎉`);
   });
   timers.onRing = text => current()?.win.webContents.send('ui:toast', { text, sticky: true });
   watcher.onOpen = () => {
@@ -275,6 +282,17 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
         mediaLoop(wc, action.slice(6) as 'a' | 'b' | 'off').then(r => toast(r === 'a' ? (tr() ? 'Başlangıç işaretlendi. Şimdi bitişi seç.' : 'Start marked. Now pick the end.')
           : r === 'loop' ? (tr() ? 'A-B tekrarı açık.' : 'A-B repeat is on.') : r === 'no-a' ? (tr() ? 'Önce başlangıcı işaretle.' : 'Mark the start first.')
           : r === 'off' ? (tr() ? 'Tekrar kapatıldı.' : 'Repeat is off.') : (tr() ? 'Video bulunamadı.' : 'No video found.')));
+        break;
+      }
+      case 'open.clipboard': tabs.openInternal('clipboard'); break;
+      case 'open.badges': tabs.openInternal('badges'); break;
+      case 'tool.qr': {
+        const t = tabs.active();
+        if (!wc || !t || t.state.sleeping || !/^(https?|file):/.test(wc.getURL())) {
+          tabs.create('zelvo://qr/', { afterId: t?.id });
+          break;
+        }
+        captureVisible(wc).then(s => tabs.create('zelvo://qr/?id=' + putHandoff(s), { afterId: t.id })).catch(() => tabs.create('zelvo://qr/', { afterId: t.id }));
         break;
       }
       case 'tool.picker': {
@@ -509,6 +527,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
         break;
       }
       case 'update.install': updater.install(); break;
+      case 'split.add': if (!tabs.splitAdd()) toast(tr() ? 'En fazla 4 sayfa yan yana açılır.' : 'At most 4 pages side by side.'); break;
       case 'split.toggle': if (tabs.snapshot().split) tabs.unsplit(); else tabs.splitWith(); break;
       case 'app.quit': app.quit(); break;
       default:

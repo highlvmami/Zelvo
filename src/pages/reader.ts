@@ -57,6 +57,7 @@ function applyLook(): void {
   document.body.className = `f-${settings['reader.font'] ?? 'serif'}` + (theme !== 'auto' ? ` t-${theme}` : '');
   document.body.style.setProperty('--r-size', `${settings['reader.size'] ?? 19}px`);
   document.body.style.setProperty('--r-width', `${settings['reader.width'] ?? 720}px`);
+  document.body.style.setProperty('--r-line', String((Number(settings['reader.lineHeight']) || 170) / 100));
   $('#orig').innerHTML = `${icon('back')} ${esc(T('Orijinal sayfa', 'Original page'))}`;
   $('#font').textContent = { serif: T('Tırnaklı', 'Serif'), sans: T('Tırnaksız', 'Sans'), mono: T('Eş aralıklı', 'Mono') }[String(settings['reader.font'] ?? 'serif')] ?? '';
   $('#theme').textContent = { auto: T('Tema', 'Theme'), light: T('Açık', 'Light'), sepia: T('Sepya', 'Sepia'), dark: T('Koyu', 'Dark') }[theme] ?? '';

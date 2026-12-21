@@ -42,6 +42,12 @@ Diğer görüntüler: [kurulum sihirbazı](docs/screenshots/welcome.png) · [ver
 
 ### Özellikler (şu an çalışanlar — v1.1)
 
+**v2.1.0 ile gelenler**
+- Bölünmüş ekranda 4 sayfaya kadar; dikey sekmelerde ağaç görünümü
+- Site raporunda izin düğmeleri (kamera/mikrofon, konum, bildirim, pano); program indirirken onay; şifresiz (HTTP) sitelerde uyarı şeridi
+- Pano geçmişi (yalnızca bellekte, varsayılan kapalı), okuma modunda satır aralığı, mini oynatıcıda sekme başına ses düzeyi
+- QR kod okuyucu, JSON ağaç görünümü, rozetler
+
 **v2.0.0 ile gelenler**
 - Kendi temalarını adla kaydetme ve aralarında geçme; gündüz/gece için ayrı tema; çalışma alanı başına tema
 - Arayüz renklerini arka plan resminden alma (videolarda değil)
@@ -278,6 +284,12 @@ Every feature is free and unlimited: no paid APIs, quotas or API keys, and no AI
 See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/screenshots/settings.png), [command bar](docs/screenshots/command-bar.png), [lock screen](docs/screenshots/lock.png), [side panel](docs/screenshots/side-panel.png), [screenshot editor](docs/screenshots/screenshot-editor.png), [reader](docs/screenshots/reader.png), [task manager](docs/screenshots/task-manager.png), [QR](docs/screenshots/qr.png), [focus mode](docs/screenshots/focus.png), [offline game](docs/screenshots/offline-game.png), [setup wizard](docs/screenshots/welcome.png), [data and profiles](docs/screenshots/data-profiles.png), [gestures](docs/screenshots/gestures.png)).
 
 ### Features (working today — v1.1)
+
+**New in v2.1.0**
+- Split view with up to 4 pages; tree view for vertical tabs
+- Permission buttons in the site report (camera/microphone, location, notifications, clipboard); confirmation before downloading programs; warning strip on unencrypted (HTTP) sites
+- Clipboard history (memory only, off by default), reader line spacing, per-tab volume in the mini player
+- QR code reader, JSON tree view, badges
 
 **New in v2.0.0**
 - Save your own named themes and switch between them; separate day and night themes; a theme per workspace

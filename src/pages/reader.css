@@ -5,7 +5,7 @@ body.t-dark { --r-bg: #16181d; --r-fg: #e5e7eb; --r-muted: #9ca3af; color-scheme
 #rbar { position: sticky; top: 0; display: flex; gap: 4px; padding: 8px 16px; background: color-mix(in srgb, var(--r-bg) 88%, transparent); backdrop-filter: blur(10px); z-index: 2; }
 #rbar .btn { color: var(--r-fg); }
 #rbar .spacer { flex: 1; }
-#art { max-width: var(--r-width, 720px); margin: 0 auto; padding: 24px 28px 120px; font-size: var(--r-size, 19px); line-height: 1.7; }
+#art { max-width: var(--r-width, 720px); margin: 0 auto; padding: 24px 28px 120px; font-size: var(--r-size, 19px); line-height: var(--r-line, 1.7); }
 body.f-serif #art { font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Times New Roman', serif; }
 body.f-sans #art { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; }
 body.f-mono #art { font-family: 'Cascadia Code', Consolas, monospace; font-size: calc(var(--r-size, 19px) * .9); }

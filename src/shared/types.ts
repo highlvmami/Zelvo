@@ -21,6 +21,8 @@ export interface TabState {
   name?: string;
   color?: string;
   locked?: boolean;
+  /** S1: the tab whose link opened this one. */
+  openerId?: number;
 }
 
 export interface TabGroup {
@@ -34,7 +36,8 @@ export interface TabsSnapshot {
   tabs: TabState[];
   activeId: number;
   groups: TabGroup[];
-  split: { a: number; b: number; ratio: number } | null;
+  /** S2: `more` holds the third and fourth pages. */
+  split: { a: number; b: number; ratio: number; more: number[] } | null;
   /** Current workspace; '' when workspaces are off. */
   space: string;
   /** Some tab has media to control. */

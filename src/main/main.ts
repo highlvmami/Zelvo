@@ -1,3 +1,5 @@
+import { clipHistory } from './cliphistory';
+import { badges } from './badges';
 import { themes } from './themes';
 import { todos, previousSession } from './todos';
 import { splitList } from '../shared/search';
@@ -127,6 +129,8 @@ app.whenReady().then(() => {
   sessions.init();
   todos.init();
   themes.init();
+  clipHistory.init();
+  badges.init();
   tiles.init();
   readingList.init();
   searches.init();
@@ -224,6 +228,7 @@ function flushAll(): void {
   sessions.flush();
   todos.flush();
   themes.flush();
+  badges.flush();
   tiles.flush();
   readingList.flush();
   searches.flush();

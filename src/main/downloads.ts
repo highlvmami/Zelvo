@@ -9,6 +9,8 @@ import { JsonStore } from './store';
 import { settings } from './settings-service';
 import type { DownloadInfo } from '../shared/types';
 
+const RISKY = /\.(exe|msi|msix|appx|bat|cmd|com|scr|pif|cpl|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|reg|jar|msc|application|gadget|inf)$/i;
+
 class DownloadService extends EventEmitter {
   private store!: JsonStore<DownloadInfo[]>;
   private live = new Map<string, DownloadItem>();
@@ -101,6 +103,34 @@ class DownloadService extends EventEmitter {
     this.store.update(d => d.unshift(info));
     this.emit('started', info);
     this.track(item, info, false);
+    if (settings.get<boolean>('downloads.warnRisky') && RISKY.test(name)) void this.confirmRisky(item, name);
+  }
+
+  /** G3: programs and scripts wait for a yes before they finish. */
+  private async confirmRisky(item: DownloadItem, name: string): Promise<void> {
+    try {
+      item.pause();
+    } catch {
+      /* already done */
+    }
+    const tr = settings.get('general.language') !== 'en';
+    let host = '';
+    try {
+      host = new URL(item.getURL()).hostname;
+    } catch {
+      /* data or blob address */
+    }
+    const opts = { type: 'warning' as const, buttons: tr ? ['İptal et', 'Yine de indir'] : ['Cancel', 'Download anyway'], defaultId: 0, cancelId: 0, noLink: true,
+      message: tr ? `"${name}" bilgisayarında çalışabilen bir dosya` : `"${name}" is a file that can run on your computer`,
+      detail: (host ? (tr ? `Kaynak: ${host}\n\n` : `From: ${host}\n\n`) : '') + (tr ? 'Yalnızca güvendiğin bir yerden geldiyse indir. Tanımadığın programlar bilgisayarına zarar verebilir.' : 'Only download it if you trust where it came from. Unknown programs can harm your computer.') };
+    const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+    const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+    try {
+      if (r.response === 1) item.resume();
+      else item.cancel();
+    } catch {
+      /* the download ended meanwhile */
+    }
   }
 
   /** F1: items held back for a moment to keep to the speed limit. */

@@ -21,6 +21,7 @@ const freezeShot = $('freeze-shot');
 
 let settings: SettingsValues = {};
 let snap: TabsSnapshot = { tabs: [], activeId: -1, groups: [], split: null, space: '', media: false };
+const inSplit = (id: number) => !!snap.split && (snap.split.a === id || snap.split.b === id || snap.split.more.includes(id));
 let lang: Lang = 'tr';
 let editing = false;
 
@@ -263,12 +264,14 @@ function tabEl(tab: TabState, existing: Map<string, HTMLElement>): HTMLElement {
   }
   existing.delete('t' + tab.id);
   const group = snap.groups.find(g => g.id === tab.groupId);
-  const inSplit = !!snap.split && (snap.split.a === tab.id || snap.split.b === tab.id);
+
   el.classList.toggle('active', tab.id === snap.activeId);
   el.classList.toggle('pinned', tab.pinned);
   el.classList.toggle('private', tab.private);
   el.classList.toggle('sleeping', tab.sleeping);
-  el.classList.toggle('in-split', inSplit);
+  el.classList.toggle('in-split', inSplit(tab.id));
+  // S1: in the vertical list a tab sits under the tab that opened it.
+  el.style.setProperty('--depth', String(treeDepth(tab)));
   el.classList.toggle('grouped', !!group);
   el.classList.toggle('collapsed', !!group?.collapsed && tab.id !== snap.activeId);
   el.style.setProperty('--gc', group ? `var(--g-${group.color})` : 'transparent');
@@ -330,8 +333,38 @@ function noticeTabs(): Set<number> {
   return born;
 }
 
+/** G4: plain HTTP pages, except this computer and the local network. */
+const insecureOff = new Set<string>();
+function renderInsecure(): void {
+  const url = activeTab()?.url ?? '';
+  let host = '';
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    /* not a web address */
+  }
+  const local = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\])/.test(host) || host.endsWith('.local');
+  const show = url.startsWith('http:') && !local && settings['privacy.insecureBar'] !== false && !insecureOff.has(host);
+  const bar = $('insecure');
+  if (bar.hidden === !show && bar.dataset.host === host) return;
+  bar.hidden = !show;
+  bar.dataset.host = host;
+  $('insecure-text').textContent = L('insecureText');
+  $('insecure-https').textContent = L('tryHttps');
+  $('insecure-close').innerHTML = icon('close', 12);
+}
+$('insecure-https').addEventListener('click', () => {
+  const url = activeTab()?.url ?? '';
+  if (url.startsWith('http:')) api.invoke('nav.go', 'https:' + url.slice(5));
+});
+$('insecure-close').addEventListener('click', () => {
+  insecureOff.add($('insecure').dataset.host ?? '');
+  renderInsecure();
+});
+
 function renderTabs(): void {
   const born = noticeTabs();
+  renderInsecure();
   const sb = $('btn-space');
   $('btn-media').hidden = !snap.media;
   $('btn-media').title = lang === 'tr' ? 'Mini oynatıcı' : 'Mini player';
@@ -402,13 +435,28 @@ function renameGroup(gid: string): void {
 }
 api.on('ui:group-rename', (gid: string) => setTimeout(() => renameGroup(gid), 50));
 
+/** S1: how many tabs up the chain of openers this one is, up to 4. */
+function treeDepth(tab: TabState): number {
+  if (settings['tabs.tree'] !== true || settings['tabs.layout'] !== 'vertical' || tab.pinned) return 0;
+  let d = 0;
+  let cur: TabState | undefined = tab;
+  const seen = new Set<number>();
+  while (cur?.openerId !== undefined && d < 4 && !seen.has(cur.id)) {
+    seen.add(cur.id);
+    cur = snap.tabs.find(x => x.id === cur!.openerId);
+    if (!cur || cur.pinned) break;
+    d++;
+  }
+  return d;
+}
+
 // ---- split view divider
 const divider = document.createElement('div');
 divider.id = 'split-divider';
 $('content').appendChild(divider);
 function renderSplit(): void {
   const sp = snap.split;
-  const show = !!sp && (sp.a === snap.activeId || sp.b === snap.activeId);
+  const show = !!sp && !sp.more.length && inSplit(snap.activeId);
   divider.hidden = !show;
   if (show && sp) divider.style.left = `calc((100% - 6px) * ${sp.ratio})`;
 }

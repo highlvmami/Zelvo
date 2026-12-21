@@ -16,6 +16,8 @@ const STRINGS = {
   settings: { tr: 'Ayarlar', en: 'Settings' },
   menu: { tr: 'Menü', en: 'Menu' },
   closeTab: { tr: 'Sekmeyi kapat', en: 'Close tab' },
+  insecureText: { tr: 'Bu bağlantı şifreli değil. Bu sitede şifre, kart ya da kimlik bilgisi yazma.', en: 'This connection is not encrypted. Do not type passwords, card or ID details on this site.' },
+  tryHttps: { tr: 'Şifreli bağlantıyı dene', en: 'Try an encrypted connection' },
   newWindowTab: { tr: 'Yeni sekme', en: 'New tab' },
   reopenClosed: { tr: 'Kapatılan sekmeyi geri aç', en: 'Reopen closed tab' },
   zoom: { tr: 'Yakınlaştırma', en: 'Zoom' },

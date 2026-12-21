@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .b { padding: 14px 16px; display: flex; gap: 12px; align-items: center; }
+    .b .ico { font-size: 30px; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--hover); filter: grayscale(1); opacity: .45; }
+    .b.got .ico { filter: none; opacity: 1; background: color-mix(in srgb, var(--accent) 22%, transparent); }
+    .b h3 { margin: 0 0 2px; font-size: 15px; }
+    .b p { margin: 0; color: var(--muted); font-size: 12.5px; }
+    .bar { height: 5px; border-radius: 3px; background: var(--hover); margin-top: 6px; overflow: hidden; }
+    .bar i { display: block; height: 100%; background: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="page-head"><h1 id="h"></h1></div>
+    <p class="k" id="info"></p>
+    <div id="grid"></div>
+  </div>
+  <script src="badges.js"></script>
+</body>
+</html>

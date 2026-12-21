@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    .res { padding: 14px 18px; margin-bottom: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .res code { flex: 1; min-width: 200px; word-break: break-all; font: 14px Consolas, monospace; }
+    img { max-width: 100%; border: 1px solid var(--border); border-radius: 8px; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="page-head"><h1 id="h"></h1></div>
+    <p class="k" id="hint"></p>
+    <label class="btn" id="pick-l"><input type="file" id="pick" accept="image/*" hidden /><span id="pick-t"></span></label>
+    <div id="out" style="margin-top:14px"></div>
+    <img id="img" alt="" hidden />
+  </div>
+  <script src="qr.js"></script>
+</body>
+</html>

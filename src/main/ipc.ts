@@ -1,3 +1,5 @@
+import { clipHistory } from './cliphistory';
+import { badges } from './badges';
 import { themes, backgroundData } from './themes';
 import { todos, previousSession } from './todos';
 import { readingList } from './readinglist';
@@ -92,10 +94,11 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
 
   // ---------------------------------------------------------------- UI (browser chrome) API
   /** G2/E6: connection, certificate, cookies, permissions and what was blocked. */
-  const siteReport = async (x: number, y: number) => {
+  const PERMS: [string, string, string][] = [['media', 'Kamera ve mikrofon', 'Camera and microphone'], ['geolocation', 'Konum', 'Location'], ['notifications', 'Bildirimler', 'Notifications'], ['clipboard-read', 'Panoyu okuma', 'Read clipboard']];
+  const siteReport = async (x: number, y: number, again = false): Promise<void> => {
     const state = tabs.active()?.state;
     if (!state || !/^https?:/.test(state.url)) return;
-    if (popup.kind === 'report') return popup.hide();
+    if (popup.kind === 'report' && !again) return popup.hide();
     const tr = settings.get('general.language') === 'tr';
     const { hostname: host, origin, protocol } = new URL(state.url);
     const blocked = tabs.blockedOn();
@@ -107,10 +110,21 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     popup.show('report', `<div class="t">${escHtml(host)}</div><div class="u">${protocol === 'https:' ? (tr ? 'Bağlantı şifreli (HTTPS)' : 'Encrypted connection (HTTPS)') : (tr ? 'Bağlantı ŞİFRESİZ' : 'Connection NOT encrypted')}</div>
       ${cert ? row(tr ? 'Sertifikayı veren' : 'Issued by', escHtml(cert.issuer)) + row(tr ? 'Geçerlilik' : 'Valid', `${day(cert.from)} – ${day(cert.to)}`) + `<div class="u" title="${escHtml(cert.fingerprint)}">${tr ? 'Parmak izi' : 'Fingerprint'}: ${escHtml(cert.fingerprint)}</div>` : ''}
       ${row(tr ? 'Çerez' : 'Cookies', state.private ? '—' : String(cookies.length))}
-      ${row(tr ? 'Site izinleri' : 'Site permissions', escHtml(perms.map(p => p.permission + (p.allow ? ' ✓' : ' ✗')).join(', ') || (tr ? 'yok' : 'none')))}
+      <div class="u">${tr ? 'Site izinleri' : 'Site permissions'}</div>
+      ${PERMS.map(([p, trName, enName]) => {
+        const v = permissions.get(origin, p, state.private);
+        const b = (val: string, label: string, on: boolean) => `<button data-a="p|${p}|${val}" style="${on ? 'outline:2px solid #5b5fef' : 'opacity:.75'}">${label}</button>`;
+        return `<div class="row"><span class="t">${tr ? trName : enName}</span><span style="margin-left:auto;display:flex;gap:4px">${b('ask', tr ? 'Sor' : 'Ask', v === undefined)}${b('allow', tr ? 'İzin' : 'Allow', v === true)}${b('deny', tr ? 'Engel' : 'Block', v === false)}</span></div>`;
+      }).join('')}
       ${row(tr ? 'Engellenen istek' : 'Blocked requests', String(state.blocked))}
       ${blocked.slice(0, 40).map(([h, n]) => `<div class="row"><span class="u">${escHtml(h)}</span><span style="margin-left:auto">${n}</span></div>`).join('')}
-      <div class="row"><button data-a="close">${tr ? 'Kapat' : 'Close'}</button></div>`, { x, y: y + 4, width: 340, height: Math.min(460, (cert ? 230 : 160) + blocked.length * 24) }, () => popup.hide());
+      <div class="row"><button data-a="close">${tr ? 'Kapat' : 'Close'}</button></div>`, { x, y: y + 4, width: 360, height: Math.min(560, (cert ? 330 : 260) + blocked.length * 24) }, a => {
+      const [kind, perm, val] = a.split('|');
+      if (kind !== 'p' || !PERMS.some(x => x[0] === perm)) return popup.hide();
+      if (val === 'ask') permissions.remove(origin, perm);
+      else permissions.set(origin, perm, val === 'allow', state.private);
+      void siteReport(x, y, true);
+    });
   };
 
   let recordFile = '';
@@ -201,11 +215,18 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
         const rows = await Promise.all(list.map(async t => {
           const m = await mediaState(t.wc);
           const time = m ? `${Math.floor(m.time / 60)}:${String(Math.floor(m.time % 60)).padStart(2, '0')}` : '';
+          const vol = Math.round((tabs.get(t.id)?.state.volume ?? 1) * 100);
           return `<div class="row"><div class="t" data-a="go:${t.id}">${escHtml(t.title)}</div><span class="u">${time}</span></div>
-            <div class="row"><button data-a="back:${t.id}">« 10</button><button data-a="play:${t.id}">${!m || m.paused ? '▶' : '❚❚'}</button><button data-a="fwd:${t.id}">10 »</button><button data-a="mute:${t.id}">${t.muted ? (tr ? 'Sesi aç' : 'Unmute') : (tr ? 'Sessiz' : 'Mute')}</button></div>`;
+            <div class="row"><button data-a="back:${t.id}">« 10</button><button data-a="play:${t.id}">${!m || m.paused ? '▶' : '❚❚'}</button><button data-a="fwd:${t.id}">10 »</button><button data-a="mute:${t.id}">${t.muted ? (tr ? 'Sesi aç' : 'Unmute') : (tr ? 'Sessiz' : 'Mute')}</button></div>
+            <div class="row"><span class="u">${tr ? 'Ses' : 'Volume'}</span><button data-a="vdown:${t.id}">−</button><span style="min-width:44px;text-align:center">%${vol}</span><button data-a="vup:${t.id}">+</button></div>`;
         }));
-        popup.show('player', rows.join('') || `<div class="u">${tr ? 'Oynatılan bir şey yok.' : 'Nothing is playing.'}</div>`, { x: num(x) - 300, y: num(y), width: 300, height: Math.max(48, list.length * 68 + 18) }, async a => {
+        const head = list.length > 1 ? `<div class="row"><button data-a="muteall:0">${tr ? 'Hepsini sustur' : 'Mute all'}</button><button data-a="unmuteall:0">${tr ? 'Hepsinin sesini aç' : 'Unmute all'}</button></div>` : '';
+        popup.show('player', head + rows.join('') || `<div class="u">${tr ? 'Oynatılan bir şey yok.' : 'Nothing is playing.'}</div>`, { x: num(x) - 320, y: num(y), width: 320, height: Math.max(48, list.length * 100 + (head ? 52 : 18)) }, async a => {
           const [act, id] = a.split(':');
+          if (act === 'muteall' || act === 'unmuteall') {
+            for (const m of tabs.mediaTabs()) if (m.muted !== (act === 'muteall')) tabs.toggleMute(m.id);
+            return void setTimeout(() => popup.kind === 'player' && void draw(), 150);
+          }
           const t = tabs.mediaTabs().find(m => m.id === Number(id));
           if (!t) return popup.hide();
           if (act === 'go') {
@@ -214,6 +235,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
           }
           if (act === 'play') await mediaToggle(t.wc);
           else if (act === 'mute') tabs.toggleMute(t.id);
+          else if (act === 'vup' || act === 'vdown') tabs.setMedia(t.id, { volume: Math.round(((tabs.get(t.id)?.state.volume ?? 1) + (act === 'vup' ? 0.1 : -0.1)) * 10) / 10 });
           else await mediaSeek(t.wc, act === 'fwd' ? 10 : -10);
           setTimeout(() => popup.kind === 'player' && void draw(), 150);
         });
@@ -489,6 +511,8 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
             { label: tr ? 'Üzerine çiz (PDF, görsel, sayfa)' : 'Draw on it (PDF, image, page)', click: () => runAction('page.annotate') },
             { label: tr ? 'Cetvel' : 'Ruler', click: () => runAction('page.ruler') },
             { label: tr ? 'Renk damlalığı (bu sayfa)' : 'Colour picker (this page)', click: () => runAction('tool.picker') },
+            { label: tr ? 'QR kod oku (bu sayfa)' : 'Read QR code (this page)', click: () => runAction('tool.qr') },
+            { label: tr ? 'Bölünmüş ekrana sayfa ekle' : 'Add a page to split view', click: () => runAction('split.add') },
             { label: tr ? 'Otomatik kaydır' : 'Auto scroll', click: () => runAction('page.autoScroll') },
             { label: tr ? 'Seçme ve kopyalamayı aç' : 'Allow select and copy', click: () => runAction('page.unlock') },
             { label: tr ? 'Büyüteç' : 'Magnifier', click: () => runAction('page.magnifier') },
@@ -519,7 +543,9 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
             { label: tr ? 'Karşılaştır ve dönüştür' : 'Compare and convert', click: () => runAction('open.convert') },
             { label: tr ? 'Geliştirici araçları' : 'Developer tools', click: () => runAction('open.kit') },
             { label: tr ? 'Telefon ve bilgisayarla paylaş' : 'Share with devices', click: () => runAction('open.share') },
+            { label: tr ? 'Pano geçmişi' : 'Clipboard history', click: () => runAction('open.clipboard') },
             { label: tr ? 'Oyunlar' : 'Games', click: () => runAction('open.games') },
+            { label: tr ? 'Rozetlerim' : 'My badges', click: () => runAction('open.badges') },
           ] },
           ...(/\.pdf($|[?#])/i.test(tabs.activeContents()?.getURL() ?? '') ? [
             { label: tr ? 'PDF: bu sayfaya yer imi ekle/kaldır' : 'PDF: bookmark this page', click: () => runAction('pdf.mark') },
@@ -927,6 +953,16 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'themes.save': (name: unknown) => themes.save(str(name, 40)),
     'themes.apply': (id: unknown) => themes.apply(str(id, 60)),
     'themes.remove': (id: unknown) => themes.remove(str(id, 60)),
+    'clip.enabled': () => settings.get<boolean>('tools.clipboardHistory'),
+    'clip.list': () => clipHistory.list(),
+    'clip.copy': (i: unknown) => clipHistory.copy(num(i)),
+    'clip.remove': (i: unknown) => clipHistory.remove(num(i)),
+    'clip.clear': () => clipHistory.clear(),
+    'badges.list': () => badges.list(),
+    'qr.open': (url: unknown) => {
+      const u = str(url);
+      if (/^https?:\/\//i.test(u)) tabs.create(u, { afterId: tabs.active()?.id });
+    },
     'tiles.dropPage': (page: unknown) => tiles.dropPage(str(page, 20)),
     'settings.setMany': (values: unknown) => settings.setMany(values && typeof values === 'object' ? (values as Record<string, string>) : {}),
     'bg.data': (kind: unknown, id: unknown) => backgroundData(str(kind, 10), str(id, 200)),
@@ -991,6 +1027,7 @@ export function registerIpc(): void {
   tiles.on('change', () => broadcast('tiles'));
   todos.on('change', () => broadcast('todos'));
   themes.on('change', () => broadcast('themes'));
+  clipHistory.on('change', () => broadcast('clipboard'));
   permissions.onChange = () => broadcast('permissions');
   notes.on('change', (id: string) => broadcast('notes', id));
   watcher.on('change', () => broadcast('watch'));

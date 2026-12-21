@@ -57,3 +57,11 @@ test('card sizes and new tab pages are checked', () => {
   assert.equal(parsePages(patch['newtab.pages'])[0].cards, 'closed');
   assert.deepEqual(pagePatch({ ...s, 'newtab.page': '' }, { cards: ['todo'] })['newtab.cards'], 'todo');
 });
+
+test('badges are earned at their counts', async () => {
+  const { earned, BADGES } = await import('../src/shared/badges.ts');
+  const zero = { pages: 0, searches: 0, blocked: 0, days: 0, notes: 0, bookmarks: 0, downloads: 0, todos: 0, themes: 0 };
+  assert.deepEqual(earned(zero), []);
+  assert.deepEqual(earned({ ...zero, pages: 100, days: 7 }), ['walk', 'week']);
+  assert.equal(new Set(BADGES.map(b => b.id)).size, BADGES.length);
+});
