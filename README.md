@@ -46,6 +46,14 @@ Tanıtımdaki örnek sayfalar Vikipedi'dendir (CC BY-SA).
 
 ### Özellikler (şu an çalışanlar)
 
+**v2.5**
+
+- Siteyi masaüstü simgesiyle ayrı pencerede uygulama gibi kurma (bu pencerede şifre doldurma ve okuma modu gibi tarayıcı araçları yoktur)
+- Çalışma alanına ayrı oturum: aynı sitede iki hesap
+- Şifre kasasında iki adımlı giriş kodları ve sızıntı kontrolü ([Have I Been Pwned](https://haveibeenpwned.com/Passwords); yalnızca SHA-1 özetinin ilk 5 karakteri gönderilir, yalnızca düğmeye basınca)
+- PDF birleştirme, bölme, sayfa döndürme (bilgisayarında; şifreli PDF açılmaz)
+- Proxy ayarı (HTTP, HTTPS, SOCKS4/5; SOCKS'ta kullanıcı adı ve şifre desteklenmez), e-posta bağlantılarını Gmail/Outlook/Yahoo'da açma, görev çubuğu sağ tık menüsü
+
 **v2.4**
 
 - Verileri açılış şifresiyle gerçekten şifreleme (AES-256-GCM, isteğe bağlı): geçmiş, yer imleri, notlar, ayarlar ve diğer veri dosyaları
@@ -289,7 +297,7 @@ Hata bildirimi ve önerileri [Issues](https://github.com/highlvmami/Zelvo/issues
 
 ### Lisans
 
-[MIT](LICENSE) © 2026 Muhammet Oruçoğlu. Programla gelen arka plan görselleri CC0'dır.
+[MIT](LICENSE) © 2026 Muhammet Oruçoğlu. Programla gelen arka plan görselleri CC0'dır. PDF araçları [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT) kullanır.
 
 ---
 
@@ -305,6 +313,14 @@ See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/scr
 ![Zelvo tour](docs/tour.gif)
 
 ### Features (working today)
+
+**v2.5**
+
+- Install a site as an app with a desktop icon and its own window (without browser tools such as password filling or reader mode)
+- A workspace can have its own sign-ins: two accounts on the same site
+- Two-step codes and a leak check in the password vault ([Have I Been Pwned](https://haveibeenpwned.com/Passwords); only the first 5 characters of the SHA-1 are sent, and only when you press the button)
+- Merge, split and rotate PDFs (on your computer; encrypted PDFs cannot be opened)
+- Proxy setting (HTTP, HTTPS, SOCKS4/5; no user name and password for SOCKS), e-mail links in Gmail/Outlook/Yahoo, a taskbar right-click menu
 
 **v2.4**
 
@@ -514,4 +530,4 @@ Issues and pull requests are welcome. Please make sure `npm run typecheck` and `
 
 ### License
 
-[MIT](LICENSE) © 2026 Muhammet Oruçoğlu. Bundled background images are CC0.
+[MIT](LICENSE) © 2026 Muhammet Oruçoğlu. Bundled background images are CC0. The PDF tools use [pdf-lib](https://github.com/Hopding/pdf-lib) (MIT).

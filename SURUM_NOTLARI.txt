@@ -1,6 +1,19 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v2.5.0 — Site uygulamaları, ikinci hesap ve PDF araçları (22.12.2026)
+----------------------------------------------------
+- Siteyi uygulama gibi kurma: ⋮ → Site uygulamaları → "Bu siteyi uygulama olarak kur". Masaüstüne (istersen Başlat menüsüne) sitenin simgesi gelir; site sekmesiz, kendi penceresinde açılır. Aynı menüden kaldırılır.
+  - Uygulama penceresinde yer imi, şifre doldurma, okuma modu gibi tarayıcı araçları yoktur; başka siteye giden bağlantılar Zelvo'da açılır. Zelvo'nun şifresi bu pencereleri de kilitler.
+- Görev çubuğundaki Zelvo simgesine sağ tık: yeni sekme, yeni pencere, yeni gizli sekme.
+- E-posta bağlantıları Gmail'de yeni ileti olarak açılır. Ayarlar → Genel'den Outlook.com, Yahoo ya da bilgisayardaki program seçilebilir.
+- Aynı sitede iki hesap: çalışma alanı düğmesine tıkla → "Bu alanın hesapları ayrı olsun". O alanda sitelere ayrı giriş yaparsın; düğmede yeşil nokta görünür. Alanın adını değiştirirsen ortak hesaplara döner, seçeneği yeniden açman gerekir.
+- İki adımlı giriş kodları: şifre kasasında kayda sitenin verdiği anahtarı ekle, kod orada görünür. Sayfadayken ⋮ → Bu sayfa → "İki adımlı giriş kodunu kopyala". Şifre ve kod aynı yerde durunca kasayı açan ikisine birden ulaşır; kurtarma kodlarını ayrıca sakla.
+- Sızıntı kontrolü: şifre kasasında "Sızıntılara bak". Have I Been Pwned hizmetine şifre değil, SHA-1 özetinin ilk 5 karakteri gider. Yalnızca sen basınca çalışır, ücretsizdir.
+- Proxy ayarı: Ayarlar → Gizlilik. HTTP, HTTPS, SOCKS4 ve SOCKS5. Adres yanlışsa siteler açılmaz, gizlice doğrudan bağlanılmaz. SOCKS'ta kullanıcı adı ve şifre desteklenmez.
+- PDF birleştirme, bölme ve sayfa döndürme: ⋮ → Araçlar → "PDF birleştir, böl, döndür". Dosyalar bilgisayarından çıkmaz. Şifreli PDF açılamaz; yer imleri ve form alanları yeni dosyaya geçmeyebilir.
+- Denenemedi: görev çubuğu menüsünün ekrandaki görünümü, masaüstü simgesine gerçek tıklama, kaydetme ve onay pencereleri, gerçek bir proxy sunucusu ve bilgisayardaki e-posta programı.
+
 v2.4.0 — Gerçek şifreleme, hız ve sadelik (22.12.2026)
 ----------------------------------------------------
 - Verileri şifrele (Ayarlar → Gizlilik, şifre kutusunun altında): geçmiş, yer imleri, notlar, ayarlar ve Zelvo'nun diğer veri dosyaları şifrenle kilitlenir (AES-256-GCM). Açınca Zelvo her açılışta önce şifreyi sorar.

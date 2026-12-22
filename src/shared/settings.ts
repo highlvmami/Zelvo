@@ -429,7 +429,7 @@ export const SETTINGS: SettingDef[] = [
     options: [{ value: 'system', tr: 'Windows ayarını kullan', en: 'Use the Windows setting' }, { value: 'direct', tr: 'Proxy kullanma', en: 'No proxy' }, { value: 'own', tr: 'Aşağıdaki adres', en: 'The address below' }],
     tr: { label: 'Proxy (vekil sunucu)', desc: 'Kendi adresin seçiliyken adres boş ya da yanlışsa siteler açılmaz; doğrudan bağlantıya geçilmez.' }, en: { label: 'Proxy', desc: 'With your own address selected, sites do not open while it is empty or wrong; Zelvo does not fall back to a direct connection.' } },
   { key: 'privacy.proxyServer', category: 'privacy', type: 'text', default: '',
-    tr: { label: 'Proxy adresi', desc: 'Örnek: 10.0.0.1:8080 veya socks5://sunucu:1080. Kullanıcı adı ve şifre gerekirse bağlanınca sorulur.' }, en: { label: 'Proxy address', desc: 'For example 10.0.0.1:8080 or socks5://server:1080. A user name and password are asked for when needed.' } },
+    tr: { label: 'Proxy adresi', desc: 'Örnek: 10.0.0.1:8080 veya socks5://sunucu:1080. HTTP proxy şifre isterse bağlanınca sorulur; SOCKS ile şifre desteklenmez.' }, en: { label: 'Proxy address', desc: 'For example 10.0.0.1:8080 or socks5://server:1080. If an HTTP proxy needs a password you are asked for it; SOCKS passwords are not supported.' } },
   { key: 'privacy.proxyBypass', category: 'privacy', type: 'text', default: '',
     tr: { label: 'Proxy kullanılmayacak siteler', desc: 'Virgülle ayır: *.okul.edu.tr, 192.168.1.5' }, en: { label: 'Sites that skip the proxy', desc: 'Comma separated: *.example.com, 192.168.1.5' } },
   { key: 'tabs.switcher', category: 'tabs', type: 'boolean', default: true,
