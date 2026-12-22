@@ -87,6 +87,8 @@ export const ACTION_LABELS: Record<string, [string, string]> = {
   'page.table': ['Tabloyu CSV olarak kaydet', 'Save table as CSV'],
   'open.cite': ['Kaynakçam', 'My references'],
   'page.install': ['Bu siteyi uygulama olarak kur', 'Install this site as an app'],
+  'page.copyCode': ['İki adımlı giriş kodunu kopyala', 'Copy the two-step code'],
+  'open.pdftools': ['PDF birleştir, böl, döndür', 'Merge, split, rotate PDFs'],
   'open.cards': ['Bilgi kartları', 'Study cards'],
   'open.shortcuts': ['Kısayol listesi', 'Shortcut list'],
   'app.report': ['Sorun bildir', 'Report a problem'],

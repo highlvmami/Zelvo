@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { PDFDocument } from 'pdf-lib';
 
 const PORT = 9341;
 const electron = createRequire(import.meta.url)('electron');
@@ -237,13 +238,79 @@ const tests = {
     await page(site + 'baslangic');
     assert.equal((await targets()).some(t => t.url.includes(UI)), false);
     await again('zelvo://settings/');
-    const ui2 = await page(UI);
-    const s2 = await page('zelvo://settings');
+    await page(UI);
+    let s2 = await page('zelvo://settings');
+    await until('settings', () => s2.run(`typeof zelvo === 'object' && !!document.querySelector('[data-row]')`));
+
+    // With a start password the app window is no way around it.
+    await s2.call('lock.setPassword', '', PASSWORD);
+    await s2.call('settings.set', 'privacy.lockEnabled', true);
+    await stop();
+    await start('--zelvo-app=' + a.id);
+    const ui3 = await page(UI);
+    await until('the lock screen', () => ui3.run(`!document.getElementById('lockscreen').hidden`));
+    assert.equal((await ui3.call('lock.unlock', PASSWORD)).ok, true);
+    await until('a tab', () => ui3.run(`document.querySelectorAll('.tab').length`));
+    await ui3.call('nav.goNewTab', 'zelvo://settings/');
+    s2 = await page('zelvo://settings');
+    await until('settings', () => s2.run(`typeof zelvo === 'object' && !!document.querySelector('[data-row]')`));
+    assert.equal((await s2.call('lock.setPassword', PASSWORD, '')).ok, true);
     await s2.call('apps.remove', a.id);
     await until('the window to close', async () => !(await targets()).some(t => t.url === site + 'baslangic'));
     assert.deepEqual(await s2.call('apps.list'), []);
     assert.equal(fs.existsSync(path.join(dir, 'apps', 'Deneme Uyg.lnk')), false);
-    await until('a tab', () => ui2.run(`document.querySelectorAll('.tab').length`));
+    await until('a tab', () => ui3.run(`document.querySelectorAll('.tab').length`));
+  },
+  'two-step codes: made in the vault, the key never shown': async () => {
+    const ui = await page(UI);
+    await ui.call('nav.goNewTab', 'zelvo://passwords/');
+    const p = await page('zelvo://passwords');
+    await until('the page', () => p.run(`!!document.getElementById('enter').textContent`));
+    assert.equal(await p.call('vault.create', PASSWORD), true);
+    const key = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+    assert.equal(await p.call('vault.put', { site: 'ornek.com', username: 'ali', password: 'x1', totp: 'yanlis1' }), false);
+    assert.equal(await p.call('vault.put', { site: 'ornek.com', username: 'ali', password: 'x1', totp: key }), true);
+    const list = await p.call('vault.list');
+    assert.equal(list[0].hasTotp, true);
+    assert.ok(!JSON.stringify(list).includes(key));
+    await until('a code on the page', () => p.run(`/^\\d{3} \\d{3}/.test(document.querySelector('.otp')?.textContent ?? '')`));
+    // Editing something else keeps the key.
+    await p.call('vault.put', { id: list[0].id, site: 'ornek.com', username: 'veli' });
+    assert.match((await p.call('vault.code', list[0].id)).code, /^\d{6}$/);
+    await p.call('vault.lock');
+    assert.equal(await p.call('vault.code', list[0].id), null);
+    assert.ok(!fs.readFileSync(path.join(dir, 'vault.json'), 'utf8').includes(key));
+    await ui.call('action', 'tab.close');
+  },
+  'PDF tools: merge with ranges and turning, split': async () => {
+    const make = async (n, w) => {
+      const d = await PDFDocument.create();
+      for (let i = 0; i < n; i++) d.addPage([w + i, 300]);
+      return Buffer.from(await d.save()).toString('base64');
+    };
+    const ui = await page(UI);
+    await ui.call('nav.goNewTab', 'zelvo://pdftools/');
+    const p = await page('zelvo://pdftools');
+    await until('the page', () => p.run(`!!document.getElementById('pick').textContent`));
+    const add = (name, b64) => p.run(`(() => { const d = new DataTransfer(); d.items.add(new File([Uint8Array.from(atob('${b64}'), c => c.charCodeAt(0))], '${name}')); document.dispatchEvent(new DragEvent('drop', { dataTransfer: d, bubbles: true, cancelable: true })); })()`);
+    const rows = n => until(n + ' files', async () => (await p.run(`document.querySelectorAll('.f').length`)) === n);
+    await add('a.pdf', await make(3, 100));
+    await rows(1);
+    await add('b.pdf', await make(2, 200));
+    await rows(2);
+    await add('bozuk.pdf', Buffer.from('merhaba').toString('base64'));
+    await until('the refusal', () => p.run(`document.getElementById('msg').textContent.includes('bozuk.pdf')`));
+    await p.run(`(() => { const i = document.querySelector('[data-range]'); i.value = '3, 1'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await p.run(`document.querySelectorAll('[data-a="turn"]')[1].click()`);
+    await p.run(`document.getElementById('merge').click()`);
+    const file = path.join(dir, 'Birleştirilmiş.pdf');
+    await until('the merged file', () => p.run(`document.getElementById('msg').textContent.startsWith('Kaydedildi: 4')`));
+    const out = (await PDFDocument.load(fs.readFileSync(file))).getPages();
+    assert.deepEqual(out.map(x => [x.getWidth(), x.getRotation().angle]), [[102, 0], [100, 0], [200, 90], [201, 90]]);
+    await p.run(`document.getElementById('split').click()`);
+    await until('four files', () => p.run(`document.getElementById('msg').textContent.startsWith('4 dosya')`));
+    assert.equal(fs.readdirSync(dir).filter(x => / - sayfa \d\.pdf$/.test(x)).length, 4);
+    await ui.call('action', 'tab.close');
   },
   'start password: locks, refuses a wrong one, opens a locked site': async () => {
     const ui = await page(UI);

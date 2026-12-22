@@ -87,7 +87,7 @@ if (!settings.get<boolean>('advanced.smoothScrolling')) app.commandLine.appendSw
 if (settings.get<boolean>('advanced.middleScroll')) app.commandLine.appendSwitch('enable-blink-features', 'MiddleClickAutoscroll');
 
 function urlsFromArgv(argv: string[]): string[] {
-  return argv.slice(1).filter(a => /^(https?|file):/i.test(a) || /^zelvo:\/\/(newtab|settings|history|bookmarks|downloads|notes|tasks|stats|sessions|watch|board|macros|transfer|games|reading|whatsnew|picker|convert|share|annotate|passwords|kit|offline|rss|timers|cite|cards|shortcuts)\//.test(a) || (/\.(html?|pdf|svg|png|jpe?g|gif|webp)$/i.test(a) && fs.existsSync(a)))
+  return argv.slice(1).filter(a => /^(https?|file):/i.test(a) || /^zelvo:\/\/(newtab|settings|history|bookmarks|downloads|notes|tasks|stats|sessions|watch|board|macros|transfer|games|reading|whatsnew|picker|convert|share|annotate|passwords|kit|offline|rss|timers|cite|cards|shortcuts|pdftools)\//.test(a) || (/\.(html?|pdf|svg|png|jpe?g|gif|webp)$/i.test(a) && fs.existsSync(a)))
     .map(a => (/^(https?|file|zelvo):/i.test(a) ? a : 'file:///' + path.resolve(a).replace(/\\/g, '/')));
 }
 

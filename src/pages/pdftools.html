@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <title>Zelvo</title>
+  <link rel="stylesheet" href="common.css" />
+  <style>
+    #drop { padding: 26px 18px; margin-bottom: 14px; text-align: center; border-style: dashed; }
+    #drop.over { border-color: var(--accent); }
+    .f { display: flex; align-items: center; gap: 10px; padding: 12px 16px; margin-bottom: 8px; flex-wrap: wrap; }
+    .f .m { flex: 1; min-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+    .f input { width: 130px; }
+    .f input.bad { border-color: #ef4444; }
+    .k { color: var(--muted); font-size: 12px; }
+    #acts { display: flex; gap: 8px; margin: 14px 0; flex-wrap: wrap; }
+    #msg { min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="page-head"><h1 id="h"></h1></div>
+    <p class="k" id="info"></p>
+    <div class="card" id="drop"><p id="hint"></p><button class="btn primary" id="pick"></button><input type="file" id="file" accept=".pdf,application/pdf" multiple hidden /></div>
+    <div id="list"></div>
+    <div id="acts" hidden><button class="btn primary" id="merge"></button><button class="btn" id="split"></button><button class="btn ghost" id="clear"></button></div>
+    <p id="msg" role="status"></p>
+  </div>
+  <script src="pdftools.js"></script>
+</body>
+</html>

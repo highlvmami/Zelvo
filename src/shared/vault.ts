@@ -1,7 +1,9 @@
 // M2: password vault encryption. scrypt derives the key from the master password; AES-256-GCM seals the data.
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
 
-export interface Entry { id: string; site: string; username: string; password: string; note: string }
+export interface Entry { id: string; site: string; username: string; password: string; note: string;
+  /** B2: the key two-step codes are made from. */
+  totp?: string }
 export interface Sealed { v: 1; salt: string; iv: string; tag: string; data: string }
 
 const SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };

@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { app, net, protocol, type Session } from 'electron';
 import { customDir } from './backgrounds';
 
-export const INTERNAL_PAGES = ['newtab', 'settings', 'history', 'bookmarks', 'downloads', 'error', 'about', 'sessions', 'shot', 'reader', 'notes', 'tasks', 'stats', 'welcome', 'watch', 'board', 'macros', 'transfer', 'games', 'reading', 'whatsnew', 'picker', 'convert', 'share', 'annotate', 'passwords', 'kit', 'offline', 'rss', 'timers', 'clipboard', 'qr', 'badges', 'cite', 'cards', 'shortcuts'];
+export const INTERNAL_PAGES = ['newtab', 'settings', 'history', 'bookmarks', 'downloads', 'error', 'about', 'sessions', 'shot', 'reader', 'notes', 'tasks', 'stats', 'welcome', 'watch', 'board', 'macros', 'transfer', 'games', 'reading', 'whatsnew', 'picker', 'convert', 'share', 'annotate', 'passwords', 'kit', 'offline', 'rss', 'timers', 'clipboard', 'qr', 'badges', 'cite', 'cards', 'shortcuts', 'pdftools'];
 
 export function registerSchemes(): void {
   protocol.registerSchemesAsPrivileged([

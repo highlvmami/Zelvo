@@ -445,6 +445,15 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
         apps.install(win, wc, tabs.currentSpace()).then(name => name && toast(tr() ? `${name} kuruldu; simgesi masaüstünde.` : `${name} was installed; its icon is on the desktop.`)).catch(() => toast(tr() ? 'Uygulama kurulamadı.' : 'The app could not be installed.'));
         break;
       case 'open.passwords': tabs.openInternal('passwords'); break;
+      case 'open.pdftools': tabs.openInternal('pdftools'); break;
+      case 'page.copyCode': {
+        const r = vault.copyCode(wc?.getURL() ?? '');
+        if (r === 'locked') tabs.openInternal('passwords');
+        toast(r === 'ok' ? (tr() ? 'Kod kopyalandı; pano 30 saniye sonra temizlenir.' : 'Code copied; the clipboard is cleared in 30 seconds.')
+          : r === 'locked' ? (tr() ? 'Önce şifre kasasının kilidini aç.' : 'Unlock the password vault first.')
+            : (tr() ? 'Bu site için iki adımlı anahtar kayıtlı değil.' : 'No two-step key is saved for this site.'));
+        break;
+      }
       case 'page.fillPassword': {
         const wc = tabs.activeContents();
         if (!wc) break;

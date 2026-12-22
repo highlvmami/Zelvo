@@ -1,3 +1,5 @@
+import { net } from 'electron';
+import { parseTotp, totpCode } from '../shared/totp';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -15,6 +17,8 @@ class Vault extends EventEmitter {
   private entries: Entry[] = [];
   private timer: NodeJS.Timeout | null = null;
   private blockedUntil = 0;
+  /** B3: passwords found in leaks, by entry; kept in memory only. */
+  private leaks = new Map<string, number>();
 
   private file(): string {
     return path.join(app.getPath('userData'), 'vault.json');
@@ -75,15 +79,16 @@ class Vault extends EventEmitter {
     this.key.fill(0);
     this.key = null;
     this.entries = [];
+    this.leaks.clear();
     this.emit('change');
   }
 
-  /** The list never carries passwords. */
-  list(): (Omit<Entry, 'password'> & { weak: boolean; reused: boolean })[] {
+  /** The list never carries passwords or two-step keys. */
+  list(): (Omit<Entry, 'password' | 'totp'> & { weak: boolean; reused: boolean; hasTotp: boolean; leaked?: number })[] {
     if (!this.key) return [];
     this.touch();
     const issues = passwordIssues(this.entries);
-    return this.entries.map(({ password: _p, ...e }) => ({ ...e, ...issues.get(e.id)! }));
+    return this.entries.map(({ password: _p, totp, ...e }) => ({ ...e, ...issues.get(e.id)!, hasTotp: !!totp, leaked: this.leaks.get(e.id) }));
   }
 
   password(id: string): string {
@@ -92,16 +97,22 @@ class Vault extends EventEmitter {
     return this.entries.find(e => e.id === id)?.password ?? '';
   }
 
+  /** `totp`: left out or empty keeps the key there is, '-' takes it off. */
   put(e: Partial<Entry>): boolean {
     if (!this.key || !e.site?.trim()) return false;
+    const given = e.totp?.trim() ?? '';
+    if (given && given !== '-' && !parseTotp(given)) return false;
     const old = this.entries.find(x => x.id === e.id);
+    const totp = given === '-' ? '' : given || old?.totp;
     const next: Entry = {
+      ...(totp ? { totp } : {}),
       id: old?.id ?? crypto.randomUUID(),
       site: e.site.trim().slice(0, 300),
       username: (e.username ?? '').slice(0, 300),
       password: e.password || old?.password || '',
       note: (e.note ?? '').slice(0, 2000),
     };
+    if (old?.password !== next.password) this.leaks.delete(next.id);
     if (old) this.entries[this.entries.indexOf(old)] = next;
     else this.entries.push(next);
     this.save();
@@ -113,6 +124,57 @@ class Vault extends EventEmitter {
     if (!this.key) return;
     this.entries = this.entries.filter(e => e.id !== id);
     this.save();
+  }
+
+  /** The current two-step code. Refreshing it on screen (`used` false) does not keep the vault open. */
+  code(id: string, used: boolean): { code: string; left: number; period: number } | null {
+    const t = this.key ? parseTotp(this.entries.find(e => e.id === id)?.totp ?? '') : null;
+    if (t && used) this.touch();
+    return t && totpCode(t);
+  }
+
+  /** Copies the code for the site of the page; the clipboard is cleared like for a password. */
+  copyCode(url: string): 'ok' | 'locked' | 'none' {
+    if (!this.key) return 'locked';
+    const e = this.entries.find(x => x.totp && hostMatches(x.site, siteHost(url)));
+    const c = e && this.code(e.id, true);
+    if (!c) return 'none';
+    this.toClipboard(c.code);
+    return 'ok';
+  }
+
+  /**
+   * B3: asks haveibeenpwned.com whether the passwords are in known leaks. Only the first 5 of the 40 characters
+   * of each SHA-1 are sent; the few hundred answers for them are compared here. Runs only when asked for.
+   */
+  async checkLeaks(): Promise<{ checked: number; leaked: number } | null> {
+    if (!this.key) return null;
+    this.touch();
+    const by = new Map<string, { rest: string; ids: string[] }[]>();
+    for (const e of this.entries) {
+      if (!e.password) continue;
+      const h = crypto.createHash('sha1').update(e.password, 'utf8').digest('hex').toUpperCase();
+      const list = by.get(h.slice(0, 5)) ?? [];
+      const same = list.find(x => x.rest === h.slice(5));
+      if (same) same.ids.push(e.id);
+      else list.push({ rest: h.slice(5), ids: [e.id] });
+      by.set(h.slice(0, 5), list);
+    }
+    const found = new Map<string, number>();
+    const todo = [...by];
+    const work = async () => {
+      for (let next = todo.pop(); next; next = todo.pop()) {
+        // Padding hides the size of the answer, which could otherwise hint at the five characters.
+        const r = await net.fetch('https://api.pwnedpasswords.com/range/' + next[0], { headers: { 'Add-Padding': 'true' }, credentials: 'omit', signal: AbortSignal.timeout(15_000) });
+        if (!r.ok) throw new Error('status ' + r.status);
+        const counts = new Map((await r.text()).split(/\r?\n/).map(l => l.split(':') as [string, string]));
+        for (const { rest, ids } of next[1]) for (const id of ids) found.set(id, Number(counts.get(rest) ?? 0));
+      }
+    };
+    await Promise.all([work(), work(), work(), work()]);
+    if (!this.key) return null; // locked meanwhile
+    this.leaks = found;
+    return { checked: found.size, leaked: [...found.values()].filter(Boolean).length };
   }
 
   generate(): string {
@@ -161,11 +223,15 @@ class Vault extends EventEmitter {
   copy(id: string): boolean {
     const p = this.password(id);
     if (!p) return false;
+    this.toClipboard(p);
+    return true;
+  }
+
+  private toClipboard(p: string): void {
     void clipboard.writeText(p);
     setTimeout(async () => {
       if ((await clipboard.readText()) === p) clipboard.clear();
     }, 30_000).unref();
-    return true;
   }
 
   /** Fills the login form of the page, only when the page's host matches a saved entry. */

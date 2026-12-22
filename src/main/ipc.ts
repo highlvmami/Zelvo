@@ -572,6 +572,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
           it('Üzerine çiz (PDF, görsel, sayfa)', 'Draw on it (PDF, image, page)', 'page.annotate'),
           it('Kaynakça yaz (APA)', 'Cite it (APA)', 'page.cite'),
           it('Şifreyi doldur', 'Fill password', 'page.fillPassword'),
+          it('İki adımlı giriş kodunu kopyala', 'Copy the two-step code', 'page.copyCode'),
           line,
           it('Cetvel', 'Ruler', 'page.ruler'),
           it('Renk damlalığı', 'Colour picker', 'tool.picker'),
@@ -626,6 +627,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
           it('Otomasyonlar', 'Automations', 'open.macros'),
           line,
           it('Görev yöneticisi', 'Task manager', 'open.tasks', 'Shift+Escape'),
+          it('PDF birleştir, böl, döndür', 'Merge, split, rotate PDFs', 'open.pdftools'),
           it('Kod ve metin araçları', 'Code and text tools', 'open.kit'),
           it('Geliştirici araçları', 'Developer tools', 'app.devtools', 'F12', { enabled: settings.get<boolean>('advanced.devtools') }),
           it('Dosya aç…', 'Open file…', 'file.open'),
@@ -911,6 +913,30 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'apps.list': () => apps.list().map(({ id, name, url }) => ({ id, name, url })),
     'apps.launch': (id: unknown) => apps.launch(str(id, 20)),
     'apps.remove': (id: unknown) => apps.remove(str(id, 20)),
+    // C1: one file asks where to go, several go into one folder. Nothing is overwritten there.
+    'pdf.save': async (files: unknown) => {
+      const list = (Array.isArray(files) ? files : []).slice(0, 2000).filter(f => f?.data instanceof Uint8Array).map(f => ({ name: (str(f.name, 120).replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ').trim() || 'belge') + '.pdf', data: f.data as Uint8Array }));
+      if (!list.length) return false;
+      const quiet = !app.isPackaged && process.env.ZELVO_HIDDEN === '1';
+      const docs = app.getPath('documents');
+      if (list.length === 1) {
+        const r = quiet ? { canceled: false, filePath: path.join(app.getPath('userData'), list[0].name) } : await dialog.showSaveDialog(win, { defaultPath: path.join(docs, list[0].name), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+        if (r.canceled || !r.filePath) return false;
+        await fs.promises.writeFile(r.filePath, list[0].data);
+        if (!quiet) shell.showItemInFolder(r.filePath);
+        return true;
+      }
+      const r = quiet ? { canceled: false, filePaths: [app.getPath('userData')] } : await dialog.showOpenDialog(win, { defaultPath: docs, properties: ['openDirectory', 'createDirectory'] });
+      if (r.canceled || !r.filePaths[0]) return false;
+      let last = '';
+      for (const f of list) {
+        last = path.join(r.filePaths[0], f.name);
+        for (let n = 2; fs.existsSync(last); n++) last = path.join(r.filePaths[0], f.name.replace(/\.pdf$/, ` (${n}).pdf`));
+        await fs.promises.writeFile(last, f.data, { flag: 'wx' });
+      }
+      if (!quiet) shell.showItemInFolder(last);
+      return true;
+    },
     'vault.state': () => vault.state(),
     'vault.create': (m: unknown) => vault.create(str(m, 200)),
     'vault.unlock': (m: unknown) => vault.unlock(str(m, 200)),
@@ -920,10 +946,12 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'vault.password': (id: unknown) => vault.password(str(id, 100)),
     'vault.put': (e: unknown) => {
       const o = (e ?? {}) as Record<string, unknown>;
-      return vault.put({ id: str(o.id, 100), site: str(o.site, 300), username: str(o.username, 300), password: str(o.password, 500), note: str(o.note, 2000) });
+      return vault.put({ id: str(o.id, 100), site: str(o.site, 300), username: str(o.username, 300), password: str(o.password, 500), note: str(o.note, 2000), totp: str(o.totp, 1000) });
     },
     'vault.remove': (id: unknown) => vault.remove(str(id, 100)),
     'vault.copy': (id: unknown) => vault.copy(str(id, 100)),
+    'vault.code': (id: unknown, used: unknown) => vault.code(str(id, 100), used === true),
+    'vault.checkLeaks': () => vault.checkLeaks(),
     'vault.generate': () => vault.generate(),
     'rss.sources': () => rss.sources(),
     'rss.add': (url: unknown) => rss.add(str(url)),
