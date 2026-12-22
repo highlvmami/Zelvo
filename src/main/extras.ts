@@ -1,3 +1,4 @@
+import { userSessions } from './spaces';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -133,9 +134,10 @@ class Extras {
     searches.clearSince(since);
     for (const d of downloads.list()) if (d.startedAt >= since) downloads.remove(d.id);
     clipHistory.clear();
-    const ses = session.defaultSession;
-    for (const h of fresh) for (const host of [h, 'www.' + h]) for (const scheme of ['https', 'http']) await ses.clearStorageData({ origin: `${scheme}://${host}` });
-    await ses.clearCache();
+    for (const ses of userSessions()) {
+      for (const h of fresh) for (const host of [h, 'www.' + h]) for (const scheme of ['https', 'http']) await ses.clearStorageData({ origin: `${scheme}://${host}` });
+      await ses.clearCache();
+    }
     return true;
   }
 

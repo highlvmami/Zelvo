@@ -42,6 +42,8 @@ export interface TabsSnapshot {
   split: { a: number; b: number; ratio: number; more: number[] } | null;
   /** Current workspace; '' when workspaces are off. */
   space: string;
+  /** B1: the workspace has its own sign-ins. */
+  isolated: boolean;
   /** Some tab has media to control. */
   media: boolean;
 }

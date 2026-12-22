@@ -20,7 +20,7 @@ const sugEl = $('suggestions');
 const freezeShot = $('freeze-shot');
 
 let settings: SettingsValues = {};
-let snap: TabsSnapshot = { tabs: [], activeId: -1, groups: [], split: null, space: '', media: false };
+let snap: TabsSnapshot = { tabs: [], activeId: -1, groups: [], split: null, space: '', isolated: false, media: false };
 const inSplit = (id: number) => !!snap.split && (snap.split.a === id || snap.split.b === id || snap.split.more.includes(id));
 let lang: Lang = 'tr';
 let editing = false;
@@ -372,7 +372,8 @@ function renderTabs(): void {
   $('btn-media').title = lang === 'tr' ? 'Mini oynatıcı' : 'Mini player';
   sb.hidden = !snap.space;
   sb.textContent = snap.space;
-  sb.title = lang === 'tr' ? 'Çalışma alanı' : 'Workspace';
+  sb.title = (lang === 'tr' ? 'Çalışma alanı' : 'Workspace') + (snap.isolated ? (lang === 'tr' ? ' · oturumu ayrı' : ' · own sign-ins') : '');
+  sb.classList.toggle('isolated', snap.isolated);
   const existing = new Map<string, HTMLElement>();
   [...tabsEl.children].forEach(el => existing.set((el as HTMLElement).dataset.key ?? '', el as HTMLElement));
   const list: HTMLElement[] = [];

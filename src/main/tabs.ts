@@ -1,3 +1,5 @@
+import { isIsolated, partitionOf } from './spaces';
+import { composeUrl } from '../shared/mailto';
 import os from 'node:os';
 import { viewJson } from './jsonview';
 import { themes } from './themes';
@@ -49,6 +51,8 @@ interface Tab {
   media?: boolean;
   /** S1: workspace name. */
   space?: string;
+  /** B1: the session the page was made with; undefined is the shared one. */
+  part?: string;
 }
 
 let nextTabId = 1;
@@ -71,7 +75,7 @@ export class TabManager {
   private space = '';
   onContentsCreated?: (wc: WebContents) => void;
   onPageReady?: (wc: WebContents) => void;
-  onPeek?: (url: string, priv: boolean) => void;
+  onPeek?: (url: string, priv: boolean, part?: string) => void;
   onAction?: (action: string) => void;
   onLimit?: (max: number, blocked: boolean) => void;
   onTable?: (wc: WebContents, at: { x: number; y: number }) => void;
@@ -87,6 +91,7 @@ export class TabManager {
 
   private onSetting = (key: string): void => {
     if (key === 'tabs.netLimit' || key === '*') this.limitNetwork();
+    if (key === 'tabs.isolated' || key === 'tabs.spaces' || key === 'tabs.spacesEnabled' || key === '*') for (const tab of [...this.tabs]) this.reseat(tab);
   };
 
   // ---- workspaces (S1) ----------------------------------------------------
@@ -106,6 +111,26 @@ export class TabManager {
   private spaceOf(tab: Tab): string {
     const names = this.spaceNames();
     return names.includes(tab.space ?? '') ? tab.space! : names[0];
+  }
+
+  private partFor(tab: Tab): string | undefined {
+    return tab.state.private ? undefined : partitionOf(this.spaceOf(tab));
+  }
+
+  /** B1: a page cannot change its session, so a tab that now belongs to another one is loaded again there. */
+  private reseat(tab: Tab): void {
+    if (this.partFor(tab) === tab.part) return;
+    const wc = this.alive(tab);
+    if (!wc) {
+      tab.part = this.partFor(tab);
+      return;
+    }
+    tab.state.url = wc.getURL() || tab.state.url;
+    this.detach(tab.view);
+    wc.close();
+    this.wake(tab);
+    this.layout();
+    this.emit();
   }
 
   /** The tabs of the current workspace, in strip order. */
@@ -136,6 +161,7 @@ export class TabManager {
     tab.state.groupId = '';
     this.dropFromSplit(id);
     this.pruneGroups();
+    this.reseat(tab);
     if (this.activeId !== id) {
       this.layout();
       return this.emit();
@@ -177,10 +203,10 @@ export class TabManager {
 
   // ---- lifecycle ---------------------------------------------------------
 
-  private makeView(priv = false): WebContentsView {
+  private makeView(priv = false, part?: string): WebContentsView {
     const view = new WebContentsView({
       webPreferences: {
-        ...(priv ? { partition: PRIVATE_PARTITION } : {}),
+        ...(priv ? { partition: PRIVATE_PARTITION } : part ? { partition: part } : {}),
         preload: this.preloadPath,
         sandbox: true,
         contextIsolation: true,
@@ -197,7 +223,7 @@ export class TabManager {
     return view;
   }
 
-  create(url = NEWTAB_URL, opts: { active?: boolean; afterId?: number; groupId?: string; sleeping?: boolean; title?: string; private?: boolean; force?: boolean } = {}): number {
+  create(url = NEWTAB_URL, opts: { active?: boolean; afterId?: number; groupId?: string; sleeping?: boolean; title?: string; private?: boolean; force?: boolean; space?: string } = {}): number {
     // A4: at the limit the user is told, and if they asked for it no new tab opens.
     const max = settings.get<number>('tabs.limit');
     if (max > 0 && !opts.force && !opts.sleeping && this.tabs.length >= max) {
@@ -207,11 +233,15 @@ export class TabManager {
     }
     const opener = this.get(opts.afterId ?? -1);
     const priv = (this.guest || (opts.private ?? opener?.state.private ?? false)) && settings.get<boolean>('tabs.private');
-    const view = this.makeView(priv);
+    // A page opened by a tab stays in that tab's workspace, and so in its session.
+    const space = opts.space && this.spaceNames().includes(opts.space) ? opts.space : opener ? this.spaceOf(opener) : this.currentSpace();
+    const part = priv ? undefined : partitionOf(space);
+    const view = this.makeView(priv, part);
     const id = nextTabId++;
     const tab: Tab = {
       id,
       view,
+      part,
       lastActive: Date.now(),
       state: {
         id, title: t(this.lang, 'newTab'), url, favicon: '', loading: false, canGoBack: false,
@@ -221,7 +251,7 @@ export class TabManager {
       },
     };
 
-    tab.space = this.currentSpace();
+    tab.space = space;
     const afterIdx = this.tabs.findIndex(x => x.id === (opts.afterId ?? -1));
     if (afterIdx >= 0 && settings.get<boolean>('tabs.openNextToCurrent')) this.tabs.splice(afterIdx + 1, 0, tab);
     else this.tabs.push(tab);
@@ -276,6 +306,7 @@ export class TabManager {
     tab.space = this.currentSpace();
     this.tabs.push(tab);
     if (!tab.state.sleeping) this.wireTracked(tab);
+    this.reseat(tab);
     this.activate(tab.id);
   }
 
@@ -320,7 +351,7 @@ export class TabManager {
     });
     wc.on('dom-ready', () => {
       this.onPageReady?.(wc);
-      installPeek(wc, url => this.onPeek?.(url, s.private));
+      installPeek(wc, url => this.onPeek?.(url, s.private, tab.part));
       if (!s.private) sitePrefs.applyText(wc);
       this.throttle(wc);
       elementHider.apply(wc);
@@ -401,13 +432,24 @@ export class TabManager {
       const bg = details.disposition === 'background-tab' || settings.get<boolean>('tabs.linksInBackground');
       if (/^https?:|^zelvo:/.test(details.url)) {
         this.create(details.url, { active: details.disposition === 'background-tab' ? false : !bg || details.disposition === 'new-window', afterId: tab.id });
-      }
+      } else if (/^mailto:/i.test(details.url)) this.openMail(details.url, tab.id);
       return { action: 'deny' };
     });
     wc.on('will-navigate', (e, url) => {
       // Sites may not navigate a tab into internal pages.
       if (isInternal(url) && !isInternal(wc.getURL())) e.preventDefault();
+      if (/^mailto:/i.test(url)) {
+        e.preventDefault();
+        this.openMail(url, tab.id);
+      }
     });
+  }
+
+  /** A5: mail links open the chosen mail service, or the program Windows has for them. */
+  private openMail(link: string, afterId: number): void {
+    const service = settings.get<string>('general.mailto');
+    if (service === 'system') void shell.openExternal(link.slice(0, 2000)).catch(() => {});
+    else this.create(composeUrl(link, service), { afterId });
   }
 
   private internalTitle(url: string): string {
@@ -685,7 +727,8 @@ export class TabManager {
   }
 
   private wake(tab: Tab): void {
-    tab.view = this.makeView(tab.state.private);
+    tab.part = this.partFor(tab);
+    tab.view = this.makeView(tab.state.private, tab.part);
     tab.state.sleeping = false;
     this.wireTracked(tab);
     const wc = tab.view.webContents;
@@ -1136,6 +1179,7 @@ export class TabManager {
       // G2: a colour chosen for the site shows on its tabs unless the tab has its own.
       tabs: this.mine().map(x => ({ ...x.state, color: x.state.color ?? (x.state.private ? undefined : sitePrefs.get(x.state.url).color) })),
       space: this.currentSpace(),
+      isolated: isIsolated(this.currentSpace()),
       media: this.tabs.some(x => !x.state.sleeping && (x.media || x.state.audible)),
       activeId: this.activeId,
       groups: this.groupList(),
@@ -1161,10 +1205,9 @@ export class TabManager {
     let first = -1;
     for (const it of items) {
       if (!/^(https?|file|zelvo):/.test(it.url)) continue;
-      const id = first < 0 ? this.create(it.url, { active: false, force: true }) : this.create(it.url, { active: false, sleeping: true, title: it.title });
+      const id = first < 0 ? this.create(it.url, { active: false, force: true, space: it.space }) : this.create(it.url, { active: false, sleeping: true, title: it.title, space: it.space });
       if (first < 0) first = id;
       const tab = this.get(id)!;
-      if (it.space) tab.space = it.space;
       if (it.pinned) tab.state.pinned = true;
       if (it.name) tab.state.name = String(it.name).slice(0, 80);
       if (it.color) tab.state.color = String(it.color);
@@ -1308,7 +1351,7 @@ export class TabManager {
       items.push(
         { label: tr ? 'Bağlantıyı yeni sekmede aç' : 'Open link in new tab', click: () => this.create(p.linkURL, { active: false, afterId: tab.id }) },
         { label: tr ? 'Bağlantıyı bölünmüş ekranda aç' : 'Open link in split view', click: () => { const id = this.create(p.linkURL, { active: false, afterId: tab.id }); this.splitWith(id); } },
-        ...(/^https?:/.test(p.linkURL) ? [{ label: tr ? 'Bağlantıyı önizle (Alt+tık)' : 'Preview link (Alt+click)', click: () => this.onPeek?.(p.linkURL, tab.state.private) }] : []),
+        ...(/^https?:/.test(p.linkURL) ? [{ label: tr ? 'Bağlantıyı önizle (Alt+tık)' : 'Preview link (Alt+click)', click: () => this.onPeek?.(p.linkURL, tab.state.private, tab.part) }] : []),
         { label: tr ? 'Bağlantı adresini kopyala' : 'Copy link address', click: () => clipboard.writeText(p.linkURL) },
         ...(/^https?:/.test(p.linkURL) ? [{ label: tr ? 'Okuma listesine ekle' : 'Add to reading list', click: () => void readingList.add(p.linkURL, p.linkText) }] : []),
         { type: 'separator' },

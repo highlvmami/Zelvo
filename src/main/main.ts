@@ -1,3 +1,4 @@
+import { applyProxies, userSessions } from './spaces';
 import { openGate } from './gate';
 import { extras } from './extras';
 import { applyPendingReset } from './reset';
@@ -174,6 +175,12 @@ app.whenReady().then(async () => {
 
   setupSession(session.defaultSession);
   setupSession(session.fromPartition(PRIVATE_PARTITION), { ephemeral: true });
+  const proxies = () => applyProxies([PRIVATE_PARTITION, 'zelvo-watch']);
+  // Before the first page, so that nothing goes out around the proxy.
+  if (settings.get('privacy.proxyMode') !== 'system') await proxies();
+  settings.on('change', (key: string) => {
+    if (key.startsWith('privacy.proxy') || key === '*') void proxies();
+  });
   // After a crash, offer the tabs from last time (unless they are being restored anyway).
   const crashed = wasUnclean && !restoreItems().length && !urlsFromArgv(process.argv).length ? (sessionStore.get().tabs ?? []) : [];
   // N3: the new tab page can reopen them later.
@@ -282,10 +289,9 @@ app.on('will-quit', e => {
   if (cleared || (!all && !sites.length)) return;
   e.preventDefault();
   cleared = true;
-  const ses = session.defaultSession;
   const jobs: Promise<unknown>[] = [];
   // E4: only the listed sites.
-  for (const host of sites) {
+  for (const ses of userSessions()) for (const host of sites) {
     for (const o of [`https://${host}`, `https://www.${host}`, `http://${host}`]) jobs.push(ses.clearStorageData({ origin: o }));
     jobs.push(ses.cookies.get({}).then(list => Promise.all(list.filter(c => (c.domain ?? '').replace(/^\./, '') === host || (c.domain ?? '').replace(/^\./, '').endsWith('.' + host)).map(c => ses.cookies.remove(`http${c.secure ? 's' : ''}://${(c.domain ?? '').replace(/^\./, '')}${c.path ?? '/'}`, c.name)))));
   }
@@ -295,8 +301,8 @@ app.on('will-quit', e => {
     stats.clear();
   }
   if (all && settings.get<boolean>('privacy.clearDownloads')) downloads.clearFinished();
-  if (all && settings.get<boolean>('privacy.clearCookies')) jobs.push(ses.clearStorageData(), ses.clearAuthCache());
-  if (all && settings.get<boolean>('privacy.clearCache')) jobs.push(ses.clearCache(), ses.clearCodeCaches({}));
+  if (all && settings.get<boolean>('privacy.clearCookies')) for (const ses of userSessions()) jobs.push(ses.clearStorageData(), ses.clearAuthCache());
+  if (all && settings.get<boolean>('privacy.clearCache')) for (const ses of userSessions()) jobs.push(ses.clearCache(), ses.clearCodeCaches({}));
   history.flush();
   fulltext.flush();
   downloads.flush();

@@ -634,12 +634,12 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     wc.on('focus', () => popup.kind !== 'switcher' && popup.kind !== 'save' && popup.hide());
     wc.on('before-input-event', (_e, input) => input.key === 'Escape' && popup.hide());
   };
-  tabs.onPeek = (url, priv) => openPeek(win, url, priv ? PRIVATE_PARTITION : undefined, u => tabs.create(u, { private: priv }), hidden);
+  tabs.onPeek = (url, priv, part) => openPeek(win, url, priv ? PRIVATE_PARTITION : part, u => tabs.create(u, { private: priv }), hidden);
   tabs.onPageReady = wc => {
     resetForcedDark(wc);
     applyForcedDark(wc);
     styleExtras(wc);
-    searches.fromUrl(wc.getURL(), wc.session !== session.defaultSession);
+    searches.fromUrl(wc.getURL(), wc.session === session.fromPartition(PRIVATE_PARTITION));
     installGestures(wc, code => {
       const action = keymap.gestures()[code];
       if (action) runAction(action);

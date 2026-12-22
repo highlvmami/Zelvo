@@ -1,3 +1,4 @@
+import { forgetSpace, isIsolated, partitionOf, setIsolated, userSessions } from './spaces';
 import { extras } from './extras';
 import { PACKS } from '../shared/packs';
 import { parsePages } from '../shared/newtab';
@@ -100,6 +101,22 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
   // ---------------------------------------------------------------- UI (browser chrome) API
   /** G2/E6: connection, certificate, cookies, permissions and what was blocked. */
   const PERMS: [string, string, string][] = [['media', 'Kamera ve mikrofon', 'Camera and microphone'], ['geolocation', 'Konum', 'Location'], ['notifications', 'Bildirimler', 'Notifications'], ['clipboard-read', 'Panoyu okuma', 'Read clipboard']];
+  const toggleIsolated = async (space: string): Promise<boolean> => {
+    const tr = settings.get('general.language') === 'tr';
+    const on = !isIsolated(space);
+    const part = partitionOf(space);
+    const r = await dialog.showMessageBox(win, {
+      type: 'question', buttons: tr ? ['Vazgeç', on ? 'Ayır' : 'Birleştir ve oturumları sil'] : ['Cancel', on ? 'Separate' : 'Join and sign out'], defaultId: 1, cancelId: 0, noLink: true,
+      message: on ? (tr ? `"${space}" alanının hesapları ayrılsın mı?` : `Separate the sign-ins of "${space}"?`) : (tr ? `"${space}" alanı ortak hesaplara dönsün mü?` : `Return "${space}" to the shared sign-ins?`),
+      detail: on
+        ? (tr ? 'Bu alanda sitelere yeniden giriş yaparsın; böylece aynı sitede ikinci bir hesap kullanabilirsin. Diğer alanlardaki oturumların değişmez. Bu alandaki açık sayfalar yeniden yüklenir; yarım kalan formlar silinir.' : 'You sign in to sites again in this workspace, so you can use a second account there. Other workspaces stay as they are. The pages open in this one are loaded again; unfinished forms are lost.')
+        : (tr ? 'Bu alanda açtığın ikinci hesapların oturumları silinir. Açık sayfalar yeniden yüklenir.' : 'The second accounts of this workspace are signed out. Its open pages are loaded again.'),
+    });
+    if (r.response !== 1) return false;
+    setIsolated(space, on);
+    if (!on && part) await forgetSpace(part);
+    return true;
+  };
   const siteReport = async (x: number, y: number, again = false): Promise<void> => {
     const state = tabs.active()?.state;
     if (!state || !/^https?:/.test(state.url)) return;
@@ -107,7 +124,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     const tr = settings.get('general.language') === 'tr';
     const { hostname: host, origin, protocol } = new URL(state.url);
     const blocked = tabs.blockedOn();
-    const cookies = await session.defaultSession.cookies.get({ url: state.url });
+    const cookies = await (tabs.activeContents()?.session ?? session.defaultSession).cookies.get({ url: state.url });
     const perms = permissions.list().filter(p => p.origin.replace(/\/$/, '') === origin);
     const cert = protocol === 'https:' ? certificateFor(host) : undefined;
     const row = (k: string, v: string) => `<div class="row"><span class="t">${k}</span><span>${v}</span></div>`;
@@ -253,6 +270,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       Menu.buildFromTemplate([
         ...tabs.spaceNames().map(n => ({ label: n.replace(/&/g, '&&'), type: 'radio' as const, checked: n === current, click: () => tabs.switchSpace(n) })),
         { type: 'separator' },
+        { label: tr ? 'Bu alanın hesapları ayrı olsun (ikinci hesap)' : 'Separate sign-ins in this workspace (second account)', type: 'checkbox', checked: isIsolated(current), enabled: !!current, click: () => void toggleIsolated(current) },
         { label: tr ? 'Alanları düzenle…' : 'Edit workspaces…', click: () => tabs.openInActiveOrNew('zelvo://settings/#tabs') },
       ]).popup({ window: win });
     },
@@ -264,8 +282,10 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       const before = used();
       const sleptBefore = asleep();
       for (const c of windows) for (const x of c.tabs.allStates()) c.tabs.sleep(x.id);
-      await session.defaultSession.clearCache();
-      await session.defaultSession.clearCodeCaches({});
+      for (const ses of userSessions()) {
+        await ses.clearCache();
+        await ses.clearCodeCaches({});
+      }
       // The sleeping tabs' processes need a moment to end before they stop being counted.
       await new Promise(r => setTimeout(r, 1500));
       return { tabs: asleep() - sleptBefore, mb: Math.max(0, Math.round(before - used())) };
@@ -754,7 +774,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'permissions.clear': () => permissions.clear(),
     'cookies.list': async () => {
       const count = new Map<string, number>();
-      for (const c of await session.defaultSession.cookies.get({})) {
+      for (const ses of userSessions()) for (const c of await ses.cookies.get({})) {
         const domain = (c.domain ?? '').replace(/^\./, '');
         count.set(domain, (count.get(domain) ?? 0) + 1);
       }
@@ -762,12 +782,13 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     },
     'cookies.remove': async (domain: unknown) => {
       const d = str(domain, 300);
-      const ses = session.defaultSession;
-      for (const c of await ses.cookies.get({})) {
-        const host = (c.domain ?? '').replace(/^\./, '');
-        if (host === d) await ses.cookies.remove(`http${c.secure ? 's' : ''}://${host}${c.path ?? '/'}`, c.name);
+      for (const ses of userSessions()) {
+        for (const c of await ses.cookies.get({})) {
+          const host = (c.domain ?? '').replace(/^\./, '');
+          if (host === d) await ses.cookies.remove(`http${c.secure ? 's' : ''}://${host}${c.path ?? '/'}`, c.name);
+        }
+        for (const origin of [`https://${d}`, `http://${d}`]) await ses.clearStorageData({ origin });
       }
-      for (const origin of [`https://${d}`, `http://${d}`]) await ses.clearStorageData({ origin });
     },
     'tasks.list': () => {
       const all = app.getAppMetrics();

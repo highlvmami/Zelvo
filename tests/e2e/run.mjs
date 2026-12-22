@@ -70,9 +70,12 @@ async function stop() {
   await sleep(700);
 }
 
-const server = http.createServer((_q, r) => {
+const hits = [];
+const server = http.createServer((q, r) => {
+  hits.push(q.url);
+  if (q.url.startsWith('/giris')) r.setHeader('set-cookie', 'hesap=' + q.url.slice(7) + '; Max-Age=9999; Path=/');
   r.setHeader('content-type', 'text/html; charset=utf-8');
-  r.end('<title>Deneme sayfası</title><meta name="author" content="Ali Veli"><meta property="og:site_name" content="Örnek"><meta property="article:published_time" content="2024-03-05"><p>merhaba</p>');
+  r.end('<title>Deneme sayfası</title><meta name="author" content="Ali Veli"><meta property="og:site_name" content="Örnek"><meta property="article:published_time" content="2024-03-05"><p>merhaba</p><a id="mail" href="mailto:ali@ornek.com?subject=Selam">yaz</a><i id="kim">' + (q.headers.cookie ?? 'yok') + '</i>');
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const site = `http://127.0.0.1:${server.address().port}/`;
@@ -126,6 +129,67 @@ const tests = {
     await s.call('settings.set', 'appearance.toolbarPos', 'bottom');
     await s.call('look.reset');
     assert.equal((await s.call('settings.all'))['appearance.toolbarPos'], 'top');
+  },
+  'a workspace with its own sign-ins is a second account': async () => {
+    const ui = await page(UI);
+    const s = await page('zelvo://settings');
+    const who = async (path, want) => {
+      await ui.call('nav.goNewTab', site + path);
+      const p = await page(site + path);
+      await until('the account in ' + path, async () => (await p.run(`document.getElementById('kim')?.textContent`)) === want);
+      await ui.call('action', 'tab.close');
+    };
+    await s.call('settings.set', 'tabs.spacesEnabled', true);
+    await s.call('settings.set', 'tabs.spaces', 'Bir, İki');
+    await who('giris/ilk', 'yok');
+    await who('a1', 'hesap=ilk');
+    // The open tab is loaded again in the new session, so it is not signed in there.
+    await ui.call('nav.goNewTab', site + 'acik');
+    await page(site + 'acik');
+    const before = hits.filter(h => h === '/acik').length;
+    await ui.call('settings.set', 'tabs.isolated', 'Bir');
+    await until('a reload', () => hits.filter(h => h === '/acik').length > before);
+    const open = await page(site + 'acik');
+    await until('no account', async () => (await open.run(`document.getElementById('kim')?.textContent`)) === 'yok');
+    await ui.call('action', 'tab.close');
+    await who('giris/ikinci', 'yok');
+    await who('a2', 'hesap=ikinci');
+    await ui.call('settings.set', 'tabs.isolated', '');
+    await who('a3', 'hesap=ilk');
+  },
+  'a mail link opens the mail service': async () => {
+    const ui = await page(UI);
+    await ui.call('nav.goNewTab', site + 'posta');
+    const p = await page(site + 'posta');
+    await until('the link', () => p.run(`!!document.getElementById('mail')`));
+    p.run(`document.getElementById('mail').click()`).catch(() => {});
+    await until('Gmail', async () => (await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()).some(x => /^https:\/\/(mail|accounts)\.google\.com/.test(x.url) || /mail\.google/.test(x.url)));
+    await ui.call('action', 'tab.close');
+    await ui.call('action', 'tab.close');
+  },
+  'own proxy: pages go through it, a wrong address lets nothing out': async () => {
+    const ui = await page(UI);
+    const s = await page('zelvo://settings');
+    const seen = [];
+    const proxy = http.createServer((q, r) => { seen.push(q.url); r.setHeader('content-type', 'text/html'); r.end('<title>proxy</title><p>vekilden</p>'); });
+    await new Promise(r => proxy.listen(0, '127.0.0.1', r));
+    try {
+      await s.call('settings.set', 'privacy.proxyServer', '127.0.0.1:' + proxy.address().port);
+      await s.call('settings.set', 'privacy.proxyMode', 'own');
+      await ui.call('nav.goNewTab', 'http://ornek.test/vekil');
+      await until('the proxy', () => seen.includes('http://ornek.test/vekil'));
+      await ui.call('action', 'tab.close');
+      await s.call('settings.set', 'privacy.proxyServer', 'yanlis');
+      const n = seen.length;
+      await ui.call('nav.goNewTab', 'http://ornek.test/kacak');
+      await page('zelvo://error/');
+      assert.equal(seen.length, n);
+      await ui.call('action', 'tab.close');
+    } finally {
+      await s.call('settings.set', 'privacy.proxyMode', 'system');
+      proxy.closeAllConnections();
+      proxy.close();
+    }
   },
   'start password: locks, refuses a wrong one, opens a locked site': async () => {
     const ui = await page(UI);
