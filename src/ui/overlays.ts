@@ -26,6 +26,7 @@ interface Row {
 
 const COMMANDS: { id: string; icon: string; tr: string; en: string; keys?: string }[] = [
   { id: 'page.cite', icon: 'file', tr: 'Bu sayfadan kaynakça (APA)', en: 'Cite this page (APA)' },
+  { id: 'page.install', icon: 'download', tr: 'Bu siteyi uygulama olarak kur', en: 'Install this site as an app' },
   { id: 'open.cards', icon: 'file', tr: 'Bilgi kartları', en: 'Study cards' },
   { id: 'page.table', icon: 'download', tr: 'Tabloyu CSV olarak kaydet', en: 'Save table as CSV' },
   { id: 'open.shortcuts', icon: 'info', tr: 'Kısayol listesi (yazdır)', en: 'Shortcut list (print)' },

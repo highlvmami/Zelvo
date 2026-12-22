@@ -1,3 +1,4 @@
+import { apps } from './apps';
 import os from 'node:os';
 import { reportUrl } from '../shared/report';
 import { extras } from './extras';
@@ -439,6 +440,10 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
         if (wc && /^(https?|file):/.test(wc.getURL())) stickies.ruler(wc, tr());
         break;
       }
+      case 'page.install':
+        if (!wc || tabs.active()!.state.private || !/^https?:/.test(wc.getURL())) return toast(tr() ? 'Yalnızca web siteleri uygulama olarak kurulur.' : 'Only websites can be installed as apps.');
+        apps.install(win, wc, tabs.currentSpace()).then(name => name && toast(tr() ? `${name} kuruldu; simgesi masaüstünde.` : `${name} was installed; its icon is on the desktop.`)).catch(() => toast(tr() ? 'Uygulama kurulamadı.' : 'The app could not be installed.'));
+        break;
       case 'open.passwords': tabs.openInternal('passwords'); break;
       case 'page.fillPassword': {
         const wc = tabs.activeContents();

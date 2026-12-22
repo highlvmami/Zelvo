@@ -1,3 +1,5 @@
+import { apps } from './apps';
+import { initTaskbar, taskAction } from './taskbar';
 import { applyProxies, userSessions } from './spaces';
 import { openGate } from './gate';
 import { extras } from './extras';
@@ -107,16 +109,33 @@ function startupUrls(): string[] {
   return [NEWTAB_URL];
 }
 
-app.on('second-instance', (_e, argv) => {
+/** Shows a normal window; only app windows may be open. With no addresses it opens as Zelvo itself would. */
+function toBrowser(urls: string[]): BrowserWindowContext {
   const c = current();
-  if (!c) return;
-  const { win, tabs } = c;
-  if (win.isMinimized()) win.restore();
-  win.focus();
-  const urls = urlsFromArgv(argv);
-  if (urls.length) urls.forEach(u => tabs.create(u));
-  else tabs.create(NEWTAB_URL);
+  if (!c) return createBrowserWindow(urls.length ? urls : startupUrls(), urls.length ? [] : restoreItems());
+  if (c.win.isMinimized()) c.win.restore();
+  if (c.win.isVisible()) c.win.focus();
+  urls.forEach(u => c.tabs.create(u));
+  return c;
+}
+
+app.on('second-instance', (_e, argv) => {
+  if (!booted) return; // the start password comes first
+  const id = apps.idFromArgv(argv);
+  if (id) return apps.launch(id);
+  const action = taskAction(argv);
+  const open = !!current();
+  const c = toBrowser(urlsFromArgv(argv));
+  if (open && action) c.runAction(action);
+  else if (open && !urlsFromArgv(argv).length) c.tabs.create(NEWTAB_URL);
+  else if (action && action !== 'window.new') whenReady(c, action);
 });
+
+/** Runs an action in a window that is still opening, after its first tabs. */
+function whenReady(c: BrowserWindowContext, action: string): void {
+  if (action === 'tab.new' && startupUrls().includes(NEWTAB_URL)) return; // it opens with one
+  c.win.webContents.once('did-finish-load', () => c.runAction(action));
+}
 
 /** False while the start password is awaited: there is nothing loaded to save. */
 let booted = false;
@@ -143,6 +162,7 @@ app.whenReady().then(async () => {
   clipHistory.init();
   badges.init();
   tiles.init();
+  apps.init();
   readingList.init();
   searches.init();
   fulltext.init();
@@ -187,7 +207,16 @@ app.whenReady().then(async () => {
   if (!restoreItems().length) previousSession.tabs = (sessionStore.get().tabs ?? []).filter(t => /^(https?|file):/.test(t.url));
   registerIpc();
   onWindowCreated(watchWindow);
-  createBrowserWindow(startupUrls(), restoreItems(), crashed.filter(t => /^(https?|file):/.test(t.url)));
+  apps.toBrowser = toBrowser;
+  apps.onLastClosed = () => {
+    if (!windows.length) app.quit();
+  };
+  initTaskbar();
+  const appId = apps.idFromArgv(process.argv);
+  if (appId) apps.launch(appId);
+  else createBrowserWindow(startupUrls(), restoreItems(), crashed.filter(t => /^(https?|file):/.test(t.url)));
+  const action = taskAction(process.argv);
+  if (!appId && action && action !== 'window.new') whenReady(current()!, action);
   closeGate?.();
   lock.started();
   updater.init();
@@ -221,12 +250,12 @@ function watchWindow({ win, tabs }: BrowserWindowContext): void {
     }
     // Closing the last window ends the app, so its tabs are the session to keep.
     if (windows.length === 1 && !quitting) {
-      quitting = true;
+      quitting = !apps.openCount(); // app windows keep Zelvo running
       saveSession();
     }
   });
   win.on('closed', () => {
-    if (!windows.some(c => c.win !== win)) app.quit(); // a background check may still have a hidden window open
+    if (!windows.some(c => c.win !== win) && !apps.openCount()) app.quit(); // a background check may still have a hidden window open
   });
 }
 
@@ -250,6 +279,7 @@ function flushAll(): void {
   themes.flush();
   badges.flush();
   tiles.flush();
+  apps.flush();
   readingList.flush();
   searches.flush();
   fulltext.flush();

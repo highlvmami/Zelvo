@@ -86,6 +86,7 @@ export const ACTION_LABELS: Record<string, [string, string]> = {
   'page.cite': ['Bu sayfadan kaynakça (APA)', 'Cite this page (APA)'],
   'page.table': ['Tabloyu CSV olarak kaydet', 'Save table as CSV'],
   'open.cite': ['Kaynakçam', 'My references'],
+  'page.install': ['Bu siteyi uygulama olarak kur', 'Install this site as an app'],
   'open.cards': ['Bilgi kartları', 'Study cards'],
   'open.shortcuts': ['Kısayol listesi', 'Shortcut list'],
   'app.report': ['Sorun bildir', 'Report a problem'],

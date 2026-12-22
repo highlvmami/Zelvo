@@ -53,9 +53,12 @@ async function page(part) {
 }
 const UI = '/dist/ui/index.html';
 
-async function start() {
-  app = spawn(electron, ['.', `--remote-debugging-port=${PORT}`, '--user-data-dir=' + dir, 'zelvo://newtab/'], { stdio: 'ignore', env: { ...process.env, ZELVO_HIDDEN: '1' } });
+async function start(what = 'zelvo://newtab/') {
+  app = spawn(electron, ['.', `--remote-debugging-port=${PORT}`, '--user-data-dir=' + dir, what], { stdio: 'ignore', env: { ...process.env, ZELVO_HIDDEN: '1' } });
 }
+/** What clicking a shortcut does while Zelvo runs: a second start that hands its arguments over and ends. */
+const again = arg => new Promise(r => spawn(electron, ['.', '--user-data-dir=' + dir, arg], { stdio: 'ignore', env: { ...process.env, ZELVO_HIDDEN: '1' } }).on('exit', r));
+const targets = async () => (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
 async function stop() {
   if (!app) return;
   const done = new Promise(r => app.on('exit', r));
@@ -73,9 +76,17 @@ async function stop() {
 const hits = [];
 const server = http.createServer((q, r) => {
   hits.push(q.url);
+  if (q.url === '/uygulama.json') {
+    r.setHeader('content-type', 'application/json');
+    return r.end(JSON.stringify({ name: 'Deneme Uygulaması', short_name: 'Deneme: Uyg', start_url: '/baslangic', icons: [{ src: '/simge.svg', sizes: '512x512' }] }));
+  }
+  if (q.url === '/simge.svg') {
+    r.setHeader('content-type', 'image/svg+xml');
+    return r.end('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="red"/></svg>');
+  }
   if (q.url.startsWith('/giris')) r.setHeader('set-cookie', 'hesap=' + q.url.slice(7) + '; Max-Age=9999; Path=/');
   r.setHeader('content-type', 'text/html; charset=utf-8');
-  r.end('<title>Deneme sayfası</title><meta name="author" content="Ali Veli"><meta property="og:site_name" content="Örnek"><meta property="article:published_time" content="2024-03-05"><p>merhaba</p><a id="mail" href="mailto:ali@ornek.com?subject=Selam">yaz</a><i id="kim">' + (q.headers.cookie ?? 'yok') + '</i>');
+  r.end('<title>Deneme sayfası</title><link rel="manifest" href="/uygulama.json"><meta name="author" content="Ali Veli"><meta property="og:site_name" content="Örnek"><meta property="article:published_time" content="2024-03-05"><p>merhaba</p><a id="mail" href="mailto:ali@ornek.com?subject=Selam">yaz</a><i id="kim">' + (q.headers.cookie ?? 'yok') + '</i>');
 });
 await new Promise(r => server.listen(0, '127.0.0.1', r));
 const site = `http://127.0.0.1:${server.address().port}/`;
@@ -190,6 +201,49 @@ const tests = {
       proxy.closeAllConnections();
       proxy.close();
     }
+  },
+  'taskbar menu: new tab and private tab': async () => {
+    const ui = await page(UI);
+    const n = await ui.run(`document.querySelectorAll('.tab').length`);
+    await again('--new-tab');
+    await until('one more tab', async () => (await ui.run(`document.querySelectorAll('.tab').length`)) === n + 1);
+    await again('--private');
+    await until('a private tab', () => ui.run(`!!document.querySelector('.tab.private.active')`));
+    await ui.call('action', 'tab.close');
+    await ui.call('action', 'tab.close');
+  },
+  'a site as an app: shortcut, icon, own window, starts alone': async () => {
+    const ui = await page(UI);
+    const s = await page('zelvo://settings');
+    await ui.call('nav.goNewTab', site + 'kur');
+    const p = await page(site + 'kur');
+    await until('the page', () => p.run(`document.readyState === 'complete'`));
+    await ui.call('action', 'page.install');
+    const [a] = await until('the app', async () => (await s.call('apps.list')).length && s.call('apps.list'));
+    assert.deepEqual([a.name, a.url], ['Deneme: Uyg', site + 'baslangic']);
+    assert.ok(fs.existsSync(path.join(dir, 'apps', 'Deneme Uyg.lnk')));
+    const ico = fs.readFileSync(path.join(dir, 'apps', a.id + '.ico'));
+    assert.equal(ico.subarray(22, 30).toString('latin1'), '\x89PNG\r\n\x1a\n');
+    await again('--zelvo-app=' + a.id);
+    const w = await page(site + 'baslangic');
+    await until('the app page', () => w.run(`document.body.innerText.includes('merhaba')`));
+    assert.equal(await w.run('typeof process + typeof require + typeof zelvo'), 'undefinedundefinedundefined');
+    assert.equal((await targets()).filter(t => t.url === site + 'baslangic').length, 1);
+    await ui.call('action', 'tab.close');
+
+    // Started alone there is no browser window; a normal start then opens one.
+    await stop();
+    await start('--zelvo-app=' + a.id);
+    await page(site + 'baslangic');
+    assert.equal((await targets()).some(t => t.url.includes(UI)), false);
+    await again('zelvo://settings/');
+    const ui2 = await page(UI);
+    const s2 = await page('zelvo://settings');
+    await s2.call('apps.remove', a.id);
+    await until('the window to close', async () => !(await targets()).some(t => t.url === site + 'baslangic'));
+    assert.deepEqual(await s2.call('apps.list'), []);
+    assert.equal(fs.existsSync(path.join(dir, 'apps', 'Deneme Uyg.lnk')), false);
+    await until('a tab', () => ui2.run(`document.querySelectorAll('.tab').length`));
   },
   'start password: locks, refuses a wrong one, opens a locked site': async () => {
     const ui = await page(UI);

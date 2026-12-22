@@ -1,3 +1,4 @@
+import { apps } from './apps';
 import { forgetSpace, isIsolated, partitionOf, setIsolated, userSessions } from './spaces';
 import { extras } from './extras';
 import { PACKS } from '../shared/packs';
@@ -581,6 +582,14 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
             sub('PDF yer imleri', 'PDF bookmarks', pdf.marks(url).map(p => ({ label: (tr ? 'Sayfa ' : 'Page ') + (p + 1), click: () => pdf.goTo(tabs.activeContents()!, p) })), { enabled: pdf.marks(url).length > 0 }),
           ] : []),
         ]),
+        sub('Site uygulamaları', 'Site apps', [
+          it('Bu siteyi uygulama olarak kur…', 'Install this site as an app…', 'page.install'),
+          ...(apps.list().length ? [line] : []),
+          ...apps.list().map(a => sub(a.name.replace(/&/g, '&&'), a.name.replace(/&/g, '&&'), [
+            { label: tr ? 'Aç' : 'Open', click: () => apps.launch(a.id) },
+            { label: tr ? 'Kaldır' : 'Remove', click: () => void apps.remove(a.id) },
+          ])),
+        ]),
         sub('Okuma ve takip', 'Read and watch', [
           it('Okuma listesine ekle', 'Add to reading list', 'reading.add'),
           it('Okuma listesi', 'Reading list', 'open.reading'),
@@ -899,6 +908,9 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Zelvo', extensions: ['zelvosync'] }] });
       return r.canceled || !r.filePaths[0] ? null : share.importFile(r.filePaths[0], str(password, 200));
     },
+    'apps.list': () => apps.list().map(({ id, name, url }) => ({ id, name, url })),
+    'apps.launch': (id: unknown) => apps.launch(str(id, 20)),
+    'apps.remove': (id: unknown) => apps.remove(str(id, 20)),
     'vault.state': () => vault.state(),
     'vault.create': (m: unknown) => vault.create(str(m, 200)),
     'vault.unlock': (m: unknown) => vault.unlock(str(m, 200)),
