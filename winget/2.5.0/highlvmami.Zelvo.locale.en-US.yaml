@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.10.0.schema.json
+
+PackageIdentifier: highlvmami.Zelvo
+PackageVersion: 2.5.0
+PackageLocale: en-US
+Publisher: Muhammet Oruçoğlu
+PublisherUrl: https://github.com/highlvmami
+PublisherSupportUrl: https://github.com/highlvmami/Zelvo/issues
+PackageName: Zelvo
+PackageUrl: https://highlvmami.github.io/Zelvo/
+License: MIT
+LicenseUrl: https://github.com/highlvmami/Zelvo/blob/main/LICENSE
+ShortDescription: Free, open source web browser for Windows
+Description: A Chromium-based browser with ad and tracker blocking, tab groups, split view and local data encryption. No API keys and no quotas.
+Moniker: zelvo
+Tags:
+- browser
+- web-browser
+ReleaseNotesUrl: https://github.com/highlvmami/Zelvo/releases/tag/v2.5.0
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0
