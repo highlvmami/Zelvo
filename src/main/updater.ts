@@ -22,8 +22,12 @@ class Updater extends EventEmitter {
     this.emit('status', s);
   }
 
+  private static isWinPortable(): boolean {
+    return process.platform === 'win32' && !!process.env.PORTABLE_EXECUTABLE_DIR;
+  }
+
   init(): void {
-    if (process.env.PORTABLE_EXECUTABLE_DIR) {
+    if (Updater.isWinPortable()) {
       // H3: the portable copy checks GitHub itself and downloads the new portable file next to the old one.
       if (settings.get<boolean>('updates.autoCheck')) setTimeout(() => void this.check(), 3000);
       return;
@@ -107,7 +111,7 @@ class Updater extends EventEmitter {
   }
 
   async check(): Promise<UpdateStatus> {
-    if (process.env.PORTABLE_EXECUTABLE_DIR) {
+    if (Updater.isWinPortable()) {
       await this.checkPortable();
       return this.status;
     }
@@ -122,7 +126,7 @@ class Updater extends EventEmitter {
   }
 
   async download(): Promise<void> {
-    if (process.env.PORTABLE_EXECUTABLE_DIR) {
+    if (Updater.isWinPortable()) {
       if (this.status.state === 'available') await this.downloadPortable();
       return;
     }
@@ -130,7 +134,7 @@ class Updater extends EventEmitter {
   }
 
   install(): void {
-    if (process.env.PORTABLE_EXECUTABLE_DIR) {
+    if (Updater.isWinPortable()) {
       // The new file starts from the same folder, so it finds the same data folder.
       if (this.status.state === 'downloaded' && this.portableFile && fs.existsSync(this.portableFile)) {
         // A few seconds later, once this copy has let go of the single-instance lock.

@@ -18,7 +18,7 @@ export interface SourceProfile {
   hasHistory: boolean;
 }
 
-const BROWSERS: { browser: string; rel: string }[] = [
+const WIN_BROWSERS: { browser: string; rel: string }[] = [
   { browser: 'Google Chrome', rel: 'Google/Chrome/User Data' },
   { browser: 'Microsoft Edge', rel: 'Microsoft/Edge/User Data' },
   { browser: 'Brave', rel: 'BraveSoftware/Brave-Browser/User Data' },
@@ -26,10 +26,22 @@ const BROWSERS: { browser: string; rel: string }[] = [
   { browser: 'Chromium', rel: 'Chromium/User Data' },
 ];
 
+const LINUX_BROWSERS: { browser: string; rel: string }[] = [
+  { browser: 'Google Chrome', rel: 'google-chrome' },
+  { browser: 'Microsoft Edge', rel: 'microsoft-edge' },
+  { browser: 'Brave', rel: 'BraveSoftware/Brave-Browser' },
+  { browser: 'Vivaldi', rel: 'vivaldi' },
+  { browser: 'Chromium', rel: 'chromium' },
+];
+
 export function findProfiles(): SourceProfile[] {
-  const base = process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  const isLinux = process.platform === 'linux';
+  const base = isLinux
+    ? (process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'))
+    : (process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'));
+  const browsers = isLinux ? LINUX_BROWSERS : WIN_BROWSERS;
   const out: SourceProfile[] = [];
-  for (const b of BROWSERS) {
+  for (const b of browsers) {
     const root = path.join(base, b.rel);
     if (!fs.existsSync(root)) continue;
     let names: Record<string, { name?: string }> = {};
