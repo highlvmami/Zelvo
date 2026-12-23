@@ -30,8 +30,8 @@ function apply(): void {
 }
 
 export function initTaskbar(): void {
-  // Only the installed program has the taskbar button these belong to; profiles share it, so the main one writes them.
-  if (!app.isPackaged || currentProfile().id !== 'default') return;
+  // Windows-only Jump List / UserTasks; only the main installed profile writes them.
+  if (process.platform !== 'win32' || !app.isPackaged || currentProfile().id !== 'default') return;
   apply();
   settings.on('change', (key: string) => {
     if (key === 'general.language' || key === 'tabs.private' || key === '*') apply();

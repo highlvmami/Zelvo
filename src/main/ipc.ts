@@ -154,22 +154,41 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
   let lastCpu = os.cpus().map(c => ({ ...c.times }));
   let lastNet: { rx: number; tx: number; at: number } | null = null;
   let netSpeed = { down: 0, up: 0 };
-  const readNet = (): Promise<void> => new Promise(res => {
-    execFile('netstat', ['-e'], { windowsHide: true, timeout: 3000 }, (err, out) => {
-      if (!err) {
-        const m = /Bytes\s+(\d+)\s+(\d+)/i.exec(out);
-        if (m) {
-          const now = { rx: Number(m[1]), tx: Number(m[2]), at: Date.now() };
-          if (lastNet && now.at > lastNet.at) {
-            const dt = (now.at - lastNet.at) / 1000;
-            netSpeed = { down: Math.max(0, Math.round((now.rx - lastNet.rx) / dt)), up: Math.max(0, Math.round((now.tx - lastNet.tx) / dt)) };
+  const updateNetSpeed = (rx: number, tx: number) => {
+    const now = { rx, tx, at: Date.now() };
+    if (lastNet && now.at > lastNet.at) {
+      const dt = (now.at - lastNet.at) / 1000;
+      netSpeed = { down: Math.max(0, Math.round((now.rx - lastNet.rx) / dt)), up: Math.max(0, Math.round((now.tx - lastNet.tx) / dt)) };
+    }
+    lastNet = now;
+  };
+  const readNet = (): Promise<void> => {
+    if (process.platform === 'linux') {
+      return fs.promises.readFile('/proc/net/dev', 'utf8').then(out => {
+        let rx = 0;
+        let tx = 0;
+        for (const line of out.split('\n').slice(2)) {
+          const m = /^\s*([^:]+):\s*(.+)$/.exec(line);
+          if (!m || m[1].trim() === 'lo') continue;
+          const cols = m[2].trim().split(/\s+/);
+          if (cols.length >= 9) {
+            rx += Number(cols[0]) || 0;
+            tx += Number(cols[8]) || 0;
           }
-          lastNet = now;
         }
-      }
-      res();
+        updateNetSpeed(rx, tx);
+      }).catch(() => { /* ignore */ });
+    }
+    return new Promise(res => {
+      execFile('netstat', ['-e'], { windowsHide: true, timeout: 3000 }, (err, out) => {
+        if (!err) {
+          const m = /Bytes\s+(\d+)\s+(\d+)/i.exec(out);
+          if (m) updateNetSpeed(Number(m[1]), Number(m[2]));
+        }
+        res();
+      });
     });
-  });
+  };
   const diskUse = (): number => {
     try {
       const s = fs.statfsSync(path.parse(app.getPath('userData')).root);

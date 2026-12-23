@@ -20,7 +20,9 @@
     "test": "node --test \"tests/*.test.ts\"",
     "icons": "node scripts/icons.mjs",
     "dist": "npm run build:prod && electron-builder --win --x64",
-    "release": "npm run build:prod && electron-builder --win --x64 --publish always"
+    "dist:linux": "npm run build:prod && electron-builder --linux AppImage --x64",
+    "release": "npm run build:prod && electron-builder --win --x64 --publish always",
+    "release:linux": "npm run build:prod && electron-builder --linux AppImage --x64 --publish always"
   },
   "build": {
     "appId": "io.github.highlvmami.zelvo",
@@ -65,6 +67,34 @@
     },
     "portable": {
       "artifactName": "Zelvo-Portable-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icons",
+      "category": "Network;WebBrowser;",
+      "mimeTypes": [
+        "text/html",
+        "text/xml",
+        "application/xhtml+xml",
+        "x-scheme-handler/http",
+        "x-scheme-handler/https"
+      ],
+      "desktop": {
+        "entry": {
+          "Name": "Zelvo",
+          "GenericName": "Web Browser",
+          "Comment": "Fast, private and deeply customizable desktop web browser",
+          "StartupWMClass": "Zelvo"
+        }
+      },
+      "artifactName": "Zelvo-${version}.${ext}"
     },
     "publish": [
       {
