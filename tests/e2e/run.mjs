@@ -50,7 +50,9 @@ async function page(part) {
     ws.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
   });
   const call = (...args) => run(`${part.includes('/ui/') ? 'zelvoUI' : 'zelvo'}.invoke(${args.map(a => JSON.stringify(a)).join(',')})`);
-  return { run, call };
+  const send = (method, params) => ws.send(JSON.stringify({ id: ++id, method, params }));
+  const on = (method, fn) => ws.addEventListener('message', m => { const d = JSON.parse(m.data); if (d.method === method) fn(d.params); });
+  return { run, call, send, on };
 }
 const UI = '/dist/ui/index.html';
 
@@ -84,6 +86,10 @@ const server = http.createServer((q, r) => {
   if (q.url === '/simge.svg') {
     r.setHeader('content-type', 'image/svg+xml');
     return r.end('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="red"/></svg>');
+  }
+  if (q.url === '/tablo') {
+    r.setHeader('content-type', 'text/html; charset=utf-8');
+    return r.end('<title>Tablo</title><table><thead><tr><th id="ad">Ad</th><th id="fiyat">Fiyat</th></tr></thead><tbody><tr><td>Çilek</td><td>1.250,50 TL</td></tr><tr><td>Elma</td><td>90 TL</td></tr><tr><td>Çay</td><td></td></tr><tr><td>Erik</td><td>700 TL</td></tr></tbody></table>');
   }
   if (q.url.startsWith('/giris')) r.setHeader('set-cookie', 'hesap=' + q.url.slice(7) + '; Max-Age=9999; Path=/');
   r.setHeader('content-type', 'text/html; charset=utf-8');
@@ -168,6 +174,120 @@ const tests = {
     await who('a2', 'hesap=ikinci');
     await ui.call('settings.set', 'tabs.isolated', '');
     await who('a3', 'hesap=ilk');
+  },
+  'search filters: the open results change with them': async () => {
+    const ui = await page(UI);
+    await ui.call('nav.goNewTab', site + 'arama');
+    const p = await page(site + 'arama');
+    // Google itself is not asked: its address is answered here.
+    const asked = [];
+    p.on('Fetch.requestPaused', e => {
+      if (e.resourceType === 'Document') asked.push(e.request.url);
+      p.send('Fetch.fulfillRequest', { requestId: e.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/html; charset=utf-8' }], body: Buffer.from('<title>s</title><div id="search"><a href="https://tr.ornek.com/x"><h3 id="bir">Bir</h3></a><a href="https://baska.com/"><h3 id="iki">İki</h3></a></div>').toString('base64') });
+    });
+    p.send('Fetch.enable', { patterns: [{ urlPattern: 'https://*google.com/*' }] });
+    const q = async want => until('the search ' + want, () => { const u = asked.length && new URL(asked.at(-1)); return u && u.hostname + ' ' + u.searchParams.get('q') + ' ' + (u.searchParams.get('tbs') ?? '') === want; });
+    const click = sel => ui.run(`document.querySelector('#searchbar ${sel}').click()`);
+    await ui.call('settings.set', 'search.lessonSites', 'a.com, b.com');
+    await ui.call('settings.set', 'search.workSites', 'c.com, d.com');
+    await ui.call('nav.go', 'kedi');
+    await q('www.google.com kedi ');
+    await until('the filter bar', () => ui.run(`!document.getElementById('searchbar').hidden`));
+    await click('[data-mode="lesson"]');
+    await q('www.google.com kedi (site:a.com OR site:b.com) ');
+    await click('[data-mode="work"]');
+    await q('www.google.com kedi (site:c.com OR site:d.com) ');
+    await ui.call('settings.set', 'search.time', 'w');
+    await q('www.google.com kedi (site:c.com OR site:d.com) qdr:w');
+    await ui.call('search.site', 'c.com');
+    await q('www.google.com kedi site:c.com qdr:w');
+    await until('the site on the bar', () => ui.run(`document.querySelector('#searchbar [data-site]')?.textContent.includes('c.com')`));
+    await click('[data-site]');
+    await q('www.google.com kedi (site:c.com OR site:d.com) qdr:w');
+    await until('the clear button', () => ui.run(`!!document.querySelector('#searchbar [data-clear]')`));
+    await click('[data-clear]');
+    await q('www.google.com kedi ');
+    await click('[data-mode="academic"]');
+    await q('scholar.google.com kedi ');
+    await until('the bar on Scholar', () => ui.run(`document.querySelector('#searchbar .on')?.dataset.mode === 'academic' && !document.getElementById('searchbar').hidden`));
+    await click('[data-mode="none"]');
+    await q('www.google.com kedi ');
+    const star = id => p.run(`getComputedStyle(document.getElementById('${id}'), '::before').content`);
+    await until('the page', async () => (await star('bir')) === 'none');
+    await ui.call('settings.set', 'search.favorites', 'ornek.com');
+    await until('a star', async () => (await star('bir')).includes('★'));
+    assert.equal(await star('iki'), 'none');
+    await ui.call('settings.set', 'search.favorites', '');
+    await until('no star', async () => (await star('bir')) === 'none');
+    const n = asked.length;
+    await sleep(500);
+    assert.equal(asked.length, n);
+    for (const k of ['search.lessonSites', 'search.workSites']) await (await page('zelvo://settings')).call('settings.reset', k);
+    await ui.call('action', 'tab.close');
+    assert.equal(await until('no bar', () => ui.run(`document.getElementById('searchbar').hidden`)), true);
+  },
+  'own data: tags, notes, history by site, the search for everything': async () => {
+    const ui = await page(UI);
+    const s = await page('zelvo://settings');
+    const [b] = await s.call('bookmarks.list', '');
+    await s.call('bookmarks.update', b.id, { tags: ['okul', ' #Okul', 'ödev'] });
+    await s.call('bookmarks.add', 'https://etiketsiz.ornek/', 'Etiketsiz');
+    const note = await s.call('notes.create', 'Alışveriş\nçilek al');
+    await ui.call('nav.goNewTab', 'zelvo://bookmarks/');
+    const p = await page('zelvo://bookmarks');
+    const rows = () => p.run(`document.querySelectorAll('.list-row').length`);
+    await until('both bookmarks', async () => (await rows()) === 2);
+    await p.run(`document.querySelector('.tagrow [data-tag="okul"]').click()`);
+    assert.equal(await rows(), 1);
+    await ui.call('action', 'tab.close');
+    const find = async (q, only) => (await ui.call('command.search', q, false, only)).found.map(f => f.kind + ':' + f.title);
+    assert.deepEqual(await find('CILEK', ''), ['note:Alışveriş']);
+    assert.deepEqual(await find('odev', 'bookmark'), ['bookmark:' + b.title]);
+    assert.deepEqual(await find('', 'note'), ['note:Alışveriş']);
+    assert.ok((await find('deneme', 'history')).length >= 1);
+    await ui.call('settings.set', 'privacy.shareMode', true);
+    assert.deepEqual(await find('CILEK', 'note'), []);
+    await ui.call('settings.set', 'privacy.shareMode', false);
+    const list = (...a) => s.call('history.list', '', 0, ...a);
+    const all = await list(0, 0, '');
+    assert.ok(all.length > 0);
+    assert.ok((await list(0, 0, '127.0.0.1')).every(e => e.url.includes('127.0.0.1')));
+    assert.deepEqual(await list(0, 0, '0.0.1'.slice(2) + '.yok'), []);
+    assert.deepEqual(await list(Date.now() + 1000, 0, ''), []);
+    assert.deepEqual(await list(0, 1000, ''), []);
+    await ui.call('nav.goNewTab', 'zelvo://notes/#' + note.id);
+    const n = await page('zelvo://notes');
+    await until('the note', async () => (await n.run(`document.querySelector('#body').value`)).includes('çilek'));
+    await ui.call('action', 'tab.close');
+  },
+  'tables: search, sort, and back as it was': async () => {
+    const ui = await page(UI);
+    await ui.call('nav.goNewTab', site + 'tablo');
+    const p = await page(site + 'tablo');
+    await until('the table', () => p.run(`document.readyState === 'complete' && !!document.querySelector('table')`));
+    const rows = () => p.run(`[...document.querySelectorAll('tbody tr')].filter(r => getComputedStyle(r).display !== 'none').map(r => r.cells[0].textContent).join()`);
+    const is = want => until('rows ' + want, async () => (await rows()) === want);
+    const bar = async on => {
+      await ui.call('action', 'page.tableFilter');
+      await until('the bar ' + on, async () => (await p.run(`document.querySelector('table').previousElementSibling?.tagName === 'DIV'`)) === on);
+    };
+    await bar(true);
+    const click = id => p.run(`document.getElementById('${id}').click()`);
+    p.send('Input.insertText', { text: 'c' });
+    await is('Çilek,Çay');
+    await click('fiyat');
+    await is('Çilek,Çay');
+    await bar(false);
+    await is('Çilek,Elma,Çay,Erik');
+    await bar(true);
+    await click('fiyat');
+    await is('Elma,Erik,Çilek,Çay');
+    await click('fiyat');
+    await is('Çilek,Erik,Elma,Çay');
+    await click('fiyat');
+    await is('Çilek,Elma,Çay,Erik');
+    await bar(false);
+    await ui.call('action', 'tab.close');
   },
   'a mail link opens the mail service': async () => {
     const ui = await page(UI);

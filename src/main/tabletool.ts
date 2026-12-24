@@ -92,7 +92,7 @@ export async function tableTool(wc: WebContents, tr: boolean, at?: { x: number; 
     };
     const click = e => {
       const c = e.target.closest('th, td');
-      if (!e.isTrusted || !c || c.parentNode !== head) return;
+      if (!c || c.parentNode !== head) return;
       e.preventDefault(); e.stopPropagation();
       sort(c.cellIndex);
     };
