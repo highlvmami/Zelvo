@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseFilterList, shouldBlock, siteOf } from '../src/shared/filters.ts';
+import { buildGoogleUrl, refilterGoogle, searchAgain } from '../src/shared/search.ts';
 
 const LIST = `[Adblock Plus 2.0]
 ! comment
@@ -34,4 +35,36 @@ test('siteOf', () => {
   assert.equal(siteOf('www.bbc.co.uk'), 'bbc.co.uk');
   assert.equal(siteOf('a.b.example.com'), 'example.com');
   assert.equal(siteOf('hurriyet.com.tr'), 'hurriyet.com.tr');
+});
+
+test('changing a filter searches again without the old one', () => {
+  const f = { mode: 'none' as const, lessonSites: ['a.com', 'b.com'], workSites: ['c.com', 'd.com'], codeSites: [], custom: {}, blacklist: [], filetype: 'any', time: 'any' as const };
+  const q = (u: string | null) => new URL(u!).searchParams.get('q');
+  const school = buildGoogleUrl('kedi', { ...f, mode: 'lesson' });
+  assert.equal(q(searchAgain('https://www.google.com/search?q=kedi&sei=x', { ...f, mode: 'lesson' }, ['search.mode'])), 'kedi (site:a.com OR site:b.com)');
+  assert.equal(q(searchAgain(school, { ...f, mode: 'work' }, ['search.mode'])), 'kedi (site:c.com OR site:d.com)');
+  assert.equal(q(searchAgain(school, f, ['search.mode'])), 'kedi');
+  assert.equal(searchAgain(school, { ...f, mode: 'lesson' }, ['search.mode']), null);
+  assert.equal(searchAgain('https://ornek.com/search?q=kedi', { ...f, mode: 'lesson' }, ['search.mode']), null);
+  // File type: replaced, taken off, and left alone when the user typed it and changed something else.
+  assert.equal(q(searchAgain('https://www.google.com/search?q=kedi+filetype:pdf', { ...f, filetype: 'docx' }, ['search.filetype'])), 'kedi filetype:docx');
+  assert.equal(q(searchAgain('https://www.google.com/search?q=kedi+filetype:pdf', f, ['search.filetype'])), 'kedi');
+  assert.equal(q(searchAgain('https://www.google.com/search?q=kedi+filetype:pdf', { ...f, mode: 'lesson' }, ['search.mode'])), 'kedi filetype:pdf (site:a.com OR site:b.com)');
+  const week = 'https://www.google.com/search?q=kedi&tbs=qdr:w';
+  assert.equal(new URL(searchAgain(week, f, ['search.time'])!).searchParams.has('tbs'), false);
+  assert.equal(new URL(searchAgain(week, { ...f, mode: 'lesson' }, ['search.mode'])!).searchParams.get('tbs'), 'qdr:w');
+  // Scholar and shopping, there and back.
+  const scholar = searchAgain(week, { ...f, mode: 'academic' }, ['search.mode'])!;
+  assert.match(scholar, /^https:\/\/scholar\.google\.com\/scholar\?q=kedi$/);
+  assert.match(searchAgain(scholar, f, ['search.mode'])!, /^https:\/\/www\.google\.com\/search\?q=kedi$/);
+  assert.match(searchAgain('https://www.google.com/search?q=kedi&udm=28', f, ['search.mode'])!, /\?q=kedi$/);
+});
+
+test('filters of another mode do not pile up on reload', () => {
+  const f = { lessonSites: ['a.com', 'b.com'], workSites: ['c.com', 'd.com'] };
+  const school = buildGoogleUrl('kedi', { ...f, mode: 'lesson' });
+  assert.equal(new URL(refilterGoogle(school, { ...f, mode: 'work' })!).searchParams.get('q'), 'kedi (site:c.com OR site:d.com)');
+  assert.equal(new URL(refilterGoogle(school, { ...f, mode: 'none' })!).searchParams.get('q'), 'kedi');
+  assert.equal(refilterGoogle(school, { ...f, mode: 'lesson' }), null);
+  assert.equal(refilterGoogle('https://www.google.com/search?q=kedi+site:a.com', { ...f, mode: 'none' }), null);
 });

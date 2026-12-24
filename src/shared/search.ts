@@ -139,6 +139,52 @@ export function buildGoogleUrl(query: string, f?: Partial<SearchFilters>): strin
   return 'https://www.google.com/search?' + params.toString();
 }
 
+/** Takes the site groups of all modes back out of a query: left in, they would pile up when the mode changes. */
+function withoutModes(q: string, f: Partial<SearchFilters>): string {
+  const lists = [f.lessonSites, f.workSites, f.codeSites, ...Object.values(f.custom ?? {})];
+  // A single "site:x" may be the user's own, so only whole groups are recognised.
+  const groups = lists.filter(l => l && l.length > 1).map(l => siteGroup(l!));
+  for (const g of groups) q = q.split(g).join(' ');
+  return q.replace(/\s+/g, ' ').trim();
+}
+
+const PARAM_OF: Record<string, string> = { 'search.lang': 'lr', 'search.country': 'cr', 'search.time': 'tbs', 'search.dateFrom': 'tbs', 'search.dateTo': 'tbs' };
+
+/**
+ * The same search again after filters were changed in Zelvo (`changed`: their setting keys), from a Google or
+ * Scholar results page. What was picked on Google itself stays. Null when the page is no search or nothing changes.
+ */
+export function searchAgain(raw: string, f: Partial<SearchFilters>, changed: string[]): string | null {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  const scholar = u.hostname === 'scholar.google.com' && u.pathname === '/scholar';
+  if (!scholar && !(/^(www\.)?google\.[a-z.]+$/.test(u.hostname) && u.pathname === '/search')) return null;
+  const has = (k: string) => changed.includes(k);
+  let q = withoutModes(u.searchParams.get('q') ?? '', f);
+  // What is still switched on is added again below.
+  q = q.split(' ').filter(w => !(w === 'filetype:' + f.filetype || (has('search.filetype') && /^filetype:\w+$/i.test(w))
+    || (/^-site:/.test(w) && (has('search.blacklist') || has('search.blacklistEnabled') || f.blacklist?.includes(w.slice(6)))))).join(' ');
+  if (!q) return null;
+  const next = new URL(buildGoogleUrl(q, f));
+  if (!scholar && next.pathname === '/search') {
+    const dropped = new Set(changed.map(k => PARAM_OF[k]));
+    for (const k of ['lr', 'cr', 'tbs', 'udm', 'tbm']) {
+      const v = u.searchParams.get(k);
+      if (!v || next.searchParams.has(k) || dropped.has(k)) continue;
+      // Leaving the shopping mode, whose address Google rewrites to udm=28.
+      if (has('search.mode') && ((k === 'tbm' && v === 'shop') || (k === 'udm' && v === '28'))) continue;
+      if (k === 'udm' && next.searchParams.has('tbm')) continue;
+      next.searchParams.set(k, v);
+    }
+  }
+  const same = u.hostname === next.hostname && ['q', 'lr', 'cr', 'tbs', 'udm', 'tbm', 'as_ylo', 'as_yhi'].every(k => (u.searchParams.get(k) ?? '') === (next.searchParams.get(k) ?? ''));
+  return same ? null : next.toString();
+}
+
 /**
  * A search typed into Google's own results page: adds the active filters the same way the address bar does.
  * Returns null when nothing is to be added (already filtered, other kind of search, or no filters on).
@@ -151,7 +197,12 @@ export function refilterGoogle(raw: string, f: Partial<SearchFilters>): string |
     return null;
   }
   if (!/^(www\.)?google\.[a-z.]+$/.test(u.hostname) || u.pathname !== '/search') return null;
-  const q = (u.searchParams.get('q') ?? '').trim();
+  const typed = (u.searchParams.get('q') ?? '').trim();
+  const q0 = withoutModes(typed, f);
+  const mine = f.mode && f.mode !== 'none' ? siteGroup((f.mode === 'lesson' ? f.lessonSites : f.mode === 'work' ? f.workSites : f.mode === 'code' ? f.codeSites : f.custom?.[f.mode.slice(2)]) ?? []) : '';
+  // Groups of another mode are taken out; the current one may stay where it is.
+  const stale = q0 !== typed && !(mine && typed.includes(mine) && withoutModes(typed.replace(mine, ' '), f) === typed.replace(mine, ' ').replace(/\s+/g, ' ').trim());
+  const q = stale ? q0 : typed;
   if (!q || u.searchParams.has('tbm') || u.searchParams.has('udm')) return null;
   const built = new URL(buildGoogleUrl(q, f));
   if (built.hostname !== u.hostname && built.hostname !== 'www.google.com') return null;
@@ -160,6 +211,10 @@ export function refilterGoogle(raw: string, f: Partial<SearchFilters>): string |
   const ops = bq.startsWith(q) ? bq.slice(q.length).trim() : '';
   if (ops && q.includes(ops)) return null;
   let changed = false;
+  if (stale) {
+    u.searchParams.set('q', q);
+    changed = true;
+  }
   if (ops) {
     u.searchParams.set('q', bq);
     changed = true;

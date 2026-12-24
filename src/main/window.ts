@@ -9,6 +9,7 @@ import { searches } from './searches';
 import fs from 'node:fs';
 import path from 'node:path';
 import { adblock } from './adblock';
+import { SET_KEYS, filtersFromSettings, searchAgain } from '../shared/search';
 import { lock } from './lock';
 import { PanelManager } from './panel';
 import { focus } from './focus';
@@ -648,6 +649,20 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     wc.on('focus', () => popup.kind !== 'switcher' && popup.kind !== 'save' && popup.hide());
     wc.on('before-input-event', (_e, input) => input.key === 'Escape' && popup.hide());
   };
+  // A filter changed while results are on screen: the same search runs again with it.
+  const filterKeys = new Set<string>();
+  listen(settings, 'change', (key: string) => {
+    if (![...SET_KEYS, 'search.blacklist', 'search.blacklistEnabled'].includes(key)) return;
+    if (!filterKeys.size) setTimeout(() => {
+      const keys = [...filterKeys];
+      filterKeys.clear();
+      if (win.isDestroyed() || lock.locked) return;
+      const wc = tabs.activeContents();
+      const url = wc && searchAgain(wc.getURL(), filtersFromSettings(settings.all()), keys);
+      if (url) tabs.navigate(url);
+    }, 50);
+    filterKeys.add(key);
+  });
   tabs.onPeek = (url, priv, part) => openPeek(win, url, priv ? PRIVATE_PARTITION : part, u => tabs.create(u, { private: priv }), hidden);
   tabs.onPageReady = wc => {
     resetForcedDark(wc);
