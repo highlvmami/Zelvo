@@ -80,7 +80,7 @@ export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => 
   const list = root.querySelector<HTMLElement>('.list')!;
   root.querySelector('.ic-k')!.innerHTML = icon('search', 18);
   // B1: where to look. Tab moves to the next one.
-  const SCOPES: [string, string, string][] = [['', 'Her yer', 'Everywhere'], ['tab', 'Sekmeler', 'Tabs'], ['bookmark', 'Yer imleri', 'Bookmarks'], ['history', 'Geçmiş', 'History'], ['page', 'Sayfa içerikleri', 'Page contents'], ['note', 'Notlar', 'Notes'], ['download', 'İndirilenler', 'Downloads'], ['reading', 'Okuma listesi', 'Reading list']];
+  const SCOPES: [string, string, string][] = [['', 'Her yer', 'Everywhere'], ['tab', 'Sekmeler', 'Tabs'], ['bookmark', 'Yer imleri', 'Bookmarks'], ['history', 'Geçmiş', 'History'], ['page', 'Sayfa içi', 'Page text'], ['note', 'Notlar', 'Notes'], ['download', 'İndirilenler', 'Downloads'], ['reading', 'Okuma listesi', 'Reading list']];
   const OWN_ICONS: Record<OwnHit['kind'], string> = { bookmark: 'star', history: 'clock', page: 'file', note: 'note', download: 'download', reading: 'marker' };
   let scope = '';
   const scopes = document.createElement('div');

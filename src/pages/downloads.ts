@@ -15,7 +15,7 @@ const SIZES: [string, string, number, number][] = [['10 MB\'tan küçük', 'Unde
 const AGES: [string, string, number][] = [['Bugün', 'Today', 0], ['Son 7 gün', 'Last 7 days', 6], ['Son 30 gün', 'Last 30 days', 29], ['Son 1 yıl', 'Last year', 364]];
 const filters = document.createElement('div');
 filters.className = 'filters';
-filters.innerHTML = '<select id="kind"></select><select id="size"></select><select id="age"></select><span class="u"></span>';
+filters.innerHTML = '<select id="kind"></select><select id="size"></select><select id="age"></select><span class="u" style="flex:1"></span>';
 const [kindBox, sizeBox, ageBox] = [...filters.querySelectorAll('select')];
 filters.addEventListener('change', render);
 function fits(d: DownloadInfo): boolean {
@@ -84,7 +84,7 @@ const resumeAll = document.createElement('button');
 for (const [b, what] of [[pauseAll, 'pause'], [resumeAll, 'resume']] as const) {
   b.className = 'btn';
   b.addEventListener('click', () => api.invoke('downloads.all', what));
-  list.before(b, ' ');
+  filters.append(b);
 }
 list.before(filters);
 onSettings(() => {
@@ -98,6 +98,7 @@ onSettings(() => {
   fill(sizeBox, tr ? 'Her boyut' : 'Any size', SIZES.map(s => s[tr ? 0 : 1]));
   fill(ageBox, tr ? 'Tüm zamanlar' : 'All time', AGES.map(a => a[tr ? 0 : 1]));
   pauseAll.textContent = tr ? 'Tümünü duraklat' : 'Pause all';
+  q.placeholder = tr ? 'İndirilenlerde ara' : 'Search downloads';
   resumeAll.textContent = tr ? 'Tümünü sürdür' : 'Resume all';
 });
 

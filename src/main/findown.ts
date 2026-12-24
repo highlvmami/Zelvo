@@ -29,7 +29,7 @@ export function findOwn(query: string, only: string, sharing: boolean): OwnHit[]
   };
   if (want('note')) take(notes.list(), n => wordsIn(q, n.body), n => {
     const lines = n.body.trim().split('\n');
-    const line = lines.find(l => q && wordsIn(q.split(/\s+/)[0], l)) ?? lines[1] ?? '';
+    const line = lines.slice(1).find(l => q && wordsIn(q.split(/\s+/)[0], l)) ?? lines[1] ?? '';
     return { kind: 'note', title: lines[0].slice(0, 200), sub: line.slice(0, 200), open: 'zelvo://notes/#' + n.id };
   });
   if (want('download')) take(downloads.list(), d => wordsIn(q, d.filename, d.url), d => ({ kind: 'download', title: d.filename, sub: day(d.startedAt) + ' · ' + d.url.slice(0, 200), open: d.state === 'completed' ? d.id : '' }));

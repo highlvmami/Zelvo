@@ -46,6 +46,12 @@ Tanıtımdaki örnek sayfalar Vikipedi'dendir (CC BY-SA).
 
 ### Özellikler (şu an çalışanlar)
 
+**v2.6**
+- Google sonuçlarının üstünde filtre çubuğu; filtre değişince arama kendiliğinden yenilenir, aranan sitelerin dışından gelenler gizlenir (video ve görsel kutuları hariç)
+- Sonuca sağ tık: yalnızca bu sitede ara, bir daha gösterme, öne çıkar
+- Ctrl+K ile notlarda, indirilenlerde ve okuma listesinde de arama; geçmişte tarih ve site, indirmelerde tür, boyut ve tarih filtresi; yer imlerine etiket
+- Sayfadaki tablolarda arama, sıralama ve satır süzme
+
 **v2.5**
 
 - Siteyi masaüstü simgesiyle ayrı pencerede uygulama gibi kurma (bu pencerede şifre doldurma ve okuma modu gibi tarayıcı araçları yoktur)
@@ -313,6 +319,12 @@ See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/scr
 ![Zelvo tour](docs/tour.gif)
 
 ### Features (working today)
+
+**v2.6**
+- Filter bar above Google results; changing a filter searches again, and results from outside the searched sites are hidden (video and image boxes excepted)
+- Right-click a result: search only this site, never show it again, highlight it
+- Ctrl+K also searches notes, downloads and the reading list; history filters by date and site, downloads by kind, size and date; bookmark tags
+- Search, sort and filter rows in tables on web pages
 
 **v2.5**
 

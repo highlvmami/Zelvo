@@ -1,6 +1,19 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v2.6.0 — Arama ve filtreleme (25.12.2026)
+----------------------------------------------------
+- Düzeltildi: arama filtreleri çalışmıyor gibi görünüyordu. Sonuçlar açıkken Okul/İş modu, tarih, dosya türü, dil ya da ülke değiştirilince sayfa yenilenmiyordu; yenileyince de eski filtre aramada kalıyordu. Artık filtre seçince aynı arama hemen yeniden yapılır.
+- Aranan sitelerin dışından gelenler gizlenir: site listesi uzun olunca Google listeye tam uymuyor, başka siteleri de gösteriyor. Zelvo bunları sayfadan kaldırır, kaç tane olduğunu yazar; "Göster" ile geri gelirler. Video ve görsel kutularına dokunulmaz, orada liste dışı siteler çıkabilir.
+- Filtre çubuğu: Google ve Scholar sonuçlarının üstünde mod, tarih, dosya türü, dil ve ülke tek tıkla değişir. Ayarlar → Arama'dan kapatılır.
+- Sonuca sağ tık: "Yalnızca bu sitede ara", "Bir daha gösterme" ve "Öne çıkar". Öne çıkan sitelerin sonuçları yıldız ve renkle işaretlenir, sıraları değişmez.
+- Ctrl+K artık notlarda, indirilenlerde ve okuma listesinde de arar. Üstteki düğmelerle (ya da Tab tuşuyla) tek bir yerde aranabilir.
+- Geçmiş: tarih aralığı ve site filtresi. İndirmeler: tür, boyut ve tarih filtresi, seçilen dosyaların toplam boyutu.
+- Yer imlerine etiket: yer imini düzenle, etiketleri virgülle yaz. Etikete tıklayınca liste süzülür. HTML dosyasına aktarırken etiketler de gider.
+- Tablolarda arama, sıralama ve süzme: tabloya sağ tık → "Tabloda ara, sırala, süz". Başlığa tıklayınca sıralar; kapatınca tablo eski hâline döner. Birleşik hücreli tabloda sıralama kapalıdır.
+- Sınırlar: Google sayfasının yapısını değiştirirse gizleme ve öne çıkarma çalışmayabilir. Adını yazmadığı sitelerin sonuçları olduğu gibi kalır.
+- Denenemedi: sağ tık menülerinin ve filtre çubuğu menülerinin ekrandaki görünümü.
+
 v2.5.0 — Site uygulamaları, ikinci hesap ve PDF araçları (22.12.2026)
 ----------------------------------------------------
 - Siteyi uygulama gibi kurma: ⋮ → Site uygulamaları → "Bu siteyi uygulama olarak kur". Masaüstüne (istersen Başlat menüsüne) sitenin simgesi gelir; site sekmesiz, kendi penceresinde açılır. Aynı menüden kaldırılır.
