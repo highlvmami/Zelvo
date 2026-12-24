@@ -3,6 +3,7 @@ import { t, type StringKey } from '../shared/i18n';
 import { applyBackground, applyTheme } from '../shared/background';
 import { safeCss } from '../shared/looks';
 import type { Lang, SettingsValues } from '../shared/settings';
+import { SEARCH_CHOICES, isResults, parseCustomModes, siteOfSearch } from '../shared/search';
 import type { Bookmark, Suggestion, TabGroup, TabsSnapshot, TabState, UpdateStatus } from '../shared/types';
 import { setupOverlays } from './overlays';
 import { play, type Sound } from './sounds';
@@ -364,7 +365,46 @@ $('insecure-close').addEventListener('click', () => {
   renderInsecure();
 });
 
+/** A1: the search filters as a bar over Google and Scholar results. */
+let searchBarHtml = '';
+function renderSearchBar(): void {
+  const url = activeTab()?.url ?? '';
+  const bar = $('searchbar');
+  const show = settings['search.bar'] !== false && isResults(url);
+  if (bar.hidden === show) bar.hidden = !show;
+  if (!show) return;
+  const i = lang === 'tr' ? 1 : 2;
+  const mode = String(settings['search.mode'] || 'none');
+  const modes: [string, string, string][] = [['none', 'Genel', 'General'], ['lesson', 'Okul', 'School'], ['work', 'İş', 'Work'], ['code', 'Kod', 'Code'], ['shopping', 'Alışveriş', 'Shopping'], ['academic', 'Akademik', 'Academic'],
+    ...Object.keys(parseCustomModes(settings['search.custom'])).map(n => ['c:' + n, n, n] as [string, string, string])];
+  const range = settings['search.dateFrom'] || settings['search.dateTo'];
+  // Scholar has no country filter and only filters by year.
+  const keys = Object.keys(SEARCH_CHOICES).filter(k => mode !== 'academic' || !['search.country', 'search.time'].includes(k));
+  const site = siteOfSearch(url);
+  const picks = keys.map(k => {
+    const v = String(settings[k] || 'any');
+    const own = k === 'search.time' && range ? `${settings['search.dateFrom'] || '…'} – ${settings['search.dateTo'] || '…'}` : '';
+    return `<button data-pick="${k}" class="${own || v !== 'any' ? 'on' : ''}">${esc(own || (SEARCH_CHOICES[k].find(x => x[0] === v) ?? SEARCH_CHOICES[k][0])[i])} ▾</button>`;
+  }).join('');
+  const any = mode !== 'none' || range || keys.some(k => settings[k] && settings[k] !== 'any');
+  const html = modes.map(m => `<button data-mode="${esc(m[0])}" class="${m[0] === mode ? 'on' : ''}">${esc(m[i])}</button>`).join('') + '<span class="sep"></span>' + picks
+    + (site ? `<button data-site class="on" title="${lang === 'tr' ? 'Bütün sitelerde ara' : 'Search all sites'}">${esc(site)} ✕</button>` : '')
+    + (any ? `<span class="sep"></span><button data-clear>${lang === 'tr' ? 'Temizle' : 'Clear'}</button>` : '');
+  if (html !== searchBarHtml) bar.innerHTML = searchBarHtml = html;
+}
+$('searchbar').addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('button');
+  if (!b) return;
+  if (b.dataset.mode) api.invoke('settings.set', 'search.mode', b.dataset.mode);
+  else if (b.dataset.pick) {
+    const r = rectOf(b);
+    api.invoke('search.pick', b.dataset.pick, r.left, r.bottom + 2);
+  } else if ('site' in b.dataset) api.invoke('search.site', '');
+  else api.invoke('search.clear');
+});
+
 function renderTabs(): void {
+  renderSearchBar();
   const born = noticeTabs();
   renderInsecure();
   const sb = $('btn-space');

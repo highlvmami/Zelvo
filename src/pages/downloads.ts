@@ -1,5 +1,6 @@
 import { api, boot, onSettings, onEvent, settings, lang, L, esc, $, formatBytes, dayLabel } from './common';
 import { icon } from '../shared/icons';
+import { DOWNLOAD_KINDS, kindOf } from '../shared/downloadkind';
 import type { DownloadInfo } from '../shared/types';
 
 $('.sicon').innerHTML = icon('search');
@@ -7,6 +8,30 @@ const list = $('#list');
 const q = $<HTMLInputElement>('#q');
 let items: DownloadInfo[] = [];
 const hashes = new Map<string, string>();
+
+// B3: kind, size and date.
+const MB = 1024 * 1024;
+const SIZES: [string, string, number, number][] = [['10 MB\'tan küçük', 'Under 10 MB', 0, 10], ['10 – 100 MB', '10 – 100 MB', 10, 100], ['100 MB – 1 GB', '100 MB – 1 GB', 100, 1024], ['1 GB\'tan büyük', 'Over 1 GB', 1024, Infinity]];
+const AGES: [string, string, number][] = [['Bugün', 'Today', 0], ['Son 7 gün', 'Last 7 days', 6], ['Son 30 gün', 'Last 30 days', 29], ['Son 1 yıl', 'Last year', 364]];
+const filters = document.createElement('div');
+filters.className = 'filters';
+filters.innerHTML = '<select id="kind"></select><select id="size"></select><select id="age"></select><span class="u"></span>';
+const [kindBox, sizeBox, ageBox] = [...filters.querySelectorAll('select')];
+filters.addEventListener('change', render);
+function fits(d: DownloadInfo): boolean {
+  if (kindBox.value && kindOf(d.filename) !== Number(kindBox.value)) return false;
+  if (sizeBox.value) {
+    const s = SIZES[Number(sizeBox.value)];
+    const mb = (d.total || d.received) / MB;
+    if (mb < s[2] || mb >= s[3]) return false;
+  }
+  if (ageBox.value) {
+    const from = new Date();
+    from.setDate(from.getDate() - AGES[Number(ageBox.value)][2]);
+    if (d.startedAt < from.setHours(0, 0, 0, 0)) return false;
+  }
+  return true;
+}
 
 function stateText(d: DownloadInfo): string {
   switch (d.state) {
@@ -23,9 +48,11 @@ function stateText(d: DownloadInfo): string {
 
 function render(): void {
   const f = q.value.trim().toLowerCase();
-  const rows = items.filter(d => !f || d.filename.toLowerCase().includes(f) || d.url.toLowerCase().includes(f));
+  const rows = items.filter(d => !f || d.filename.toLowerCase().includes(f) || d.url.toLowerCase().includes(f)).filter(fits);
+  const narrowed = !!(f || kindBox.value || sizeBox.value || ageBox.value);
+  filters.querySelector('.u')!.textContent = narrowed && rows.length ? `${rows.length} ${lang === 'tr' ? 'dosya' : 'files'} · ${formatBytes(rows.reduce((n, d) => n + (d.total || d.received), 0))}` : '';
   if (!rows.length) {
-    list.innerHTML = `<div class="empty">${esc(L(f ? 'noResults' : 'empty'))}</div>`;
+    list.innerHTML = `<div class="empty">${esc(L(narrowed ? 'noResults' : 'empty'))}</div>`;
     return;
   }
   let lastDay = '';
@@ -59,8 +86,17 @@ for (const [b, what] of [[pauseAll, 'pause'], [resumeAll, 'resume']] as const) {
   b.addEventListener('click', () => api.invoke('downloads.all', what));
   list.before(b, ' ');
 }
+list.before(filters);
 onSettings(() => {
   const tr = settings['general.language'] !== 'en';
+  const fill = (box: HTMLSelectElement, all: string, names: string[]) => {
+    const old = box.value;
+    box.innerHTML = `<option value="">${all}</option>` + names.map((n, i) => `<option value="${i}">${esc(n)}</option>`).join('');
+    box.value = old;
+  };
+  fill(kindBox, tr ? 'Tüm türler' : 'All kinds', [...DOWNLOAD_KINDS.map(k => k[tr ? 0 : 1])]);
+  fill(sizeBox, tr ? 'Her boyut' : 'Any size', SIZES.map(s => s[tr ? 0 : 1]));
+  fill(ageBox, tr ? 'Tüm zamanlar' : 'All time', AGES.map(a => a[tr ? 0 : 1]));
   pauseAll.textContent = tr ? 'Tümünü duraklat' : 'Pause all';
   resumeAll.textContent = tr ? 'Tümünü sürdür' : 'Resume all';
 });

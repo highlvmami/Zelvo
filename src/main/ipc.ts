@@ -44,6 +44,8 @@ import { listProfiles, currentProfile, createProfile, renameProfile, openProfile
 import { stats } from './stats';
 import { focus } from './focus';
 import { notes } from './notes';
+import { findOwn } from './findown';
+import { wordsIn } from '../shared/words';
 import { panelApps } from './panel';
 import { copyImage, getHandoff, saveImage } from './pagetools';
 import { fulltext } from './fulltext';
@@ -57,12 +59,11 @@ import { bookmarks } from './bookmarks';
 import { downloads } from './downloads';
 import { updater } from './updater';
 import { addCustom, addFolder, listBuiltin, listCustom, removeCustom } from './backgrounds';
-import { parseCustomModes } from '../shared/search';
 import { searches } from './searches';
 import { SETTINGS, CATEGORIES, searchSettings, type Lang } from '../shared/settings';
 import type { Rect, Suggestion } from '../shared/types';
 import { resolveInput, googleSearchUrl } from '../shared/url';
-import { filtersFromSettings, parseSets, saveSet, describeFilters, SET_KEYS, SEARCH_LANGS, SEARCH_COUNTRIES } from '../shared/search';
+import { filtersFromSettings, parseCustomModes, parseSets, saveSet, describeFilters, splitList, SEARCH_CHOICES, SET_KEYS, SEARCH_LANGS, SEARCH_COUNTRIES } from '../shared/search';
 import { quickAnswer } from '../shared/calc';
 import { escHtml } from './popup';
 import { mediaState, mediaToggle, mediaSeek } from './media';
@@ -438,6 +439,21 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'nav.go': (input: unknown) => tabs.navigate(str(input)),
     'nav.goNewTab': (input: unknown) => tabs.create(resolveInput(str(input), filtersFromSettings(settings.all())).url, { afterId: tabs.active()?.id }),
     'clipboard.write': (text: unknown) => clipboard.writeText(str(text, 10000)),
+    // A1: the filter bar over a results page.
+    'search.pick': (key: unknown, x: unknown, y: unknown) => {
+      const values = SEARCH_CHOICES[str(key, 40)];
+      if (!values) return;
+      const tr = settings.get('general.language') === 'tr';
+      Menu.buildFromTemplate([
+        ...values.map(([v, a, b]) => ({ label: tr ? a : b, type: 'radio' as const, checked: settings.get(str(key)) === v, click: () => {
+          if (key === 'search.time') for (const k of ['search.dateFrom', 'search.dateTo']) if (settings.get(k)) settings.reset(k);
+          settings.set(str(key), v);
+        } })),
+        ...(key === 'search.time' ? [{ type: 'separator' as const }, { label: tr ? 'İki tarih arası…' : 'Date range…', click: () => void tabs.create('zelvo://settings/#search/search.dateFrom') }] : []),
+      ]).popup({ window: win, x: Math.round(num(x)), y: Math.round(num(y)) });
+    },
+    'search.site': (host: unknown) => tabs.onResultSite?.('only', splitList(str(host, 300))[0] ?? ''),
+    'search.clear': () => { for (const k of SET_KEYS) settings.reset(k); },
     'search.menu': (x: unknown, y: unknown) => {
       const tr = settings.get('general.language') === 'tr';
       const radio = (key: string, values: [string, string, string][]) => values.map(([v, a, b]) => ({ label: tr ? a : b, type: 'radio' as const, checked: settings.get(key) === v, click: () => settings.set(key, v) }));
@@ -445,11 +461,11 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
         { label: tr ? 'Arama modu' : 'Search mode', enabled: false },
         ...radio('search.mode', [...Object.keys(parseCustomModes(settings.get('search.custom'))).map(n => [`c:${n}`, n, n] as [string, string, string]), ['none', 'Genel', 'General'], ['lesson', 'Okul', 'School'], ['work', 'İş', 'Work'], ['code', 'Kod', 'Code'], ['shopping', 'Alışveriş', 'Shopping'], ['academic', 'Akademik (Scholar)', 'Academic (Scholar)']]),
         { type: 'separator' },
-        { label: tr ? 'Tarih' : 'Date', submenu: radio('search.time', [['any', 'Herhangi bir zaman', 'Any time'], ['h', 'Son 1 saat', 'Past hour'], ['d', 'Son 24 saat', 'Past 24 hours'], ['w', 'Son 1 hafta', 'Past week'], ['m', 'Son 1 ay', 'Past month'], ['y', 'Son 1 yıl', 'Past year']]) },
+        { label: tr ? 'Tarih' : 'Date', submenu: radio('search.time', SEARCH_CHOICES['search.time']) },
         { label: tr ? 'İki tarih arası…' : 'Date range…', type: 'checkbox', checked: !!(settings.get('search.dateFrom') || settings.get('search.dateTo')), click: () => tabs.openInActiveOrNew('zelvo://settings/#search') },
         { label: tr ? 'Dil' : 'Language', submenu: radio('search.lang', SEARCH_LANGS) },
         { label: tr ? 'Ülke' : 'Country', submenu: radio('search.country', SEARCH_COUNTRIES) },
-        { label: tr ? 'Dosya türü' : 'File type', submenu: radio('search.filetype', [['any', 'Tümü', 'All'], ['pdf', 'PDF', 'PDF'], ['docx', 'Word', 'Word'], ['pptx', 'PowerPoint', 'PowerPoint'], ['xlsx', 'Excel', 'Excel'], ['txt', 'Metin', 'Text']]) },
+        { label: tr ? 'Dosya türü' : 'File type', submenu: radio('search.filetype', SEARCH_CHOICES['search.filetype']) },
         { type: 'separator' },
         { label: tr ? 'Filtre setleri' : 'Filter sets', submenu: [
           ...parseSets(settings.get('search.sets')).map(set => ({ label: set.name.replace(/&/g, '&&'), click: () => { for (const k of SET_KEYS) settings.set(k, set.values[k]); } })),
@@ -559,6 +575,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
           it('PDF olarak kaydet…', 'Save as PDF…', 'page.savePdf'),
           it('Ekran görüntüsü: görünen alan', 'Screenshot: visible area', 'page.screenshot'),
           it('Ekran görüntüsü: tüm sayfa', 'Screenshot: full page', 'page.screenshotFull', 'Ctrl+Shift+X'),
+          it('Tabloda ara, sırala, süz', 'Search, sort and filter table', 'page.tableFilter'),
           it('Tabloyu CSV olarak kaydet', 'Save table as CSV', 'page.table'),
           it('Telefona gönder (QR kod)', 'Send to phone (QR code)', 'page.qr'),
           line,
@@ -687,14 +704,16 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       const t = tabs.active();
       if (t) tabs.setMedia(t.id, { speed: typeof speed === 'number' ? speed : undefined, volume: typeof volume === 'number' ? volume : undefined });
     },
-    'command.search': (q: unknown, onlyTabs: unknown) => {
+    'command.search': (q: unknown, onlyTabs: unknown, only: unknown) => {
+      const found = findOwn(str(q, 300), str(only, 20), settings.get<boolean>('privacy.shareMode'));
+      if (only) return { tabs: only === 'tab' ? tabs.allStates().filter(x => wordsIn(str(q, 300), x.title, x.url)).slice(0, 100).map(x => ({ id: x.id, title: x.title, url: x.url, private: x.private })) : [], items: [], pages: [], settings: [], found };
       const query = str(q, 300).trim();
       const lq = query.toLocaleLowerCase('tr');
       const lang = settings.get<Lang>('general.language');
       // S2: the tab search lists every tab, in every workspace.
       const tabsHit = (onlyTabs ? tabs.allStates() : tabs.snapshot().tabs).filter(x => !lq || x.title.toLocaleLowerCase('tr').includes(lq) || x.url.toLowerCase().includes(lq)).slice(0, onlyTabs ? 100 : 8)
         .map(x => ({ id: x.id, title: x.title, url: x.url, private: x.private }));
-      if (!query || onlyTabs) return { tabs: tabsHit, items: [], pages: [], settings: [] };
+      if (!query || onlyTabs) return { tabs: tabsHit, items: [], pages: [], settings: [], found: [] };
       const items: Suggestion[] = [];
       const seen = new Set<string>();
       // D3: nothing from the past is listed while the screen is shared.
@@ -704,7 +723,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       for (const h of sharing ? [] : history.suggest(lq, 6)) if (!seen.has(h.url)) { seen.add(h.url); items.push({ type: 'history', url: h.url, title: h.title }); }
       const pages = !sharing && query.length >= 3 ? fulltext.search(query, 6).filter(p => !seen.has(p.url)) : [];
       const sets = query.length >= 2 ? searchSettings(query, lang).slice(0, 5).map(d => ({ key: d.key, label: d[lang].label, category: d.category, ...(d.type === 'boolean' ? { on: settings.get<boolean>(d.key) } : {}) })) : [];
-      return { tabs: tabsHit, items, pages, settings: sets };
+      return { tabs: tabsHit, items, pages, settings: sets, found };
     },
     'nav.open': (url: unknown, newTab: unknown) => {
       const u = str(url);
@@ -752,7 +771,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       removeCustom(str(id, 200));
       if (settings.get('background.custom') === id) settings.set('background.custom', '');
     },
-    'history.list': (q: unknown, offset: unknown, day: unknown) => history.list(str(q, 500), num(offset), 200, day ? num(day) : 0),
+    'history.list': (q: unknown, offset: unknown, from: unknown, to: unknown, site: unknown) => history.list(str(q, 500), num(offset), 200, num(from), num(to), str(site, 300)),
     'searches.top': () => searches.top(60),
     'searches.remove': (q: unknown) => searches.remove(str(q, 300)),
     'searches.clear': () => searches.clear(),

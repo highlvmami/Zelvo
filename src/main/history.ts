@@ -12,6 +12,16 @@ interface HistoryData {
 const MAX_ENTRIES = 100_000;
 const DAY = 86_400_000;
 
+/** Whether the address belongs to the site or one of its subdomains. */
+export function onSite(url: string, site: string): boolean {
+  try {
+    const host = new URL(url).hostname;
+    return host === site || host.endsWith('.' + site);
+  } catch {
+    return false;
+  }
+}
+
 class HistoryService {
   private store!: JsonStore<HistoryData>;
 
@@ -55,16 +65,16 @@ class HistoryService {
     }
   }
 
-  /** `day` (a time within it) narrows the list to that calendar day. */
-  list(query = '', offset = 0, limit = 200, day = 0): HistoryEntry[] {
-    const from = day ? new Date(day).setHours(0, 0, 0, 0) : 0;
+  /** B2: `from` and `to` (ms, 0 for open) and `site` narrow the list; a site takes its subdomains with it. */
+  list(query = '', offset = 0, limit = 200, from = 0, to = 0, site = ''): HistoryEntry[] {
     const q = query.trim().toLowerCase();
     const out: HistoryEntry[] = [];
     const entries = this.store.get().entries;
     let skipped = 0;
     for (let i = entries.length - 1; i >= 0 && out.length < limit; i--) {
       const e = entries[i];
-      if (from && (e.visitedAt < from || e.visitedAt >= from + DAY)) continue;
+      if (e.visitedAt < from || (to && e.visitedAt >= to)) continue;
+      if (site && !onSite(e.url, site)) continue;
       if (q && !e.title.toLowerCase().includes(q) && !e.url.toLowerCase().includes(q)) continue;
       if (skipped++ < offset) continue;
       out.push(e);

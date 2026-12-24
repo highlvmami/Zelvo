@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { app } from 'electron';
 import { JsonStore } from './store';
+import { cleanTags } from '../shared/bookmarkhtml';
 import type { Bookmark } from '../shared/types';
 
 class BookmarkService extends EventEmitter {
@@ -15,7 +16,7 @@ class BookmarkService extends EventEmitter {
   list(query = ''): Bookmark[] {
     const q = query.trim().toLowerCase();
     const all = this.store.get();
-    return q ? all.filter(b => b.title.toLowerCase().includes(q) || b.url.toLowerCase().includes(q)) : [...all];
+    return q ? all.filter(b => b.title.toLowerCase().includes(q) || b.url.toLowerCase().includes(q) || b.tags?.some(t => t.toLocaleLowerCase('tr').includes(q.replace(/^#/, '')))) : [...all];
   }
 
   find(url: string): Bookmark | undefined {
@@ -31,13 +32,14 @@ class BookmarkService extends EventEmitter {
     return b;
   }
 
-  update(id: string, patch: Partial<Pick<Bookmark, 'title' | 'url' | 'folder'>>): void {
+  update(id: string, patch: Partial<Pick<Bookmark, 'title' | 'url' | 'folder' | 'tags'>>): void {
     this.store.update(d => {
       const b = d.find(x => x.id === id);
       if (!b) return;
       if (typeof patch.title === 'string') b.title = patch.title.slice(0, 500);
       if (typeof patch.url === 'string') b.url = patch.url.slice(0, 4096);
       if (typeof patch.folder === 'string') b.folder = patch.folder.slice(0, 200);
+      if (Array.isArray(patch.tags)) b.tags = cleanTags(patch.tags);
     });
     this.emit('change');
   }
@@ -66,13 +68,13 @@ class BookmarkService extends EventEmitter {
   }
 
   /** Import many at once (used by Chrome import in a later phase). */
-  addMany(items: { url: string; title: string; folder?: string }[]): number {
+  addMany(items: { url: string; title: string; folder?: string; tags?: string[] }[]): number {
     let n = 0;
     const have = new Set(this.store.get().map(b => b.url));
     for (const it of items) {
       if (!have.has(it.url)) {
         have.add(it.url);
-        this.store.get().push({ id: crypto.randomUUID(), url: it.url, title: it.title || it.url, folder: it.folder ?? '', createdAt: Date.now() });
+        this.store.get().push({ id: crypto.randomUUID(), url: it.url, title: it.title || it.url, folder: it.folder ?? '', ...(it.tags?.length ? { tags: cleanTags(it.tags) } : {}), createdAt: Date.now() });
         n++;
       }
     }

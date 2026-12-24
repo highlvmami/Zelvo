@@ -9,7 +9,7 @@ import { searches } from './searches';
 import fs from 'node:fs';
 import path from 'node:path';
 import { adblock } from './adblock';
-import { SET_KEYS, filtersFromSettings, searchAgain } from '../shared/search';
+import { SET_KEYS, filtersFromSettings, onlySite, searchAgain, splitList } from '../shared/search';
 import { lock } from './lock';
 import { PanelManager } from './panel';
 import { focus } from './focus';
@@ -20,7 +20,8 @@ import { JsonStore } from './store';
 import { Popup, escHtml } from './popup';
 import { openPeek } from './peek';
 import { autoScroll, unlockSelection, magnifier, cinema, videoSpeed, volumeBoost } from './pagetweaks';
-import { styleExtras, linkStatus, rightWheel } from './pageextras';
+import { tableTool } from './tabletool';
+import { favorites, styleExtras, linkStatus, rightWheel } from './pageextras';
 import { readingList } from './readinglist';
 import { versionChanged } from './whatsnew';
 import { fillForm } from './forms';
@@ -245,7 +246,10 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     const r = await extras.saveTable(win, wc, at);
     if (r !== 'cancel') toast(r === 'saved' ? (tr() ? 'Tablo kaydedildi.' : 'Table saved.') : (tr() ? 'Bu sayfada tablo bulunamadı.' : 'No table on this page.'));
   };
-  tabs.onTable = table;
+  const filterTable = async (wc: Electron.WebContents, at?: { x: number; y: number }) => {
+    if ((await tableTool(wc, tr(), at)) === 'none') toast(tr() ? 'Bu sayfada tablo bulunamadı.' : 'No table on this page.');
+  };
+  tabs.onTable = (wc, at, save) => void (save ? table(wc, at) : filterTable(wc, at));
   tabs.onLimit = (max, blocked) => toast(blocked
     ? (tr() ? `Sekme sınırı (${max}) dolu; yeni sekme açılmadı.` : `Tab limit (${max}) reached; no new tab was opened.`)
     : (tr() ? `${max} sekme sınırını geçtin.` : `You are past the limit of ${max} tabs.`));
@@ -387,6 +391,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'tab.search': ui.focus(); send('ui:command', 'tabs'); break;
       case 'ui.command': if (settings.get<boolean>('general.commandBar')) { ui.focus(); send('ui:command'); } break;
       case 'app.lock': extras.relock(); lock.lockNow(); break;
+      case 'page.tableFilter': if (tabs.activeContents()) void filterTable(tabs.activeContents()!); break;
       case 'page.table': if (tabs.activeContents()) table(tabs.activeContents()!); break;
       case 'page.cite': {
         const c = tabs.activeContents();
@@ -649,9 +654,24 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
     wc.on('focus', () => popup.kind !== 'switcher' && popup.kind !== 'save' && popup.hide());
     wc.on('before-input-event', (_e, input) => input.key === 'Escape' && popup.hide());
   };
+  tabs.onResultSite = (what, host) => {
+    if (what === 'only') {
+      const url = onlySite(tabs.activeContents()?.getURL() ?? '', host, filtersFromSettings(settings.all()));
+      if (url) tabs.navigate(url);
+      return;
+    }
+    const key = what === 'hide' ? 'search.blacklist' : 'search.favorites';
+    const list = splitList(settings.get(key));
+    const has = list.includes(host);
+    if (what === 'hide') settings.set('search.blacklistEnabled', true);
+    settings.set(key, (has && what === 'star' ? list.filter(x => x !== host) : has ? list : [...list, host]).join(', '));
+    toast(what === 'hide' ? (tr() ? `${host} artık aramalarda çıkmaz. Ayarlar → Arama'dan geri alabilirsin.` : `${host} is now left out of searches. Undo it in Settings → Search.`)
+      : has ? (tr() ? `${host} artık öne çıkarılmıyor.` : `${host} is no longer highlighted.`) : (tr() ? `${host} sonuçları öne çıkarılıyor.` : `Results from ${host} are highlighted.`));
+  };
   // A filter changed while results are on screen: the same search runs again with it.
   const filterKeys = new Set<string>();
   listen(settings, 'change', (key: string) => {
+    if (key === 'search.favorites') for (const wc of tabs.allContents()) void favorites(wc, true);
     if (![...SET_KEYS, 'search.blacklist', 'search.blacklistEnabled'].includes(key)) return;
     if (!filterKeys.size) setTimeout(() => {
       const keys = [...filterKeys];

@@ -12,10 +12,13 @@ interface CmdResult {
   items: Suggestion[];
   pages: { url: string; title: string; snippet: string }[];
   settings: { key: string; label: string; category: string; on?: boolean }[];
+  found: OwnHit[];
 }
 
+interface OwnHit { kind: 'bookmark' | 'history' | 'page' | 'note' | 'download' | 'reading'; title: string; sub: string; open: string }
+
 interface Row {
-  kind: 'action' | 'tab' | 'url' | 'page' | 'setting' | 'search';
+  kind: 'note' | 'download' | 'reading' | 'bookmark' | 'history' | 'action' | 'tab' | 'url' | 'page' | 'setting' | 'search';
   icon: string;
   title: string;
   sub: string;
@@ -30,6 +33,7 @@ const COMMANDS: { id: string; icon: string; tr: string; en: string; keys?: strin
   { id: 'page.copyCode', icon: 'lock', tr: 'İki adımlı giriş kodunu kopyala', en: 'Copy the two-step code' },
   { id: 'open.pdftools', icon: 'file', tr: 'PDF birleştir, böl, döndür', en: 'Merge, split, rotate PDFs' },
   { id: 'open.cards', icon: 'file', tr: 'Bilgi kartları', en: 'Study cards' },
+  { id: 'page.tableFilter', icon: 'filter', tr: 'Tabloda ara, sırala, süz', en: 'Search, sort and filter table' },
   { id: 'page.table', icon: 'download', tr: 'Tabloyu CSV olarak kaydet', en: 'Save table as CSV' },
   { id: 'open.shortcuts', icon: 'info', tr: 'Kısayol listesi (yazdır)', en: 'Shortcut list (print)' },
   { id: 'ui.share', icon: 'incognito', tr: 'Ekran paylaşımı modu', en: 'Screen sharing mode', keys: 'Ctrl+Shift+H' },
@@ -75,6 +79,26 @@ export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => 
   const input = root.querySelector<HTMLInputElement>('input')!;
   const list = root.querySelector<HTMLElement>('.list')!;
   root.querySelector('.ic-k')!.innerHTML = icon('search', 18);
+  // B1: where to look. Tab moves to the next one.
+  const SCOPES: [string, string, string][] = [['', 'Her yer', 'Everywhere'], ['tab', 'Sekmeler', 'Tabs'], ['bookmark', 'Yer imleri', 'Bookmarks'], ['history', 'Geçmiş', 'History'], ['page', 'Sayfa içerikleri', 'Page contents'], ['note', 'Notlar', 'Notes'], ['download', 'İndirilenler', 'Downloads'], ['reading', 'Okuma listesi', 'Reading list']];
+  const OWN_ICONS: Record<OwnHit['kind'], string> = { bookmark: 'star', history: 'clock', page: 'file', note: 'note', download: 'download', reading: 'marker' };
+  let scope = '';
+  const scopes = document.createElement('div');
+  scopes.className = 'scopes';
+  list.before(scopes);
+  const drawScopes = () => {
+    scopes.innerHTML = SCOPES.map(s => `<button data-scope="${s[0]}" class="${s[0] === scope ? 'on' : ''}">${esc(s[getLang() === 'tr' ? 1 : 2])}</button>`).join('');
+  };
+  scopes.addEventListener('mousedown', e => {
+    e.preventDefault();
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-scope]');
+    if (b) setScope(b.dataset.scope!);
+  });
+  const setScope = (s: string) => {
+    scope = s;
+    drawScopes();
+    update();
+  };
   let rows: Row[] = [];
   let sel = 0;
   let seq = 0;
@@ -96,7 +120,8 @@ export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => 
     const tr = getLang() === 'tr';
     const heads: Record<Row['kind'], string> = {
       search: tr ? 'Ara' : 'Search', tab: tr ? 'Açık sekmeler' : 'Open tabs', action: tr ? 'Komutlar' : 'Commands',
-      url: tr ? 'Yer imleri ve geçmiş' : 'Bookmarks and history', page: tr ? 'Sayfa içeriğinde' : 'In page content', setting: tr ? 'Ayarlar' : 'Settings',
+      url: tr ? 'Yer imleri ve geçmiş' : 'Bookmarks and history', note: tr ? 'Notlar' : 'Notes', download: tr ? 'İndirilenler' : 'Downloads', reading: tr ? 'Okuma listesi' : 'Reading list',
+      bookmark: tr ? 'Yer imleri' : 'Bookmarks', history: tr ? 'Geçmiş' : 'History', page: tr ? 'Sayfa içeriğinde' : 'In page content', setting: tr ? 'Ayarlar' : 'Settings',
     };
     list.innerHTML = rows.map((r, i) => {
       const head = r.kind !== lastKind ? `<div class="head">${esc(heads[r.kind])}</div>` : '';
@@ -111,23 +136,26 @@ export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => 
     const q = input.value.trim();
     const my = ++seq;
     const lang = getLang();
-    const res = await api.invoke<CmdResult>('command.search', q, onlyTabs);
+    const res = await api.invoke<CmdResult>('command.search', q, onlyTabs, scope);
     if (my !== seq || !res) return;
     const fq = fold(q);
     const out: Row[] = [];
-    if (q && !onlyTabs) {
+    if (q && !onlyTabs && !scope) {
       out.push({ kind: 'search', icon: 'search', title: q, sub: lang === 'tr' ? 'Google\'da ara veya adrese git' : 'Search Google or go to address', run: nt => api.invoke(nt ? 'nav.goNewTab' : 'nav.go', q) });
     }
     for (const t of res.tabs) {
       out.push({ kind: 'tab', icon: t.private ? 'incognito' : 'tabs', title: t.title || t.url, sub: t.url, run: () => api.invoke('tabs.activate', t.id) });
     }
-    const cmds = onlyTabs ? [] : COMMANDS.filter(c => !fq || fold(c[lang]).includes(fq) || c.id.includes(fq)).slice(0, q ? 6 : COMMANDS.length);
+    const cmds = onlyTabs || scope ? [] : COMMANDS.filter(c => !fq || fold(c[lang]).includes(fq) || c.id.includes(fq)).slice(0, q ? 6 : COMMANDS.length);
     for (const c of cmds) out.push({ kind: 'action', icon: c.icon, title: c[lang], sub: c.keys ?? '', run: () => api.invoke('action', c.id) });
     for (const it of res.items) {
       out.push({ kind: 'url', icon: it.type === 'bookmark' ? 'star' : 'clock', title: it.title, sub: it.url, run: nt => api.invoke('nav.open', it.url, nt) });
     }
     for (const p of res.pages) {
       out.push({ kind: 'page', icon: 'file', title: p.title, sub: p.snippet, run: nt => api.invoke('nav.open', p.url, nt) });
+    }
+    for (const f of res.found) {
+      out.push({ kind: f.kind, icon: OWN_ICONS[f.kind], title: f.title, sub: f.sub, run: nt => f.kind !== 'download' ? api.invoke('nav.open', f.open, nt || f.kind === 'note') : f.open ? api.invoke('downloads.open', f.open) : api.invoke('action', 'open.downloads') });
     }
     for (const s of res.settings) {
       out.push({ kind: 'setting', icon: 'menu', title: s.label, sub: s.key, on: s.on, run: () => api.invoke('nav.open', `zelvo://settings/#${s.category}/${encodeURIComponent(s.key)}`, true) });
@@ -149,6 +177,11 @@ export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => 
     if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(rows.length - 1, sel + 1); draw(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); draw(); }
     else if (e.key === 'Enter') { e.preventDefault(); runRow(sel, e.ctrlKey || e.altKey); }
+    else if (e.key === 'Tab' && !onlyTabs) {
+      e.preventDefault();
+      const i = SCOPES.findIndex(s => s[0] === scope);
+      setScope(SCOPES[(i + (e.shiftKey ? SCOPES.length - 1 : 1)) % SCOPES.length][0]);
+    }
     else if (e.key === 'Escape') { e.preventDefault(); close(); }
     else if (e.key === 'k' && e.ctrlKey) { e.preventDefault(); close(); }
   });
@@ -172,6 +205,9 @@ export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => 
 
   const openCommand = (mode?: string) => {
     onlyTabs = mode === 'tabs';
+    scope = '';
+    scopes.hidden = onlyTabs;
+    drawScopes();
     if (open) {
       update();
       input.select();
@@ -181,7 +217,7 @@ export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => 
     freeze();
     root.hidden = false;
     input.value = '';
-    input.placeholder = onlyTabs ? (getLang() === 'tr' ? 'Açık sekmelerde ara…' : 'Search open tabs…') : getLang() === 'tr' ? 'Sekme, yer imi, geçmiş, ayar veya komut ara…' : 'Search tabs, bookmarks, history, settings or commands…';
+    input.placeholder = onlyTabs ? (getLang() === 'tr' ? 'Açık sekmelerde ara…' : 'Search open tabs…') : getLang() === 'tr' ? 'Her yerde ara: sekme, yer imi, geçmiş, not, indirilen, ayar, komut…' : 'Search everywhere: tabs, bookmarks, history, notes, downloads, settings, commands…';
     input.focus();
     update();
   };

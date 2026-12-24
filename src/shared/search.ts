@@ -33,6 +33,14 @@ export const SEARCH_COUNTRIES: [string, string, string][] = [
   ['FR', 'Fransa', 'France'], ['ES', 'İspanya', 'Spain'], ['IT', 'İtalya', 'Italy'], ['AZ', 'Azerbaycan', 'Azerbaijan'], ['JP', 'Japonya', 'Japan'],
 ];
 
+/** The values offered in the filter menu and the filter bar: value, Turkish, English. */
+export const SEARCH_CHOICES: Record<string, [string, string, string][]> = {
+  'search.time': [['any', 'Herhangi bir zaman', 'Any time'], ['h', 'Son 1 saat', 'Past hour'], ['d', 'Son 24 saat', 'Past 24 hours'], ['w', 'Son 1 hafta', 'Past week'], ['m', 'Son 1 ay', 'Past month'], ['y', 'Son 1 yıl', 'Past year']],
+  'search.filetype': [['any', 'Tüm türler', 'Any type'], ['pdf', 'PDF', 'PDF'], ['docx', 'Word', 'Word'], ['pptx', 'PowerPoint', 'PowerPoint'], ['xlsx', 'Excel', 'Excel'], ['txt', 'Metin', 'Text']],
+  'search.lang': SEARCH_LANGS,
+  'search.country': SEARCH_COUNTRIES,
+};
+
 // F8: named filter sets, stored as JSON in the setting `search.sets`.
 export const SET_KEYS = ['search.mode', 'search.time', 'search.filetype', 'search.lang', 'search.country', 'search.dateFrom', 'search.dateTo'] as const;
 export interface FilterSetting { name: string; values: Record<string, string> }
@@ -113,15 +121,20 @@ function siteGroup(sites: string[]): string {
   return sites.length === 1 ? `site:${sites[0]}` : `(${sites.map(s => `site:${s}`).join(' OR ')})`;
 }
 
+const typedOps = (q: string, re: RegExp) => q.split(/\s+/).filter(w => re.test(w)).map(w => w.slice(w.indexOf(':') + 1).toLowerCase());
+
+/** Operators already in the query win over the filters. */
 export function buildGoogleUrl(query: string, f?: Partial<SearchFilters>): string {
   const parts = [query.trim()];
-  const mode = f?.mode ?? 'none';
+  const own = typedOps(parts[0], /^site:./i);
+  const mode = own.length && !['shopping', 'academic'].includes(f?.mode ?? '') ? 'none' : f?.mode ?? 'none';
   if (mode === 'lesson' && f?.lessonSites?.length) parts.push(siteGroup(f.lessonSites));
   if (mode === 'code' && f?.codeSites?.length) parts.push(siteGroup(f.codeSites));
   if (mode === 'work' && f?.workSites?.length) parts.push(siteGroup(f.workSites));
   if (mode.startsWith('c:') && f?.custom?.[mode.slice(2)]?.length) parts.push(siteGroup(f.custom[mode.slice(2)]));
-  if (f?.filetype && f.filetype !== 'any') parts.push(`filetype:${f.filetype}`);
-  for (const b of f?.blacklist ?? []) parts.push(`-site:${b}`);
+  if (f?.filetype && f.filetype !== 'any' && !typedOps(parts[0], /^filetype:./i).length) parts.push(`filetype:${f.filetype}`);
+  const without = typedOps(parts[0], /^-site:./i);
+  for (const b of f?.blacklist ?? []) if (!own.includes(b) && !without.includes(b)) parts.push(`-site:${b}`);
   const params = new URLSearchParams({ q: parts.filter(Boolean).join(' ') });
   if (f?.lang && f.lang !== 'any') params.set('lr', 'lang_' + f.lang);
   const from = isDate(f?.dateFrom) ? f.dateFrom : '';
@@ -165,8 +178,10 @@ export function searchAgain(raw: string, f: Partial<SearchFilters>, changed: str
   if (!scholar && !(/^(www\.)?google\.[a-z.]+$/.test(u.hostname) && u.pathname === '/search')) return null;
   const has = (k: string) => changed.includes(k);
   let q = withoutModes(u.searchParams.get('q') ?? '', f);
+  // A mode of one site looks like the user's own "site:x"; it goes only when the mode itself was changed.
+  const single = has('search.mode') ? [f.lessonSites, f.workSites, f.codeSites, ...Object.values(f.custom ?? {})].filter(l => l?.length === 1).map(l => 'site:' + l![0]) : [];
   // What is still switched on is added again below.
-  q = q.split(' ').filter(w => !(w === 'filetype:' + f.filetype || (has('search.filetype') && /^filetype:\w+$/i.test(w))
+  q = q.split(' ').filter(w => !(single.includes(w) || w === 'filetype:' + f.filetype || (has('search.filetype') && /^filetype:\w+$/i.test(w))
     || (/^-site:/.test(w) && (has('search.blacklist') || has('search.blacklistEnabled') || f.blacklist?.includes(w.slice(6)))))).join(' ');
   if (!q) return null;
   const next = new URL(buildGoogleUrl(q, f));
@@ -183,6 +198,50 @@ export function searchAgain(raw: string, f: Partial<SearchFilters>, changed: str
   }
   const same = u.hostname === next.hostname && ['q', 'lr', 'cr', 'tbs', 'udm', 'tbm', 'as_ylo', 'as_yhi'].every(k => (u.searchParams.get(k) ?? '') === (next.searchParams.get(k) ?? ''));
   return same ? null : next.toString();
+}
+
+/** The host a result on a Google or Scholar page leads to; '' for anything else. */
+export function resultHost(page: string, link: string): string {
+  if (!isResults(page)) return '';
+  try {
+    let u = new URL(link);
+    if (/^(www\.)?google\./.test(u.hostname) && u.pathname === '/url') u = new URL(u.searchParams.get('q') || u.searchParams.get('url') || '');
+    if (!/^https?:$/.test(u.protocol) || /(^|\.)(google|googleusercontent|gstatic)\.[a-z.]+$/.test(u.hostname)) return '';
+    return u.hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+export function isResults(raw: string): boolean {
+  return /^https:\/\/((www\.)?google\.[a-z.]+\/search|scholar\.google\.com\/scholar)\?(.*&)?q=[^&]/.test(raw);
+}
+
+/** The site a results page is narrowed to with a single "site:x", as put there by `onlySite`. */
+export function siteOfSearch(raw: string): string {
+  const own = isResults(raw) ? typedOps(new URL(raw).searchParams.get('q') ?? '', /^site:[^\s)]+$/i) : [];
+  return own.length === 1 && !/\(site:/.test(new URL(raw).searchParams.get('q') ?? '') ? own[0] : '';
+}
+
+/** The same search in one site only, or in all sites again when `host` is empty. */
+export function onlySite(raw: string, host: string, f: Partial<SearchFilters>): string | null {
+  if (!isResults(raw)) return null;
+  const u = new URL(raw);
+  const q = withoutModes(u.searchParams.get('q') ?? '', f).split(' ').filter(w => !/^site:/i.test(w) && w !== '-site:' + host).join(' ');
+  if (!q) return null;
+  u.searchParams.set('q', host ? `${q} site:${host}` : q);
+  // Scholar knows "site:" too. The page number belongs to the old list.
+  u.searchParams.delete('start');
+  return u.toString();
+}
+
+/** A4: style for the links of the chosen sites on a results page. */
+export function favoriteCss(sites: string[], accent: string): string {
+  if (!sites.length) return '';
+  const sel = sites.flatMap(s => [`[href*="://${s}/"]`, `[href*=".${s}/"]`, `[href*="%2F%2F${s}%2F"]`, `[href*=".${s}%2F"]`]).join(',');
+  const color = /^#[0-9a-f]{6}$/i.test(accent) ? accent : '#5b5fef';
+  return `:is(#search, #rso, #botstuff) a:is(${sel}) h3, .gs_rt a:is(${sel}) { background: ${color}33 !important; border-radius: 6px; box-shadow: 0 0 0 4px ${color}33; }
+:is(#search, #rso, #botstuff) a:is(${sel}) h3::before, .gs_rt a:is(${sel})::before { content: "★ "; color: ${color}; }`;
 }
 
 /**

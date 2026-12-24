@@ -108,4 +108,8 @@ window.addEventListener('beforeunload', flush);
   await boot();
   notes = await api.invoke<Note[]>('notes.list');
   render();
+  // Opened from the search for one note.
+  const wanted = () => notes.some(n => n.id === location.hash.slice(1)) && open(location.hash.slice(1));
+  wanted();
+  window.addEventListener('hashchange', wanted);
 })();

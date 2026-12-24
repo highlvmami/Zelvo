@@ -68,6 +68,7 @@ export interface Bookmark {
   url: string;
   title: string;
   folder: string;
+  tags?: string[];
   createdAt: number;
 }
 

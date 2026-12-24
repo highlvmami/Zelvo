@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseFilterList, shouldBlock, siteOf } from '../src/shared/filters.ts';
-import { buildGoogleUrl, refilterGoogle, searchAgain } from '../src/shared/search.ts';
+import { buildGoogleUrl, favoriteCss, onlySite, refilterGoogle, resultHost, searchAgain, siteOfSearch } from '../src/shared/search.ts';
 
 const LIST = `[Adblock Plus 2.0]
 ! comment
@@ -67,4 +67,29 @@ test('filters of another mode do not pile up on reload', () => {
   assert.equal(new URL(refilterGoogle(school, { ...f, mode: 'none' })!).searchParams.get('q'), 'kedi');
   assert.equal(refilterGoogle(school, { ...f, mode: 'lesson' }), null);
   assert.equal(refilterGoogle('https://www.google.com/search?q=kedi+site:a.com', { ...f, mode: 'none' }), null);
+});
+
+test('one site only, and back', () => {
+  const f = { mode: 'lesson' as const, lessonSites: ['a.com', 'b.com'], blacklist: ['c.com'], filetype: 'pdf' };
+  const q = (u: string | null) => new URL(u!).searchParams.get('q');
+  const page = buildGoogleUrl('kedi', f);
+  const one = onlySite(page, 'a.com', f)!;
+  assert.equal(q(one), 'kedi filetype:pdf -site:c.com site:a.com');
+  assert.equal(siteOfSearch(one), 'a.com');
+  assert.equal(siteOfSearch(page), '');
+  // The filters neither come back twice nor bring the other sites back.
+  assert.equal(refilterGoogle(one, f), null);
+  assert.equal(q(refilterGoogle(onlySite(one, '', f)!, f)), 'kedi filetype:pdf -site:c.com (site:a.com OR site:b.com)');
+  assert.equal(q(onlySite(one, 'c.com', f)), 'kedi filetype:pdf site:c.com');
+});
+
+test('site of a result', () => {
+  const page = 'https://www.google.com/search?q=kedi';
+  assert.equal(resultHost(page, 'https://www.ornek.com/a'), 'ornek.com');
+  assert.equal(resultHost(page, 'https://www.google.com/url?sa=t&url=https%3A%2F%2Ftr.ornek.com%2F'), 'tr.ornek.com');
+  assert.equal(resultHost(page, 'https://maps.google.com/x'), '');
+  assert.equal(resultHost(page, 'javascript:void 0'), '');
+  assert.equal(resultHost('https://ornek.com/', 'https://a.com/'), '');
+  assert.equal(favoriteCss([], '#000000'), '');
+  assert.match(favoriteCss(['a.com'], '#123456'), /\[href\*="\.a\.com\/"\]/);
 });

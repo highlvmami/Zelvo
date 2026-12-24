@@ -84,6 +84,7 @@ export const ACTION_LABELS: Record<string, [string, string]> = {
   'tool.qr': ['Sayfadaki QR kodu oku', 'Read the QR code on the page'],
   'open.badges': ['Rozetlerim', 'My badges'],
   'page.cite': ['Bu sayfadan kaynakça (APA)', 'Cite this page (APA)'],
+  'page.tableFilter': ['Tabloda ara, sırala, süz', 'Search, sort and filter table'],
   'page.table': ['Tabloyu CSV olarak kaydet', 'Save table as CSV'],
   'open.cite': ['Kaynakçam', 'My references'],
   'page.install': ['Bu siteyi uygulama olarak kur', 'Install this site as an app'],

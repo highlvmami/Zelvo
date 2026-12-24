@@ -9,6 +9,7 @@ let items: HistoryEntry[] = [];
 let loadingMore = false;
 let done = false;
 let contentMode = false;
+let loads = 0;
 interface PageHit { url: string; title: string; snippet: string; ts: number }
 let pageHits: PageHit[] = [];
 
@@ -40,7 +41,7 @@ function renderPages(): void {
 
 function render(): void {
   if (!items.length) {
-    list.innerHTML = `<div class="empty">${esc(L(q.value ? 'noResults' : 'empty'))}</div>`;
+    list.innerHTML = `<div class="empty">${esc(L(q.value || when.value || siteBox.value ? 'noResults' : 'empty'))}</div>`;
     return;
   }
   const groups = new Map<string, HistoryEntry[]>();
@@ -62,7 +63,9 @@ function render(): void {
 async function load(reset = true): Promise<void> {
   if (contentMode) {
     if (!reset) return;
-    pageHits = q.value.trim() ? await api.invoke<PageHit[]>('history.fulltext', q.value) : [];
+    const [from, to] = range();
+    const hits = q.value.trim() ? await api.invoke<PageHit[]>('history.fulltext', q.value) : [];
+    pageHits = hits.filter(h => h.ts >= from && (!to || h.ts < to) && (!site() || hostOf(h.url) === site() || hostOf(h.url).endsWith('.' + site())));
     done = true;
     return renderPages();
   }
@@ -70,20 +73,72 @@ async function load(reset = true): Promise<void> {
     items = [];
     done = false;
   }
-  const day = dayBox.value ? new Date(dayBox.value + 'T12:00').getTime() : 0;
-  const more = await api.invoke<HistoryEntry[]>('history.list', q.value, items.length, day);
+  const my = ++loads;
+  const [from, to] = range();
+  const more = await api.invoke<HistoryEntry[]>('history.list', q.value, items.length, from, to, site());
+  // A newer search has started meanwhile.
+  if (my !== loads) return;
   if (more.length < 200) done = true;
   items = items.concat(more);
   render();
 }
 
-// E4-E6: one day, the last hour, and the most visited sites.
+// B2: a time range and a site.
+const filters = document.createElement('div');
+filters.className = 'filters';
+filters.innerHTML = '<select id="when"></select><input type="date" id="from" hidden /><input type="date" id="to" hidden /><input id="site" list="sites" spellcheck="false" /><datalist id="sites"></datalist><button class="btn ghost" id="nofilter" hidden></button>';
+const when = filters.querySelector<HTMLSelectElement>('#when')!;
+const fromBox = filters.querySelector<HTMLInputElement>('#from')!;
+const toBox = filters.querySelector<HTMLInputElement>('#to')!;
+const siteBox = filters.querySelector<HTMLInputElement>('#site')!;
+const DAY = 86_400_000;
+/** Start (included) and end (left out) in ms; 0 for open. */
+function range(): [number, number] {
+  const today = new Date().setHours(0, 0, 0, 0);
+  // Counted in calendar days, so a clock change does not shift them.
+  const ago = (n: number) => new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() - n).getTime();
+  switch (when.value) {
+    case 'today': return [today, 0];
+    case 'yesterday': return [ago(1), today];
+    case 'week': return [ago(6), 0];
+    case 'month': return [ago(29), 0];
+    case 'own': return [fromBox.value ? new Date(fromBox.value + 'T00:00').getTime() : 0, toBox.value ? new Date(new Date(toBox.value + 'T12:00').getTime() + DAY).setHours(0, 0, 0, 0) : 0];
+    default: return [0, 0];
+  }
+}
+function site(): string {
+  return siteBox.value.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, '');
+}
+function filterChanged(): void {
+  fromBox.hidden = toBox.hidden = when.value !== 'own';
+  filters.querySelector<HTMLElement>('#nofilter')!.hidden = !when.value && !siteBox.value;
+  load();
+}
+when.addEventListener('change', filterChanged);
+for (const b of [fromBox, toBox]) b.addEventListener('change', filterChanged);
+siteBox.addEventListener('input', filterChanged);
+siteBox.addEventListener('focus', async () => {
+  const top = await api.invoke<{ url: string }[]>('history.top');
+  filters.querySelector('#sites')!.innerHTML = [...new Set(top.map(s => hostOf(s.url).replace(/^www\./, '')))].map(h => `<option value="${esc(h)}">`).join('');
+}, { once: true });
+filters.querySelector('#nofilter')!.addEventListener('click', () => {
+  when.value = siteBox.value = fromBox.value = toBox.value = '';
+  filterChanged();
+});
+onSettings(() => {
+  const tr = lang === 'tr';
+  const old = when.value;
+  when.innerHTML = [['', 'Tüm zamanlar', 'All time'], ['today', 'Bugün', 'Today'], ['yesterday', 'Dün', 'Yesterday'], ['week', 'Son 7 gün', 'Last 7 days'], ['month', 'Son 30 gün', 'Last 30 days'], ['own', 'Tarih aralığı…', 'Date range…']].map(o => `<option value="${o[0]}">${o[tr ? 1 : 2]}</option>`).join('');
+  when.value = old;
+  siteBox.placeholder = tr ? 'Site: youtube.com' : 'Site: youtube.com';
+  filters.querySelector('#nofilter')!.textContent = tr ? 'Filtreyi kaldır' : 'Remove filter';
+});
+
+// E5, E6: the last hour, and the most visited sites.
 const tools = document.createElement('div');
 tools.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px';
-tools.innerHTML = '<input type="date" id="day" class="btn" /><button class="btn" id="hour"></button><button class="btn" id="top"></button><button class="btn" id="srch"></button>';
-list.before(tools);
-const dayBox = tools.querySelector<HTMLInputElement>('#day')!;
-dayBox.addEventListener('change', () => load());
+tools.innerHTML = '<button class="btn" id="hour"></button><button class="btn" id="top"></button><button class="btn" id="srch"></button>';
+list.before(tools, filters);
 tools.querySelector('#hour')!.addEventListener('click', async () => {
   if (!confirm(lang === 'tr' ? 'Son 1 saatlik geçmiş silinsin mi?' : 'Delete the last hour of history?')) return;
   await api.invoke('history.clear', Date.now() - 3_600_000);

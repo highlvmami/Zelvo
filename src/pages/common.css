@@ -74,3 +74,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 :root[data-icons="color"] .ic[data-i="panel"], :root[data-icons="color"] .ic[data-i="filter"], :root[data-icons="color"] .ic[data-i="incognito"], :root[data-icons="color"] .ic[data-i="palette"], :root[data-icons="color"] .ic[data-i="tabs"] { color: #8b5cf6; }
 :root[data-icons="color"] .ic[data-i="camera"], :root[data-icons="color"] .ic[data-i="music"], :root[data-icons="color"] .ic[data-i="image"], :root[data-icons="color"] .ic[data-i="trash"] { color: #e11d48; }
 :root[data-icons="color"] .ic[data-i="file"], :root[data-icons="color"] .ic[data-i="cpu"], :root[data-icons="color"] .ic[data-i="chart"], :root[data-icons="color"] .ic[data-i="search"] { color: #0891b2; }
+
+/* ---- filters and tags (B2-B4) ---- */
+.filters, .tagrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.filters select, .filters input { height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+.tag { flex: none; padding: 1px 8px; border: 0; border-radius: 999px; background: color-mix(in srgb, var(--accent) 14%, transparent); font-size: 12px; cursor: pointer; }
+.tagrow small { opacity: .7; }

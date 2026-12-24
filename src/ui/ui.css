@@ -247,6 +247,11 @@ body.private-tab #site-icon { color: #c4b5fd; }
 #cmdbar .box { width: min(640px, 92vw); background: rgb(var(--panel)); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,.3); overflow: hidden; }
 #cmdbar .in { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
 #cmdbar input { flex: 1; border: 0; outline: none; background: none; color: var(--text); font-size: 16px; user-select: text; }
+#cmdbar .scopes { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+#cmdbar .scopes[hidden] { display: none; }
+#cmdbar .scopes button { padding: 3px 10px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: 12.5px; }
+#cmdbar .scopes button:hover { background: var(--hover); }
+#cmdbar .scopes button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text); }
 #cmdbar .list { max-height: 56vh; overflow: auto; padding: 6px; }
 #cmdbar .head { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 8px 10px 4px; }
 #cmdbar .crow { display: flex; align-items: center; gap: 12px; padding: 7px 10px; border-radius: 9px; }
@@ -414,6 +419,14 @@ body.bar-bottom #customize-tray { top: auto; bottom: 70px; }
 /* ---- tree of tabs (S1) ---- */
 body.vertical .tab { margin-left: calc(var(--depth, 0) * 14px); }
 body.vertical .tab[style*="--depth: 1"]::after, body.vertical .tab[style*="--depth: 2"]::after, body.vertical .tab[style*="--depth: 3"]::after, body.vertical .tab[style*="--depth: 4"]::after { content: ''; position: absolute; left: -8px; top: 50%; width: 6px; border-top: 1px solid var(--border); }
+
+/* ---- filter bar over search results (A1) ---- */
+#searchbar { display: flex; align-items: center; gap: 4px; flex: none; padding: 5px 12px; overflow-x: auto; scrollbar-width: none; font-size: 12.5px; background: rgb(var(--panel)); border-bottom: 1px solid var(--border); }
+#searchbar[hidden], body.html-fullscreen #searchbar, body.locked #searchbar { display: none; }
+#searchbar button { flex: none; padding: 3px 10px; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--text); font: inherit; white-space: nowrap; }
+#searchbar button:hover { background: var(--hover); }
+#searchbar button.on { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+#searchbar .sep { flex: none; width: 1px; height: 18px; margin: 0 6px; background: var(--border); }
 
 /* ---- unencrypted site strip (G4) ---- */
 #insecure { display: flex; align-items: center; gap: 10px; flex: none; padding: 5px 12px; background: #b91c1c; color: #fff; font-size: 12.5px; }

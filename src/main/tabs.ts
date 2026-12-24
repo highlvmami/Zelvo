@@ -28,7 +28,7 @@ import { t } from '../shared/i18n';
 import type { Lang } from '../shared/settings';
 import type { Rect, TabGroup, TabState, TabsSnapshot } from '../shared/types';
 import { isInternal, resolveInput } from '../shared/url';
-import { filtersFromSettings } from '../shared/search';
+import { filtersFromSettings, resultHost, splitList } from '../shared/search';
 
 export const NEWTAB_URL = 'zelvo://newtab/';
 export const PRIVATE_PARTITION = 'zelvo-private';
@@ -78,7 +78,9 @@ export class TabManager {
   onPeek?: (url: string, priv: boolean, part?: string) => void;
   onAction?: (action: string) => void;
   onLimit?: (max: number, blocked: boolean) => void;
-  onTable?: (wc: WebContents, at: { x: number; y: number }) => void;
+  /** A3 and A4: right click on a result of a Google page. */
+  onResultSite?: (what: 'only' | 'hide' | 'star', host: string) => void;
+  onTable?: (wc: WebContents, at: { x: number; y: number }, save: boolean) => void;
   /** Side panel view to lay out next to the pages (E1). */
   panelProvider?: () => { view: WebContentsView; bounds: Rect } | null;
 
@@ -1347,6 +1349,15 @@ export class TabManager {
     const items: Electron.MenuItemConstructorOptions[] = [];
     // O3: groups the user switched off in the settings.
     const off = new Set(settings.get<string>('menu.hidden').split(','));
+    const site = p.linkURL ? resultHost(wc.getURL(), p.linkURL) : '';
+    if (site) {
+      items.push(
+        { label: tr ? `Yalnızca ${site} içinde ara` : `Search only ${site}`, click: () => this.onResultSite?.('only', site) },
+        { label: tr ? `${site} sonuçlarını bir daha gösterme` : `Never show results from ${site}`, click: () => this.onResultSite?.('hide', site) },
+        { label: tr ? `${site} sonuçlarını öne çıkar` : `Highlight results from ${site}`, type: 'checkbox', checked: splitList(settings.get('search.favorites')).includes(site), click: () => this.onResultSite?.('star', site) },
+        { type: 'separator' },
+      );
+    }
     if (p.linkURL && !off.has('link')) {
       items.push(
         { label: tr ? 'Bağlantıyı yeni sekmede aç' : 'Open link in new tab', click: () => this.create(p.linkURL, { active: false, afterId: tab.id }) },
@@ -1451,7 +1462,10 @@ export class TabManager {
     if (settings.get<boolean>('advanced.devtools')) {
       items.push({ label: tr ? 'İncele' : 'Inspect', click: () => wc.inspectElement(p.x, p.y) });
     }
-    if (!p.isEditable && /^(https?|file):/.test(wc.getURL())) items.push({ label: tr ? 'Tabloyu Excel/CSV olarak kaydet…' : 'Save table as Excel/CSV…', click: () => this.onTable?.(wc, { x: p.x, y: p.y }) });
+    if (!p.isEditable && /^(https?|file):/.test(wc.getURL())) items.push(
+      { label: tr ? 'Tabloda ara, sırala, süz' : 'Search, sort and filter table', click: () => this.onTable?.(wc, { x: p.x, y: p.y }, false) },
+      { label: tr ? 'Tabloyu Excel/CSV olarak kaydet…' : 'Save table as Excel/CSV…', click: () => this.onTable?.(wc, { x: p.x, y: p.y }, true) },
+    );
     if (p.linkURL && /^https?:/.test(p.linkURL)) {
       items.push({ label: tr ? 'Bağlantıyı sistem tarayıcısında aç' : 'Open link in system browser', click: () => shell.openExternal(p.linkURL) });
     }
