@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseFilterList, shouldBlock, siteOf } from '../src/shared/filters.ts';
-import { buildGoogleUrl, favoriteCss, onlySite, refilterGoogle, resultHost, searchAgain, siteOfSearch } from '../src/shared/search.ts';
+import { buildGoogleUrl, onlySite, refilterGoogle, searchAgain, searchedSites, siteOfSearch } from '../src/shared/search.ts';
 
 const LIST = `[Adblock Plus 2.0]
 ! comment
@@ -83,13 +83,10 @@ test('one site only, and back', () => {
   assert.equal(q(onlySite(one, 'c.com', f)), 'kedi filetype:pdf site:c.com');
 });
 
-test('site of a result', () => {
-  const page = 'https://www.google.com/search?q=kedi';
-  assert.equal(resultHost(page, 'https://www.ornek.com/a'), 'ornek.com');
-  assert.equal(resultHost(page, 'https://www.google.com/url?sa=t&url=https%3A%2F%2Ftr.ornek.com%2F'), 'tr.ornek.com');
-  assert.equal(resultHost(page, 'https://maps.google.com/x'), '');
-  assert.equal(resultHost(page, 'javascript:void 0'), '');
-  assert.equal(resultHost('https://ornek.com/', 'https://a.com/'), '');
-  assert.equal(favoriteCss([], '#000000'), '');
-  assert.match(favoriteCss(['a.com'], '#123456'), /\[href\*="\.a\.com\/"\]/);
+test('sites a results page was asked for', () => {
+  const f = { mode: 'lesson' as const, lessonSites: ['a.com', 'b.com'] };
+  assert.deepEqual(searchedSites(buildGoogleUrl('kedi', f), f), ['a.com', 'b.com']);
+  assert.deepEqual(searchedSites(onlySite(buildGoogleUrl('kedi', f), 'x.com', f)!, f), ['x.com']);
+  assert.deepEqual(searchedSites('https://www.google.com/search?q=kedi', f), []);
+  assert.deepEqual(searchedSites('https://ornek.com/?q=site:a.com', f), []);
 });

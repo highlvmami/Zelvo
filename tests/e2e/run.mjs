@@ -183,7 +183,7 @@ const tests = {
     const asked = [];
     p.on('Fetch.requestPaused', e => {
       if (e.resourceType === 'Document') asked.push(e.request.url);
-      p.send('Fetch.fulfillRequest', { requestId: e.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/html; charset=utf-8' }], body: Buffer.from('<title>s</title><div id="search"><a href="https://tr.ornek.com/x"><h3 id="bir">Bir</h3></a><a href="https://baska.com/"><h3 id="iki">İki</h3></a></div>').toString('base64') });
+      p.send('Fetch.fulfillRequest', { requestId: e.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/html; charset=utf-8' }], body: Buffer.from('<title>s</title><div id="search"><a href="https://baska.com/"><h3 id="iki">İki</h3></a><div id="rso"><div><a href="https://tr.ornek.com/x"><h3 id="bir">Bir</h3></a></div><div><div id="ic"><a href="/goto?url=X"><h3 id="uc">Üç</h3><cite>https://www.a.com<span> › yol</span></cite></a></div></div><div id="dis"><div><a href="/goto?url=Y"><h3>Dört</h3><cite>https://disarida.com › x</cite></a></div></div><div id="adli"><a href="/goto?url=Z"><h3>Beş</h3><span>Medium · Ali</span></a></div></div></div>').toString('base64') });
     });
     p.send('Fetch.enable', { patterns: [{ urlPattern: 'https://*google.com/*' }] });
     const q = async want => until('the search ' + want, () => { const u = asked.length && new URL(asked.at(-1)); return u && u.hostname + ' ' + u.searchParams.get('q') + ' ' + (u.searchParams.get('tbs') ?? '') === want; });
@@ -195,6 +195,9 @@ const tests = {
     await until('the filter bar', () => ui.run(`!document.getElementById('searchbar').hidden`));
     await click('[data-mode="lesson"]');
     await q('www.google.com kedi (site:a.com OR site:b.com) ');
+    // Google adds other sites to a long list of sites; those are taken off the page.
+    const seen = () => p.run(`['ic', 'dis', 'adli'].filter(i => document.getElementById(i)?.offsetHeight).join()`);
+    await until('other sites hidden', async () => (await seen()) === 'ic');
     await click('[data-mode="work"]');
     await q('www.google.com kedi (site:c.com OR site:d.com) ');
     await ui.call('settings.set', 'search.time', 'w');
@@ -212,10 +215,11 @@ const tests = {
     await until('the bar on Scholar', () => ui.run(`document.querySelector('#searchbar .on')?.dataset.mode === 'academic' && !document.getElementById('searchbar').hidden`));
     await click('[data-mode="none"]');
     await q('www.google.com kedi ');
+    await until('all results', async () => (await seen()) === 'ic,dis,adli');
     const star = id => p.run(`getComputedStyle(document.getElementById('${id}'), '::before').content`);
     await until('the page', async () => (await star('bir')) === 'none');
-    await ui.call('settings.set', 'search.favorites', 'ornek.com');
-    await until('a star', async () => (await star('bir')).includes('★'));
+    await ui.call('settings.set', 'search.favorites', 'ornek.com, a.com');
+    await until('a star', async () => (await star('bir')).includes('★') && (await star('uc')).includes('★'));
     assert.equal(await star('iki'), 'none');
     await ui.call('settings.set', 'search.favorites', '');
     await until('no star', async () => (await star('bir')) === 'none');

@@ -1,32 +1,23 @@
 import { type BrowserWindow, type WebContents } from 'electron';
 import { settings } from './settings-service';
 import { Popup, escHtml } from './popup';
-import { favoriteCss, isResults, splitList } from '../shared/search';
+import { isResults } from '../shared/search';
+import { markResults } from './resultmarks';
 import { COOKIE_CSS, scrollbarCss } from './pagetweaks';
 
 /** F6 and I5: style sheets added to each page as it loads. */
 const ADS_CSS = '#tads, #tadsb, #bottomads, #taw, #tvcap, [data-text-ad], .commercial-unit-desktop-top, .commercial-unit-desktop-rhs, .pla-unit-container, .cu-container, div[aria-label="Ads"], div[aria-label="Reklamlar"], div[aria-label="Sponsored"], div[data-pla], [data-hveid] > .uEierd { display: none !important; }';
 
-const favKeys = new WeakMap<WebContents, string>();
-/** A4: marks the chosen sites on a results page; called again when the list changes. */
-export async function favorites(wc: WebContents, changed = false): Promise<void> {
-  try {
-    const old = favKeys.get(wc);
-    favKeys.delete(wc);
-    // After a page load the old sheet is gone with the page.
-    if (changed && old) await wc.removeInsertedCSS(old);
-    const css = isResults(wc.getURL()) ? favoriteCss(splitList(settings.get('search.favorites')), settings.get<string>('appearance.accent')) : '';
-    if (css) favKeys.set(wc, await wc.insertCSS(css, { cssOrigin: 'user' }));
-  } catch {
-    /* the page went away */
-  }
-}
-
 export function styleExtras(wc: WebContents): void {
   const url = wc.getURL();
   if (!/^(https?|file):/.test(url)) return;
   if (settings.get<boolean>('search.hideAds') && /^https:\/\/(www\.)?google\.[a-z.]+\/search/.test(url)) wc.insertCSS(ADS_CSS, { cssOrigin: 'user' }).catch(() => {});
-  void favorites(wc);
+  if (isResults(url)) {
+    const color = settings.get<string>('appearance.accent');
+    const c = /^#[0-9a-f]{6}$/i.test(color) ? color : '#5b5fef';
+    wc.insertCSS(`[data-zelvo-star] h3, .gs_rt a[data-zelvo-star] { background: ${c}33 !important; border-radius: 6px; box-shadow: 0 0 0 4px ${c}33; } [data-zelvo-star] h3::before, .gs_rt a[data-zelvo-star]::before { content: "★ "; color: ${c}; }`, { cssOrigin: 'user' }).catch(() => {});
+    markResults(wc);
+  }
   const bar = scrollbarCss(settings.get<string>('appearance.scrollbar'), settings.get<string>('appearance.accent'));
   if (bar) wc.insertCSS(bar).catch(() => {});
   if (settings.get<boolean>('privacy.hideCookieBanners')) wc.insertCSS(COOKIE_CSS, { cssOrigin: 'user' }).catch(() => {});

@@ -21,7 +21,8 @@ import { Popup, escHtml } from './popup';
 import { openPeek } from './peek';
 import { autoScroll, unlockSelection, magnifier, cinema, videoSpeed, volumeBoost } from './pagetweaks';
 import { tableTool } from './tabletool';
-import { favorites, styleExtras, linkStatus, rightWheel } from './pageextras';
+import { markResults } from './resultmarks';
+import { styleExtras, linkStatus, rightWheel } from './pageextras';
 import { readingList } from './readinglist';
 import { versionChanged } from './whatsnew';
 import { fillForm } from './forms';
@@ -671,7 +672,7 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
   // A filter changed while results are on screen: the same search runs again with it.
   const filterKeys = new Set<string>();
   listen(settings, 'change', (key: string) => {
-    if (key === 'search.favorites') for (const wc of tabs.allContents()) void favorites(wc, true);
+    if (key === 'search.favorites') for (const wc of tabs.allContents()) markResults(wc);
     if (![...SET_KEYS, 'search.blacklist', 'search.blacklistEnabled'].includes(key)) return;
     if (!filterKeys.size) setTimeout(() => {
       const keys = [...filterKeys];

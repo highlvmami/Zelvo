@@ -200,19 +200,6 @@ export function searchAgain(raw: string, f: Partial<SearchFilters>, changed: str
   return same ? null : next.toString();
 }
 
-/** The host a result on a Google or Scholar page leads to; '' for anything else. */
-export function resultHost(page: string, link: string): string {
-  if (!isResults(page)) return '';
-  try {
-    let u = new URL(link);
-    if (/^(www\.)?google\./.test(u.hostname) && u.pathname === '/url') u = new URL(u.searchParams.get('q') || u.searchParams.get('url') || '');
-    if (!/^https?:$/.test(u.protocol) || /(^|\.)(google|googleusercontent|gstatic)\.[a-z.]+$/.test(u.hostname)) return '';
-    return u.hostname.replace(/^www\./, '');
-  } catch {
-    return '';
-  }
-}
-
 export function isResults(raw: string): boolean {
   return /^https:\/\/((www\.)?google\.[a-z.]+\/search|scholar\.google\.com\/scholar)\?(.*&)?q=[^&]/.test(raw);
 }
@@ -235,13 +222,13 @@ export function onlySite(raw: string, host: string, f: Partial<SearchFilters>): 
   return u.toString();
 }
 
-/** A4: style for the links of the chosen sites on a results page. */
-export function favoriteCss(sites: string[], accent: string): string {
-  if (!sites.length) return '';
-  const sel = sites.flatMap(s => [`[href*="://${s}/"]`, `[href*=".${s}/"]`, `[href*="%2F%2F${s}%2F"]`, `[href*=".${s}%2F"]`]).join(',');
-  const color = /^#[0-9a-f]{6}$/i.test(accent) ? accent : '#5b5fef';
-  return `:is(#search, #rso, #botstuff) a:is(${sel}) h3, .gs_rt a:is(${sel}) { background: ${color}33 !important; border-radius: 6px; box-shadow: 0 0 0 4px ${color}33; }
-:is(#search, #rso, #botstuff) a:is(${sel}) h3::before, .gs_rt a:is(${sel})::before { content: "★ "; color: ${color}; }`;
+/** The sites a results page was asked for by Zelvo: a single one or the sites of the current mode; empty for all. */
+export function searchedSites(raw: string, f: Partial<SearchFilters>): string[] {
+  const one = siteOfSearch(raw);
+  if (one) return [one];
+  const mode = f.mode ?? 'none';
+  const list = (mode === 'lesson' ? f.lessonSites : mode === 'work' ? f.workSites : mode === 'code' ? f.codeSites : f.custom?.[mode.slice(2)]) ?? [];
+  return list.length && isResults(raw) && (new URL(raw).searchParams.get('q') ?? '').includes(siteGroup(list)) ? list : [];
 }
 
 /**

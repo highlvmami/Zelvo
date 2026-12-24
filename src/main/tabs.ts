@@ -28,7 +28,8 @@ import { t } from '../shared/i18n';
 import type { Lang } from '../shared/settings';
 import type { Rect, TabGroup, TabState, TabsSnapshot } from '../shared/types';
 import { isInternal, resolveInput } from '../shared/url';
-import { filtersFromSettings, resultHost, splitList } from '../shared/search';
+import { siteAt } from './resultmarks';
+import { filtersFromSettings, isResults, splitList } from '../shared/search';
 
 export const NEWTAB_URL = 'zelvo://newtab/';
 export const PRIVATE_PARTITION = 'zelvo-private';
@@ -1339,7 +1340,7 @@ export class TabManager {
   /** Set while the right button is being used with the wheel, so releasing it opens no menu. */
   static skipMenuUntil = 0;
 
-  private contextMenu(tab: Tab, p: ContextMenuParams): void {
+  private async contextMenu(tab: Tab, p: ContextMenuParams): Promise<void> {
     if (Date.now() < TabManager.skipMenuUntil) {
       TabManager.skipMenuUntil = 0;
       return;
@@ -1349,7 +1350,8 @@ export class TabManager {
     const items: Electron.MenuItemConstructorOptions[] = [];
     // O3: groups the user switched off in the settings.
     const off = new Set(settings.get<string>('menu.hidden').split(','));
-    const site = p.linkURL ? resultHost(wc.getURL(), p.linkURL) : '';
+    const site = p.linkURL && isResults(wc.getURL()) ? await siteAt(wc, p.x, p.y) : '';
+    if (wc.isDestroyed()) return;
     if (site) {
       items.push(
         { label: tr ? `Yalnızca ${site} içinde ara` : `Search only ${site}`, click: () => this.onResultSite?.('only', site) },
