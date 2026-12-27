@@ -1,4 +1,5 @@
 import { WebContentsView, type BrowserWindow, type WebContents } from 'electron';
+import { permissions } from './permissions';
 import { settings } from './settings-service';
 import type { Rect } from '../shared/types';
 
@@ -34,6 +35,8 @@ export function panelApps(): PanelApp[] {
  */
 export class PanelManager {
   private views = new Map<string, WebContentsView>();
+  private usedAt = new Map<string, number>();
+  private timer = setInterval(() => this.sleepIdle(), 60_000).unref();
   current = '';
   bounds: Rect | null = null;
 
@@ -85,6 +88,7 @@ export class PanelManager {
   }
 
   show(id: string, bounds: Rect | null): void {
+    if (this.current && this.current !== id) this.usedAt.set(this.current, Date.now());
     this.current = id;
     this.bounds = bounds;
     const app = panelApps().find(a => a.id === id);
@@ -96,12 +100,30 @@ export class PanelManager {
   }
 
   hide(): void {
+    if (this.current) this.usedAt.set(this.current, Date.now());
     this.current = '';
     this.hooks.relayout();
   }
 
   reload(id = this.current): void {
     this.views.get(id)?.webContents.reload();
+  }
+
+  /**
+   * Sites not looked at for as long as it takes a tab to fall asleep are closed and load again when opened.
+   * Those that play sound or may send notifications (WhatsApp) stay.
+   */
+  sleepIdle(now = Date.now()): void {
+    if (!settings.get<boolean>('tabs.sleepEnabled')) return;
+    const limit = now - settings.get<number>('tabs.sleepMinutes') * 60_000;
+    for (const [id, view] of this.views) {
+      const wc = view.webContents;
+      if (id === this.current || (this.usedAt.get(id) ?? now) > limit || wc.isDestroyed() || wc.isCurrentlyAudible()) continue;
+      const url = wc.getURL();
+      if (!/^https?:/.test(url) || permissions.get(new URL(url).origin, 'notifications')) continue;
+      wc.close();
+      this.views.delete(id);
+    }
   }
 
   /** Drops views of apps that were removed in settings. */
@@ -121,6 +143,7 @@ export class PanelManager {
   }
 
   destroy(): void {
+    clearInterval(this.timer);
     for (const v of this.views.values()) if (!v.webContents.isDestroyed()) v.webContents.close();
     this.views.clear();
   }

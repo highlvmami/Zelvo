@@ -12,7 +12,10 @@ export function setDataKey(key: Buffer | null): void {
 }
 /** Writes every file again, sealed or plain according to the key. */
 export function rewriteAll(): void {
-  for (const s of stores) s.flush();
+  for (const s of stores) {
+    s.get(); // one that reads late has to be read before it can be written
+    s.flush();
+  }
 }
 
 export class SealedError extends Error {}
@@ -33,13 +36,13 @@ export const sealIfNeeded = (value: unknown, name: string): unknown => (dataKey 
  * A corrupt file is moved aside instead of crashing the app.
  */
 export class JsonStore<T> {
-  private data: T;
+  private data: T | undefined;
   private timer: NodeJS.Timeout | null = null;
   /** Sealed and no key yet: what is held is the fallback, and it must never be written over the file. */
   waiting = false;
 
-  constructor(private file: string, private fallback: () => T, private delay = 400, private plain = false) {
-    this.data = this.read();
+  constructor(private file: string, private fallback: () => T, private delay = 400, private plain = false, lazy = false) {
+    if (!lazy) this.data = this.read();
     if (!plain) stores.add(this as unknown as JsonStore<unknown>);
   }
 
@@ -72,7 +75,13 @@ export class JsonStore<T> {
   }
 
   get(): T {
-    return this.data;
+    return (this.data ??= this.read());
+  }
+
+  /** Lets go of the data; it is read again when next needed. */
+  unload(): void {
+    if (this.timer) this.flush();
+    if (!this.waiting) this.data = undefined;
   }
 
   set(data: T): void {
@@ -82,7 +91,7 @@ export class JsonStore<T> {
 
   /** Mutate in place, then persist. */
   update(fn: (d: T) => void): void {
-    fn(this.data);
+    fn(this.get());
     this.schedule();
   }
 
@@ -96,7 +105,7 @@ export class JsonStore<T> {
       clearTimeout(this.timer);
       this.timer = null;
     }
-    if (this.waiting) return;
+    if (this.waiting || this.data === undefined) return;
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = this.file + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(dataKey && !this.plain ? sealJson(this.data, dataKey, path.basename(this.file)) : this.data));

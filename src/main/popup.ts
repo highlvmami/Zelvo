@@ -10,11 +10,13 @@ const TOKEN = 'zpop';
 export class Popup {
   private view: WebContentsView | null = null;
   private onAction: (a: string) => void = () => {};
+  private idle: NodeJS.Timeout | undefined;
   kind = '';
 
   constructor(private win: BrowserWindow) {}
 
   show(kind: string, body: string, bounds: Rect, onAction: (a: string) => void = () => {}): void {
+    clearTimeout(this.idle);
     if (!this.view) {
       this.view = new WebContentsView({ webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
       this.view.setBackgroundColor('#00000000');
@@ -53,9 +55,13 @@ button{font:inherit;color:inherit;background:#2f333d;border:0;border-radius:8px;
     if (!this.view || !this.kind || (kind && kind !== this.kind)) return;
     this.kind = '';
     this.win.contentView.removeChildView(this.view);
+    // The view is a process of its own; it is not kept for the next time it may be needed.
+    this.idle = setTimeout(() => this.destroy(), 60_000).unref();
   }
 
   destroy(): void {
+    clearTimeout(this.idle);
+    this.kind = '';
     if (this.view && !this.view.webContents.isDestroyed()) this.view.webContents.close();
     this.view = null;
   }

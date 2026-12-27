@@ -14,10 +14,21 @@ class FullTextService {
   private index: FullTextIndex | null = null;
 
   init(): void {
-    this.store = new JsonStore(path.join(app.getPath('userData'), 'pages.json'), () => ({ docs: [] }), 4000);
+    this.store = new JsonStore(path.join(app.getPath('userData'), 'pages.json'), () => ({ docs: [] }), 4000, false, true);
+  }
+
+  // Up to twenty million characters: only held while pages are being visited or searched.
+  private idle: NodeJS.Timeout | undefined;
+  private used(): void {
+    clearTimeout(this.idle);
+    this.idle = setTimeout(() => {
+      this.index = null;
+      this.store.unload();
+    }, 180_000).unref();
   }
 
   private idx(): FullTextIndex {
+    this.used();
     if (!this.index) this.index = FullTextIndex.from(this.store.get().docs);
     return this.index;
   }
@@ -40,6 +51,7 @@ class FullTextService {
   }
 
   private put(doc: FullTextDoc): void {
+    this.used();
     const key = doc.url.replace(/#.*$/, '');
     this.store.update(d => {
       d.docs = d.docs.filter(x => x.url.replace(/#.*$/, '') !== key);
@@ -55,10 +67,12 @@ class FullTextService {
   }
 
   count(): number {
+    this.used();
     return this.store.get().docs.length;
   }
 
   removeUrl(url: string): void {
+    this.used();
     this.store.update(d => (d.docs = d.docs.filter(x => x.url !== url)));
     this.index = null;
   }

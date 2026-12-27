@@ -37,6 +37,9 @@ const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.
 export const GROUP_COLORS = ['blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange', 'grey'];
 const SPLIT_GAP = 6;
 
+/** Zelvo's own pages only sleep when nothing typed or running in them could be lost. */
+const canSleep = (url: string): boolean => !url.startsWith('zelvo://') || /^zelvo:\/\/(newtab|history|bookmarks|downloads|settings|whatsnew|shortcuts|badges|stats|offline|reading)\//.test(url);
+
 interface Tab {
   id: number;
   view: WebContentsView;
@@ -715,7 +718,7 @@ export class TabManager {
     const wc = this.alive(tab);
     if (!tab || !wc || this.isVisible(tab) || tab.state.audible) return;
     const url = wc.getURL();
-    if (!url || url.startsWith('zelvo://')) return; // internal pages are cheap
+    if (!url || !canSleep(url)) return;
     try {
       tab.sleepData = { entries: wc.navigationHistory.getAllEntries(), index: wc.navigationHistory.getActiveIndex() };
     } catch {
@@ -763,7 +766,7 @@ export class TabManager {
     const tight = !over && settings.get<boolean>('tabs.sleepEnabled') && os.freemem() / os.totalmem() < 0.1;
     if (!over && !tight) return;
     const oldest = this.tabs
-      .filter(t => (over || t.lastActive < Date.now() - 300_000) && !t.state.sleeping && !t.state.pinned && !t.state.audible && !this.isVisible(t) && !t.state.url.startsWith('zelvo://'))
+      .filter(t => (over || t.lastActive < Date.now() - 300_000) && !t.state.sleeping && !t.state.pinned && !t.state.audible && !this.isVisible(t) && canSleep(t.state.url))
       .sort((a, b) => a.lastActive - b.lastActive)[0];
     if (oldest) this.sleep(oldest.id);
   }
