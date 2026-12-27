@@ -8,7 +8,7 @@ const WORLD = 1027;
  * The host of a result link. Google may hide the address behind "/goto?url=…"; the line under the title still
  * shows it, or for a few big sites only their name ("Medium · author").
  */
-const HOST = `const NAMES = { medium: 'medium.com', linkedin: 'linkedin.com', youtube: 'youtube.com', reddit: 'reddit.com', facebook: 'facebook.com', instagram: 'instagram.com', x: 'x.com', quora: 'quora.com', tiktok: 'tiktok.com', pinterest: 'pinterest.com' };
+const HOST = `const NAMES = { medium: 'medium.com', linkedin: 'linkedin.com', youtube: 'youtube.com', reddit: 'reddit.com', facebook: 'facebook.com', instagram: 'instagram.com', x: 'x.com', quora: 'quora.com', tiktok: 'tiktok.com', pinterest: 'pinterest.com', vikipedi: 'wikipedia.org', wikipedia: 'wikipedia.org', dailymotion: 'dailymotion.com', vimeo: 'vimeo.com', udemy: 'udemy.com', github: 'github.com' };
   const hostOf = a => {
     const clean = h => h.toLowerCase().replace(/^www\\./, '');
     try { const u = new URL(a.href); if (/^https?:$/.test(u.protocol) && !/(^|\\.)google\\.[a-z.]+$/.test(u.hostname)) return clean(u.hostname); } catch {}
@@ -34,11 +34,45 @@ export function markResults(wc: WebContents): void {
   const code = `(() => {
   ${HOST}
   const o = ${JSON.stringify(o)};
-  const st = window.__zr ??= { off: new Set(), open: false };
+  const st = window.__zr ??= { off: new Set(), empty: new Set(), open: false };
   st.o = o;
   const within = (h, list) => list.some(s => h === s || h.endsWith('.' + s));
+  const plain = s => s.toLocaleLowerCase('tr').replace(/[ışğüöç]/g, c => ({ 'ı': 'i', 'ş': 's', 'ğ': 'g', 'ü': 'u', 'ö': 'o', 'ç': 'c' })[c]).replace(/[^a-z0-9]/g, '');
+  const texts = e => { const out = [], w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { const t = n.data.trim(); if (t && !/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName)) out.push(t); } return out; };
+  // Whether a video or picture in one of Google's boxes is from outside; null when that cannot be told.
+  const outside = (item, names) => {
+    const far = [item.querySelector('[data-curl]')?.dataset.curl, ...[...item.querySelectorAll('a[href]')].map(a => a.href)];
+    for (const h of far) { try { const u = new URL(h); if (/^https?:$/.test(u.protocol) && !/(^|\\.)(google\\.[a-z.]+|gstatic\\.com)$/.test(u.hostname)) return !within(u.hostname.toLowerCase().replace(/^www\\./, ''), st.o.only); } catch {} }
+    const t = texts(item), video = t.some(x => /^\\d+:\\d\\d/.test(x));
+    // A video names its site after the title, a picture below everything.
+    const name = plain((video ? t[1] : t.at(-1)) ?? '');
+    if (name.length < 2 || t.length < 2) return null;
+    const host = NAMES[name] ?? names.get(name);
+    if (host) return !within(host, st.o.only);
+    return !st.o.only.some(s => s.split('.').slice(0, -1).some(p => { p = plain(p); return p.length > 3 && (name.includes(p) || p.includes(name)); }));
+  };
+  st.boxes = () => {
+    const names = new Map();
+    for (const h of document.querySelectorAll('#rso a h3')) { const a = h.closest('a'), host = hostOf(a), n = plain(a.querySelector('cite')?.closest('div')?.parentElement?.querySelector('span')?.textContent ?? ''); if (host && n) names.set(n, host); }
+    for (const box of document.querySelectorAll('#rso > *')) {
+      if (box.querySelector('a h3')) continue;
+      const items = [...box.querySelectorAll('[data-hveid]')].filter(e => e.querySelector('img,[data-curl]') && e.querySelector('a[href*="/goto?"],a[href^="http"],[data-curl]') && !e.querySelector('[role=heading][aria-level="2"]'));
+      const own = items.filter(e => !items.some(x => x !== e && e.contains(x)));
+      if (own.length < 2) continue;
+      let left = 0;
+      for (const item of own) {
+        if (outside(item, names) !== true) { left++; continue; }
+        let e = item;
+        while (e.parentElement !== box && e.parentElement.children.length === 1) e = e.parentElement;
+        st.off.add(e);
+      }
+      // Nothing left in it: its title goes too.
+      if (left) st.empty.delete(box); else st.empty.add(box);
+    }
+  };
   st.run = () => {
     const box = document.querySelector('#rso');
+    if (st.o.only.length) st.boxes();
     for (const h of document.querySelectorAll('#rso a h3, #botstuff a h3, .gs_rt a')) {
       const a = h.closest('a'), host = hostOf(a);
       a.toggleAttribute('data-zelvo-star', !!host && within(host, st.o.star));
@@ -49,7 +83,7 @@ export function markResults(wc: WebContents): void {
       st.off.add(e);
     }
     for (const e of st.off) if (!e.isConnected) st.off.delete(e);
-    for (const e of st.off) { const v = st.open ? '' : 'none'; if (e.style.display !== v) e.style.setProperty('display', v, v && 'important'); }
+    for (const e of [...st.off, ...st.empty]) { const v = st.open ? '' : 'none'; if (e.style.display !== v) e.style.setProperty('display', v, v && 'important'); }
     const at = box ?? document.querySelector('#gs_res_ccl_mid');
     if (!at || !st.off.size) return;
     if (!st.note?.isConnected) {
