@@ -46,8 +46,15 @@ Tanıtımdaki örnek sayfalar Vikipedi'dendir (CC BY-SA).
 
 ### Özellikler (şu an çalışanlar)
 
+**v2.7**
+- Arama sonuçlarında kelime kutuları: tam bu cümle, şu kelimeler olmasın, başlıkta şunlar geçsin
+- Sayfada birkaç kelimeyi aynı anda, her birini ayrı renkle bulma (PDF ve gömülü çerçeveler hariç)
+- Okul/İş modunda video ve görsel kutularındaki liste dışı siteler de gizlenir
+- Uzun süre bakılmayan yan panel siteleri ve Zelvo sayfaları bellekten bırakılır
+- Kısa ⋮ menüsü, F6 ile klavyeden gezinme, daha okunaklı renkler
+
 **v2.6**
-- Google sonuçlarının üstünde filtre çubuğu; filtre değişince arama kendiliğinden yenilenir, aranan sitelerin dışından gelenler gizlenir (video ve görsel kutuları hariç)
+- Google sonuçlarının üstünde filtre çubuğu; filtre değişince arama kendiliğinden yenilenir, aranan sitelerin dışından gelenler gizlenir
 - Sonuca sağ tık: yalnızca bu sitede ara, bir daha gösterme, öne çıkar
 - Ctrl+K ile notlarda, indirilenlerde ve okuma listesinde de arama; geçmişte tarih ve site, indirmelerde tür, boyut ve tarih filtresi; yer imlerine etiket
 - Sayfadaki tablolarda arama, sıralama ve satır süzme
@@ -320,8 +327,15 @@ See the table above ([new tab](docs/screenshots/newtab.png), [settings](docs/scr
 
 ### Features (working today)
 
+**v2.7**
+- Word boxes on search results: exactly this phrase, without these words, these words in the title
+- Find several words in a page at once, each in its own colour (not in PDFs or embedded frames)
+- In School/Work mode, off-list sites in Google's video and image boxes are hidden too
+- Side panel sites and Zelvo's own pages that have not been looked at for a while are released from memory
+- Shorter ⋮ menu, keyboard navigation with F6, more readable colours
+
 **v2.6**
-- Filter bar above Google results; changing a filter searches again, and results from outside the searched sites are hidden (video and image boxes excepted)
+- Filter bar above Google results; changing a filter searches again, and results from outside the searched sites are hidden
 - Right-click a result: search only this site, never show it again, highlight it
 - Ctrl+K also searches notes, downloads and the reading list; history filters by date and site, downloads by kind, size and date; bookmark tags
 - Search, sort and filter rows in tables on web pages

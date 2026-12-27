@@ -1,6 +1,22 @@
 ZELVO — SÜRÜM NOTLARI
 =====================
 
+v2.7.0 — Sağlamlık ve arama (27.12.2026)
+----------------------------------------------------
+- Arka planda daha az bellek: bir süredir bakılmayan yan panel siteleri, Zelvo'nun kendi sayfaları (geçmiş, yer imleri, ayarlar gibi) ve küçük önizleme pencereleri bellekten bırakılır, açınca geri gelir. Denemede arka planda beş sayfa ve bir önizleme açıkken 1042 MB olan kullanım, onlar uyuyunca 481 MB'a indi.
+  - Süre, sekmelerin uyuma süresiyle aynıdır (30 dakika; Ayarlar → Sekmeler). Ses çalan ve bildirim izni olan yan panel siteleri uyutulmaz.
+  - Boş açılıştaki kullanım değişmedi: neredeyse tamamı tarayıcı motorunun kendisidir.
+- Video ve görsel kutuları: Okul/İş modunda ya da tek sitede ararken Google'ın video ve görsel kutularındaki liste dışı siteler de gizlenir. "Göster" ile geri gelirler.
+- Düzeltildi: liste dışı siteleri gizleme, sayfa yavaş yüklenince geç başlıyor ya da arka arkaya filtre değiştirince bir önceki listeye göre gizliyordu. Artık sayfa yüklenirken hemen çalışır.
+- Kelime kutuları: filtre çubuğundaki "Kelimeler" düğmesiyle "Tam bu cümle", "Şu kelimeler olmasın" ve "Başlıkta şunlar geçsin" yazılır, Zelvo Google'ın işaretlerini kendisi ekler.
+- Sayfada bul (Ctrl+F): "Her kelime ayrı renk" açıkken yazdığın kelimelerin her biri kendi rengiyle ve sayısıyla gösterilir (en çok 8). Birlikte kalacakları tırnak içine yaz. Bir kelimenin düğmesine basınca yalnızca onun üzerinde gezilir. PDF'lerde ve sayfaya gömülü çerçevelerde çalışmaz; orada normal bulma var.
+- Düzeltildi: sayfada bul kutusu sayfanın arkasında kalabiliyordu. Artık kendi satırında durur.
+- ⋮ menüsü kısaldı: üstte temel işler ve sık kullandıkların, geri kalan her şey "Bütün araçlar" altında. "Bütün araçlarda ara" (Ctrl+K) artık menüdeki bütün komutları bulur; önceden çoğu çıkmıyordu.
+- Klavyeyle kullanım: F6 pencerenin bölümleri arasında gezer (adres çubuğu, sekmeler, kenar çubuğu, sayfa); Shift+F6 geri gider. Sekmelerde ok tuşları gezer, Enter açar, Delete kapatır. Klavyenin nerede olduğu çerçeveyle gösterilir.
+- Okunurluk: soluk yazılar ve renkli yazılar açık ve koyu temada koyulaştırıldı ya da açıldı. Kendi seçtiğin renklerde bu garanti edilmez.
+- Sınırlar: görsel kutularında site adı yazıyla belirtilir; Zelvo adı tanımadığında yanlış gizleyebilir. Google sayfasının yapısını değiştirirse gizleme çalışmayabilir.
+- Denenemedi: yeni ⋮ menüsünün ekrandaki görünümü ve ekran okuyucuyla kullanım.
+
 v2.6.0 — Arama ve filtreleme (25.12.2026)
 ----------------------------------------------------
 - Düzeltildi: arama filtreleri çalışmıyor gibi görünüyordu. Sonuçlar açıkken Okul/İş modu, tarih, dosya türü, dil ya da ülke değiştirilince sayfa yenilenmiyordu; yenileyince de eski filtre aramada kalıyordu. Artık filtre seçince aynı arama hemen yeniden yapılır.

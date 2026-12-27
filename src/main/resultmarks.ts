@@ -1,6 +1,7 @@
 import type { WebContents } from 'electron';
 import { filtersFromSettings, isResults, searchedSites, splitList } from '../shared/search';
 import { settings } from './settings-service';
+import { runNow } from './world';
 
 const WORLD = 1027;
 
@@ -108,7 +109,7 @@ export function markResults(wc: WebContents): void {
     st.seen.observe(document.body, { childList: true, subtree: true });
   }
 })()`;
-  wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code }]).catch(() => {});
+  void runNow(wc, WORLD, code);
 }
 
 /** The site of the result under the pointer, or ''. */

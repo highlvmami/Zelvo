@@ -1,5 +1,6 @@
 import type { WebContents } from 'electron';
 import { splitWords } from '../shared/searchwords';
+import { runNow } from './world';
 
 // B2: several words at once, each in its own colour. Painted with the CSS Highlight API, so the page is not changed.
 const WORLD = 1028;
@@ -77,12 +78,12 @@ export async function findWords(wc: WebContents, text: string, step: number, onl
     wc.once('did-navigate', () => styled.delete(wc));
     await wc.insertCSS(CSS_RULES).catch(() => '');
   }
-  const r = await wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: FIND(words, step, only) }]).catch(() => null) as { counts: number[]; at: number; total: number } | null;
+  const r = await runNow(wc, WORLD, FIND(words, step, only)) as { counts: number[]; at: number; total: number } | undefined;
   return { words: words.map((word, i) => ({ word, count: r?.counts[i] ?? 0, color: WORD_COLORS[i] })), at: r?.at ?? 0, total: r?.total ?? 0 };
 }
 
 export function clearWords(): void {
   const wc = shown;
   shown = null;
-  if (wc && !wc.isDestroyed()) wc.executeJavaScriptInIsolatedWorld(WORLD, [{ code: `${CLEAR} delete window.__zelvoWords;` }]).catch(() => {});
+  if (wc) void runNow(wc, WORLD, `${CLEAR} delete window.__zelvoWords;`);
 }

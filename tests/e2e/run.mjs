@@ -87,6 +87,11 @@ const server = http.createServer((q, r) => {
     r.setHeader('content-type', 'image/svg+xml');
     return r.end('<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="red"/></svg>');
   }
+  if (q.url === '/bitmez.png') return; // never answered
+  if (q.url === '/yavas') {
+    r.setHeader('content-type', 'text/html; charset=utf-8');
+    return r.end('<title>Yavaş</title><p>çilek elma çilek</p><img src="/bitmez.png">');
+  }
   if (q.url === '/tablo') {
     r.setHeader('content-type', 'text/html; charset=utf-8');
     return r.end('<title>Tablo</title><table><thead><tr><th id="ad">Ad</th><th id="fiyat">Fiyat</th></tr></thead><tbody><tr><td>Çilek</td><td>1.250,50 TL</td></tr><tr><td>Elma</td><td>90 TL</td></tr><tr><td>Çay</td><td></td></tr><tr><td>Erik</td><td>700 TL</td></tr></tbody></table>');
@@ -331,7 +336,13 @@ const tests = {
     await until('no such word', async () => (await state()).startsWith('elma90 0 '));
     await ui.run(`document.getElementById('find-close').click()`);
     await until('no colours', async () => (await p.run(`CSS.highlights.size`)) === 0);
+    // Also while the page is still loading.
+    await ui.call('nav.go', site + 'yavas');
+    const slow = await page(site + 'yavas');
+    await until('the text', () => slow.run(`document.readyState === 'interactive' && document.body.innerText.includes('elma')`));
     await ui.call('action', 'ui.find');
+    await type('cilek elma');
+    await is('cilek 2,elma 1 1/3');
     await ui.run(`document.getElementById('find-multi').click(); document.getElementById('find-close').click()`);
     await ui.call('action', 'tab.close');
   },
