@@ -22,7 +22,7 @@
       <button id="btn-reload" class="icon-btn" data-item="reload" data-i18n-title="reload"></button>
       <button id="btn-home" class="icon-btn" data-item="home" data-i18n-title="home"></button>
       <div id="omnibox" data-item="omnibox">
-        <span id="site-icon"></span>
+        <span id="site-icon" role="button" tabindex="0"></span>
         <button id="btn-filter" class="icon-btn small"></button><span id="filter-label"></span>
         <span id="private-badge" hidden></span>
         <input id="address" spellcheck="false" autocomplete="off" />
@@ -39,9 +39,11 @@
     </div>
     <div id="bookmarksbar"></div>
     <div id="toast" hidden></div>
-    <div id="findbar" hidden>
+    <div id="findbar" role="search" hidden>
+      <div id="find-words"></div>
+      <button id="find-multi" class="pill2" aria-pressed="false"></button>
       <input id="find-input" spellcheck="false" />
-      <span id="find-count"></span>
+      <span id="find-count" aria-live="polite"></span>
       <button id="find-prev" class="icon-btn small"></button>
       <button id="find-next" class="icon-btn small"></button>
       <button id="find-close" class="icon-btn small"></button>
@@ -49,6 +51,7 @@
   </header>
   <div id="insecure" hidden><span id="insecure-text"></span><button id="insecure-https" class="btn"></button><button id="insecure-close" class="icon-btn small"></button></div>
   <div id="searchbar" hidden></div>
+  <form id="searchwords" hidden><label><span></span><input name="exact" spellcheck="false" autocomplete="off" /></label><label><span></span><input name="without" spellcheck="false" autocomplete="off" /></label><label><span></span><input name="title" spellcheck="false" autocomplete="off" /></label><button class="go"></button></form>
   <div id="body">
     <aside id="rail" hidden></aside>
     <aside id="vtabs"></aside>

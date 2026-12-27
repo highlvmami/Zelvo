@@ -47,7 +47,25 @@ function apply(s: SettingsValues): void {
   for (const fn of listeners) fn(s);
 }
 
+// A5: titles and tiles that open something when clicked can be reached with Tab and opened with Enter.
+const CLICKABLE = 'div[data-open], div[data-copy], div[data-act], th[data-s], .thumb, .nitem';
+function reachable(): void {
+  document.querySelectorAll<HTMLElement>(CLICKABLE).forEach(el => {
+    if (el.tabIndex >= 0) return;
+    el.tabIndex = 0;
+    el.setAttribute('role', el.matches('[data-open]') ? 'link' : 'button');
+  });
+}
+document.addEventListener('keydown', e => {
+  const el = e.target as HTMLElement;
+  if ((e.key !== 'Enter' && e.key !== ' ') || !el.matches?.(CLICKABLE)) return;
+  e.preventDefault();
+  el.click();
+});
+
 export async function boot(): Promise<void> {
+  reachable();
+  new MutationObserver(reachable).observe(document.documentElement, { childList: true, subtree: true });
   if (!api) {
     document.body.textContent = 'Zelvo internal page: API unavailable.';
     return;

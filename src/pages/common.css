@@ -1,11 +1,13 @@
 [hidden] { display: none !important; }
 :root {
   --accent: #5b5fef;
+  /* The accent as text: darker on light, lighter on dark, so that it stays readable. */
+  --accent-text: color-mix(in srgb, var(--accent) 72%, #000);
   --radius: 10px;
   --bg: #f6f7fb;
   --panel: #ffffff;
   --text: #111827;
-  --muted: #6b7280;
+  --muted: #5b6472;
   --border: rgba(17, 24, 39, 0.1);
   --hover: rgba(17, 24, 39, 0.06);
   --danger: #dc2626;
@@ -16,7 +18,9 @@
     --bg: #16181d;
     --panel: #20232a;
     --text: #e5e7eb;
-    --muted: #9ca3af;
+    --muted: #a3abb8;
+    --accent-text: color-mix(in srgb, var(--accent) 45%, #fff);
+    --danger: #f87171;
     --border: rgba(255, 255, 255, 0.09);
     --hover: rgba(255, 255, 255, 0.07);
   }
@@ -25,7 +29,10 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
 body { font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: var(--text); background: var(--bg); }
-a { color: var(--accent); }
+a { color: var(--accent-text); }
+/* A5: where the keyboard is. A click does not show it. */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input:focus-visible, textarea:focus-visible { outline-offset: -1px; }
 button, input, select, textarea { font: inherit; color: inherit; }
 .ic { flex: none; }
 

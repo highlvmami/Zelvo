@@ -10,12 +10,12 @@ body.f-serif #art { font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype'
 body.f-sans #art { font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; }
 body.f-mono #art { font-family: 'Cascadia Code', Consolas, monospace; font-size: calc(var(--r-size, 19px) * .9); }
 #art h1 { font-size: 1.9em; line-height: 1.2; margin: .2em 0 .3em; }
-#art .site { color: var(--accent); font: 600 13px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .05em; }
+#art .site { color: var(--accent-text); font: 600 13px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .05em; }
 #art .meta { color: var(--r-muted); font: 13px system-ui, sans-serif; margin-bottom: 2em; }
 #content img, #content figure { max-width: 100%; height: auto; border-radius: 8px; }
 #content figure { margin: 1.4em 0; }
 #content figcaption { color: var(--r-muted); font-size: .8em; text-align: center; }
-#content a { color: var(--accent); }
+#content a { color: var(--accent-text); }
 #content pre { background: color-mix(in srgb, var(--r-fg) 7%, transparent); padding: 14px; border-radius: 8px; overflow: auto; font-size: .82em; }
 #content code { font-family: 'Cascadia Code', Consolas, monospace; font-size: .9em; }
 #content blockquote { border-left: 3px solid var(--accent); margin: 1.2em 0; padding: .2em 1.1em; color: var(--r-muted); }

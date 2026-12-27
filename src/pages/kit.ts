@@ -6,6 +6,8 @@ const json = () => $<HTMLTextAreaElement>('#json');
 
 function render(): void {
   document.title = $('#h').textContent = T('Geliştirici araçları', 'Developer tools');
+  $('#json').setAttribute('aria-labelledby', 'h-json');
+  $('#color').setAttribute('aria-labelledby', 'h-color');
   $('#h-json').textContent = T('JSON görüntüleyici', 'JSON viewer');
   $('#pretty').textContent = T('Düzenle', 'Format');
   $('#mini').textContent = T('Sıkıştır', 'Minify');

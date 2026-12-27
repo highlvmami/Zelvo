@@ -16,7 +16,7 @@ body { height: 100vh; overflow: hidden; }
   transition: transform .12s, background-color .12s; }
 .tile:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--panel) 92%, transparent); }
 .tile.dragging { opacity: .4; }
-.tile .ti { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); font-weight: 700; font-size: 18px; overflow: hidden; }
+.tile .ti { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-text); font-weight: 700; font-size: 18px; overflow: hidden; }
 .tile .ti img { width: 28px; height: 28px; }
 .tile .tt { font-size: 12px; max-width: 92px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tile .tm { position: absolute; top: 4px; right: 4px; opacity: 0; }

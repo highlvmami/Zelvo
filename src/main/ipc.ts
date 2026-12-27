@@ -18,6 +18,9 @@ import path from 'node:path';
 import { session, app, clipboard, dialog, ipcMain, Menu, screen, shell, type IpcMainInvokeEvent } from 'electron';
 import { logDir } from './crashlog';
 import { isDefaultBrowser, makeDefault } from './defaultbrowser';
+import { clearWords, findWords } from './findwords';
+import { menuUse } from './menuuse';
+import { withWords } from '../shared/searchwords';
 import { keymap } from './keymap';
 import { sitePrefs } from './siteprefs';
 import { elementHider } from './elementhider';
@@ -453,6 +456,11 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       ]).popup({ window: win, x: Math.round(num(x)), y: Math.round(num(y)) });
     },
     'search.site': (host: unknown) => tabs.onResultSite?.('only', splitList(str(host, 300))[0] ?? ''),
+    'search.words': (exact: unknown, without: unknown, title: unknown) => {
+      const url = withWords(tabs.activeContents()?.getURL() ?? '', { exact: str(exact, 300), without: str(without, 300), title: str(title, 300) });
+      if (url) tabs.navigate(url);
+      return !!url;
+    },
     'search.clear': () => { for (const k of SET_KEYS) settings.reset(k); },
     'search.menu': (x: unknown, y: unknown) => {
       const tr = settings.get('general.language') === 'tr';
@@ -487,7 +495,10 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
     'nav.forward': () => tabs.forward(),
     'nav.reload': () => tabs.reload(),
     'nav.stop': () => tabs.stop(),
-    'action': (name: unknown) => runAction(str(name, 100)),
+    'action': (name: unknown, picked: unknown) => {
+      if (picked === true) menuUse.note(str(name, 100));
+      runAction(str(name, 100));
+    },
     'layout.bounds': (r: Rect) => tabs.setBounds({ x: num(r?.x), y: num(r?.y), width: num(r?.width), height: num(r?.height) }),
     'layout.freeze': () => tabs.freeze(),
     'layout.unfreeze': () => tabs.unfreeze(),
@@ -525,7 +536,11 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       else tabs.navigate(u);
     },
     'find': (text: unknown, forward: unknown, next: unknown) => tabs.find(str(text, 1000), forward !== false, !!next),
-    'find.stop': () => tabs.stopFind(),
+    'find.stop': () => { tabs.stopFind(); clearWords(); },
+    'find.words': (text: unknown, step: unknown, only: unknown) => {
+      const wc = tabs.activeContents();
+      return wc ? findWords(wc, str(text, 500), Math.sign(num(step)), Math.round(num(only))) : null;
+    },
     'menu.main': (x: unknown, y: unknown) => {
       // `x` is the right edge of the button. Where the menu would not fit to the right, Windows opens it
       // leftwards from the point given, so the edge itself is given; otherwise it starts a menu's width before.
@@ -535,7 +550,14 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       const tr = settings.get('general.language') === 'tr';
       const z = Math.round((tabs.active()?.state.zoom ?? 1) * 100);
       type Item = Electron.MenuItemConstructorOptions;
-      const it = (t: string, e: string, action: string, accelerator?: string, more: Item = {}): Item => ({ label: tr ? t : e, accelerator, click: () => runAction(action), ...more });
+      const it = (t: string, e: string, action: string, accelerator?: string, more: Item = {}): Item => ({ label: tr ? t : e, accelerator, click: () => { menuUse.note(action); runAction(action); }, ...more });
+      const byAction = new Map<string, Item>();
+      // Everything below the short part: found again among the most used ones on top.
+      const tool = (...a: Parameters<typeof it>): Item => {
+        const item = it(...a);
+        if (item.visible !== false && item.enabled !== false) byAction.set(a[2], item);
+        return item;
+      };
       const sub = (t: string, e: string, submenu: Item[], more: Item = {}): Item => ({ label: tr ? t : e, submenu, ...more });
       const line: Item = { type: 'separator' };
       const closed = tabs.recentlyClosed().slice(0, 12);
@@ -544,6 +566,111 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
       const flip = (t: string, e: string, checked: boolean, click: () => void): Item => ({ label: tr ? t : e, type: 'checkbox', checked, click });
       const vertical = settings.get('tabs.layout') === 'vertical';
       const forceDark = settings.get<boolean>('appearance.forceDark');
+      const all = [
+        sub('Sekmeler ve pencereler', 'Tabs and windows', [
+          tool('Kapatılan sekmeyi geri aç', 'Reopen closed tab', 'tab.reopen', 'Ctrl+Shift+T'),
+          sub('Son kapatılanlar', 'Recently closed', closed.map(u => ({ label: (u.length > 60 ? u.slice(0, 60) + '…' : u).replace(/&/g, '&&'), click: () => tabs.create(u) })), { enabled: closed.length > 0 }),
+          tool('Kapatılan pencereyi geri aç', 'Reopen closed window', 'window.reopen'),
+          tool('Misafir penceresi', 'Guest window', 'window.guest'),
+          { label: tr ? 'Oturumlar' : 'Sessions', click: () => tabs.openInternal('sessions') },
+          line,
+          tool('Bölünmüş ekran', 'Split view', 'split.toggle', 'Ctrl+Shift+S'),
+          tool('Bölünmüş ekrana sayfa ekle', 'Add a page to split view', 'split.add'),
+          flip('Dikey sekmeler', 'Vertical tabs', vertical, () => settings.set('tabs.layout', vertical ? 'horizontal' : 'vertical')),
+          line,
+          tool('Aynı siteden olanları grupla', 'Group tabs by site', 'tabs.groupBySite'),
+          tool('Siteye göre sırala', 'Sort by site', 'tabs.sortSite'),
+          tool('Ada göre sırala', 'Sort by title', 'tabs.sortTitle'),
+          tool('Yinelenen sekmeleri kapat', 'Close duplicate tabs', 'tab.closeDuplicates'),
+        ]),
+        sub('Bu sayfa', 'This page', [
+          tool('Sayfayı farklı kaydet…', 'Save page as…', 'page.save', 'Ctrl+S'),
+          tool('PDF olarak kaydet…', 'Save as PDF…', 'page.savePdf'),
+          tool('Ekran görüntüsü: görünen alan', 'Screenshot: visible area', 'page.screenshot'),
+          tool('Ekran görüntüsü: tüm sayfa', 'Screenshot: full page', 'page.screenshotFull', 'Ctrl+Shift+X'),
+          tool('Tabloda ara, sırala, süz', 'Search, sort and filter table', 'page.tableFilter'),
+          tool('Tabloyu CSV olarak kaydet', 'Save table as CSV', 'page.table'),
+          tool('Telefona gönder (QR kod)', 'Send to phone (QR code)', 'page.qr'),
+          line,
+          tool('Okuma modu', 'Reader mode', 'page.reader', 'Alt+R'),
+          tool('Büyüteç', 'Magnifier', 'page.magnifier'),
+          tool('Otomatik kaydır', 'Auto scroll', 'page.autoScroll'),
+          tool('Seçme ve kopyalamayı aç', 'Allow select and copy', 'page.unlock'),
+          tool('Sayfadan öğe gizle…', 'Hide a page element…', 'page.hideElement'),
+          line,
+          tool('Yapışkan not ekle', 'Add a sticky note', 'page.sticky'),
+          tool('Üzerine çiz (PDF, görsel, sayfa)', 'Draw on it (PDF, image, page)', 'page.annotate'),
+          tool('Kaynakça yaz (APA)', 'Cite it (APA)', 'page.cite'),
+          tool('Şifreyi doldur', 'Fill password', 'page.fillPassword'),
+          tool('İki adımlı giriş kodunu kopyala', 'Copy the two-step code', 'page.copyCode'),
+          line,
+          tool('Cetvel', 'Ruler', 'page.ruler'),
+          tool('Renk damlalığı', 'Colour picker', 'tool.picker'),
+          tool('Sayfadaki QR kodu oku', 'Read a QR code on it', 'tool.qr'),
+          ...(isPdf ? [
+            line,
+            tool('PDF: bu sayfaya yer imi ekle/kaldır', 'PDF: bookmark this page', 'pdf.mark'),
+            sub('PDF yer imleri', 'PDF bookmarks', pdf.marks(url).map(p => ({ label: (tr ? 'Sayfa ' : 'Page ') + (p + 1), click: () => pdf.goTo(tabs.activeContents()!, p) })), { enabled: pdf.marks(url).length > 0 }),
+          ] : []),
+        ]),
+        sub('Site uygulamaları', 'Site apps', [
+          tool('Bu siteyi uygulama olarak kur…', 'Install this site as an app…', 'page.install'),
+          ...(apps.list().length ? [line] : []),
+          ...apps.list().map(a => sub(a.name.replace(/&/g, '&&'), a.name.replace(/&/g, '&&'), [
+            { label: tr ? 'Aç' : 'Open', click: () => apps.launch(a.id) },
+            { label: tr ? 'Kaldır' : 'Remove', click: () => void apps.remove(a.id) },
+          ])),
+        ]),
+        sub('Okuma ve takip', 'Read and watch', [
+          tool('Okuma listesine ekle', 'Add to reading list', 'reading.add'),
+          tool('Okuma listesi', 'Reading list', 'open.reading'),
+          line,
+          tool('Çevrimdışı okumaya kaydet', 'Save for offline reading', 'page.saveOffline'),
+          tool('Çevrimdışı sayfalar', 'Offline pages', 'open.offline'),
+          line,
+          tool('Bu sayfayı takip et', 'Watch this page', 'page.watch'),
+          tool('Sayfa takipçisi', 'Page watcher', 'open.watch'),
+          tool('RSS okuyucu', 'RSS reader', 'open.rss'),
+          line,
+          tool('Araştırma panosu', 'Research board', 'open.board'),
+          tool('Bilgi kartları', 'Study cards', 'open.cards'),
+        ]),
+        sub('Video ve ses', 'Video and audio', [
+          { label: tr ? 'Mini oynatıcı' : 'Mini player', click: () => send('ui:player') },
+          tool('Sinema modu', 'Cinema mode', 'page.cinema'),
+          tool('Videodan ekran görüntüsü', 'Video screenshot', 'video.shot'),
+          tool('Sekmeyi video olarak kaydet', 'Record the tab as video', 'tab.record'),
+          line,
+          sub('Medya', 'Media', tabs.active() ? tabs.mediaMenu(tabs.active()!.id) : [], { enabled: !!tabs.active() }),
+        ]),
+        sub('Araçlar', 'Tools', [
+          tool('Yan panel', 'Side panel', 'panel.toggle', 'Ctrl+Shift+E', { visible: settings.get<boolean>('panel.enabled') }),
+          tool('Odak modu', 'Focus mode', 'focus.toggle', 'F10'),
+          tool('Ekran paylaşımı modu', 'Screen sharing mode', 'ui.share', 'Ctrl+Shift+H'),
+          line,
+          tool('Pano geçmişi', 'Clipboard history', 'open.clipboard'),
+          tool('Zamanlayıcı ve alarm', 'Timers and alarms', 'open.timers'),
+          tool('Karşılaştır ve dönüştür', 'Compare and convert', 'open.convert'),
+          tool('Telefon ve bilgisayarla paylaş', 'Share with devices', 'open.share'),
+          tool(recorder.recording ? 'Otomasyon: kaydı bitir' : 'Otomasyon: kaydı başlat', recorder.recording ? 'Automation: stop recording' : 'Automation: start recording', 'macro.record'),
+          tool('Otomasyonlar', 'Automations', 'open.macros'),
+          line,
+          tool('Görev yöneticisi', 'Task manager', 'open.tasks', 'Shift+Escape'),
+          tool('PDF birleştir, böl, döndür', 'Merge, split, rotate PDFs', 'open.pdftools'),
+          tool('Kod ve metin araçları', 'Code and text tools', 'open.kit'),
+          tool('Geliştirici araçları', 'Developer tools', 'app.devtools', 'F12', { enabled: settings.get<boolean>('advanced.devtools') }),
+          tool('Dosya aç…', 'Open file…', 'file.open'),
+          line,
+          tool('İstatistikler', 'Statistics', 'open.stats'),
+          tool('Rozetlerim', 'My badges', 'open.badges'),
+          tool('Oyunlar', 'Games', 'open.games'),
+        ]),
+        sub('Gizlilik', 'Privacy', [
+          tool('Son 1 saati sil…', 'Wipe the last hour…', 'privacy.lastHour', 'Ctrl+Shift+Delete'),
+          { label: tr ? (lock.hasPassword() ? 'Açılış şifresini değiştir…' : "Zelvo'ya şifre koy…") : (lock.hasPassword() ? 'Change start password…' : 'Set a password for Zelvo…'), click: () => tabs.openInActiveOrNew('zelvo://settings/#privacy/privacy.lockEnabled') },
+        ]),
+      ];
+      const often = menuUse.top(a => byAction.has(a), 4).map(a => byAction.get(a)!);
       Menu.buildFromTemplate([
         it('Yeni sekme', 'New tab', 'tab.new', 'Ctrl+T'),
         it('Yeni pencere', 'New window', 'window.new', 'Ctrl+N'),
@@ -554,106 +681,7 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
         it('Yer imleri', 'Bookmarks', 'open.bookmarks', 'Ctrl+Shift+O'),
         it('Şifreler', 'Passwords', 'open.passwords'),
         line,
-        sub('Sekmeler ve pencereler', 'Tabs and windows', [
-          it('Kapatılan sekmeyi geri aç', 'Reopen closed tab', 'tab.reopen', 'Ctrl+Shift+T'),
-          sub('Son kapatılanlar', 'Recently closed', closed.map(u => ({ label: (u.length > 60 ? u.slice(0, 60) + '…' : u).replace(/&/g, '&&'), click: () => tabs.create(u) })), { enabled: closed.length > 0 }),
-          it('Kapatılan pencereyi geri aç', 'Reopen closed window', 'window.reopen'),
-          it('Misafir penceresi', 'Guest window', 'window.guest'),
-          { label: tr ? 'Oturumlar' : 'Sessions', click: () => tabs.openInternal('sessions') },
-          line,
-          it('Bölünmüş ekran', 'Split view', 'split.toggle', 'Ctrl+Shift+S'),
-          it('Bölünmüş ekrana sayfa ekle', 'Add a page to split view', 'split.add'),
-          flip('Dikey sekmeler', 'Vertical tabs', vertical, () => settings.set('tabs.layout', vertical ? 'horizontal' : 'vertical')),
-          line,
-          it('Aynı siteden olanları grupla', 'Group tabs by site', 'tabs.groupBySite'),
-          it('Siteye göre sırala', 'Sort by site', 'tabs.sortSite'),
-          it('Ada göre sırala', 'Sort by title', 'tabs.sortTitle'),
-          it('Yinelenen sekmeleri kapat', 'Close duplicate tabs', 'tab.closeDuplicates'),
-        ]),
-        sub('Bu sayfa', 'This page', [
-          it('Sayfayı farklı kaydet…', 'Save page as…', 'page.save', 'Ctrl+S'),
-          it('PDF olarak kaydet…', 'Save as PDF…', 'page.savePdf'),
-          it('Ekran görüntüsü: görünen alan', 'Screenshot: visible area', 'page.screenshot'),
-          it('Ekran görüntüsü: tüm sayfa', 'Screenshot: full page', 'page.screenshotFull', 'Ctrl+Shift+X'),
-          it('Tabloda ara, sırala, süz', 'Search, sort and filter table', 'page.tableFilter'),
-          it('Tabloyu CSV olarak kaydet', 'Save table as CSV', 'page.table'),
-          it('Telefona gönder (QR kod)', 'Send to phone (QR code)', 'page.qr'),
-          line,
-          it('Okuma modu', 'Reader mode', 'page.reader', 'Alt+R'),
-          it('Büyüteç', 'Magnifier', 'page.magnifier'),
-          it('Otomatik kaydır', 'Auto scroll', 'page.autoScroll'),
-          it('Seçme ve kopyalamayı aç', 'Allow select and copy', 'page.unlock'),
-          it('Sayfadan öğe gizle…', 'Hide a page element…', 'page.hideElement'),
-          line,
-          it('Yapışkan not ekle', 'Add a sticky note', 'page.sticky'),
-          it('Üzerine çiz (PDF, görsel, sayfa)', 'Draw on it (PDF, image, page)', 'page.annotate'),
-          it('Kaynakça yaz (APA)', 'Cite it (APA)', 'page.cite'),
-          it('Şifreyi doldur', 'Fill password', 'page.fillPassword'),
-          it('İki adımlı giriş kodunu kopyala', 'Copy the two-step code', 'page.copyCode'),
-          line,
-          it('Cetvel', 'Ruler', 'page.ruler'),
-          it('Renk damlalığı', 'Colour picker', 'tool.picker'),
-          it('Sayfadaki QR kodu oku', 'Read a QR code on it', 'tool.qr'),
-          ...(isPdf ? [
-            line,
-            it('PDF: bu sayfaya yer imi ekle/kaldır', 'PDF: bookmark this page', 'pdf.mark'),
-            sub('PDF yer imleri', 'PDF bookmarks', pdf.marks(url).map(p => ({ label: (tr ? 'Sayfa ' : 'Page ') + (p + 1), click: () => pdf.goTo(tabs.activeContents()!, p) })), { enabled: pdf.marks(url).length > 0 }),
-          ] : []),
-        ]),
-        sub('Site uygulamaları', 'Site apps', [
-          it('Bu siteyi uygulama olarak kur…', 'Install this site as an app…', 'page.install'),
-          ...(apps.list().length ? [line] : []),
-          ...apps.list().map(a => sub(a.name.replace(/&/g, '&&'), a.name.replace(/&/g, '&&'), [
-            { label: tr ? 'Aç' : 'Open', click: () => apps.launch(a.id) },
-            { label: tr ? 'Kaldır' : 'Remove', click: () => void apps.remove(a.id) },
-          ])),
-        ]),
-        sub('Okuma ve takip', 'Read and watch', [
-          it('Okuma listesine ekle', 'Add to reading list', 'reading.add'),
-          it('Okuma listesi', 'Reading list', 'open.reading'),
-          line,
-          it('Çevrimdışı okumaya kaydet', 'Save for offline reading', 'page.saveOffline'),
-          it('Çevrimdışı sayfalar', 'Offline pages', 'open.offline'),
-          line,
-          it('Bu sayfayı takip et', 'Watch this page', 'page.watch'),
-          it('Sayfa takipçisi', 'Page watcher', 'open.watch'),
-          it('RSS okuyucu', 'RSS reader', 'open.rss'),
-          line,
-          it('Araştırma panosu', 'Research board', 'open.board'),
-          it('Bilgi kartları', 'Study cards', 'open.cards'),
-        ]),
-        sub('Video ve ses', 'Video and audio', [
-          { label: tr ? 'Mini oynatıcı' : 'Mini player', click: () => send('ui:player') },
-          it('Sinema modu', 'Cinema mode', 'page.cinema'),
-          it('Videodan ekran görüntüsü', 'Video screenshot', 'video.shot'),
-          it('Sekmeyi video olarak kaydet', 'Record the tab as video', 'tab.record'),
-          line,
-          sub('Medya', 'Media', tabs.active() ? tabs.mediaMenu(tabs.active()!.id) : [], { enabled: !!tabs.active() }),
-        ]),
-        sub('Araçlar', 'Tools', [
-          it('Komut çubuğu', 'Command bar', 'ui.command', 'Ctrl+K', { visible: settings.get<boolean>('general.commandBar') }),
-          it('Yan panel', 'Side panel', 'panel.toggle', 'Ctrl+Shift+E', { visible: settings.get<boolean>('panel.enabled') }),
-          it('Odak modu', 'Focus mode', 'focus.toggle', 'F10'),
-          it('Ekran paylaşımı modu', 'Screen sharing mode', 'ui.share', 'Ctrl+Shift+H'),
-          line,
-          it('Pano geçmişi', 'Clipboard history', 'open.clipboard'),
-          it('Zamanlayıcı ve alarm', 'Timers and alarms', 'open.timers'),
-          it('Karşılaştır ve dönüştür', 'Compare and convert', 'open.convert'),
-          it('Telefon ve bilgisayarla paylaş', 'Share with devices', 'open.share'),
-          it(recorder.recording ? 'Otomasyon: kaydı bitir' : 'Otomasyon: kaydı başlat', recorder.recording ? 'Automation: stop recording' : 'Automation: start recording', 'macro.record'),
-          it('Otomasyonlar', 'Automations', 'open.macros'),
-          line,
-          it('Görev yöneticisi', 'Task manager', 'open.tasks', 'Shift+Escape'),
-          it('PDF birleştir, böl, döndür', 'Merge, split, rotate PDFs', 'open.pdftools'),
-          it('Kod ve metin araçları', 'Code and text tools', 'open.kit'),
-          it('Geliştirici araçları', 'Developer tools', 'app.devtools', 'F12', { enabled: settings.get<boolean>('advanced.devtools') }),
-          it('Dosya aç…', 'Open file…', 'file.open'),
-          line,
-          it('İstatistikler', 'Statistics', 'open.stats'),
-          it('Rozetlerim', 'My badges', 'open.badges'),
-          it('Oyunlar', 'Games', 'open.games'),
-        ]),
-        line,
+        ...(often.length ? [{ label: tr ? 'Sık kullandıkların' : 'Used often', enabled: false }, ...often, line] : []),
         sub(`Yakınlaştırma ve görünüm (%${z})`, `Zoom and view (${z}%)`, [
           it('Yakınlaştır', 'Zoom in', 'zoom.in', 'Ctrl+='),
           it('Uzaklaştır', 'Zoom out', 'zoom.out', 'Ctrl+-'),
@@ -665,11 +693,10 @@ function apiFor(ctx: BrowserWindowContext): { ui: Record<string, Handler>; inter
         it('Sayfada bul…', 'Find in page…', 'ui.find', 'Ctrl+F'),
         it('Yazdır…', 'Print…', 'page.print', 'Ctrl+P'),
         line,
-        sub('Gizlilik', 'Privacy', [
-          it('Son 1 saati sil…', 'Wipe the last hour…', 'privacy.lastHour', 'Ctrl+Shift+Delete'),
-          { label: tr ? (lock.hasPassword() ? 'Açılış şifresini değiştir…' : "Zelvo'ya şifre koy…") : (lock.hasPassword() ? 'Change start password…' : 'Set a password for Zelvo…'), click: () => tabs.openInActiveOrNew('zelvo://settings/#privacy/privacy.lockEnabled') },
-          it("Zelvo'yu kilitle", 'Lock Zelvo', 'app.lock', 'Ctrl+Shift+L', { visible: lock.active() }),
-        ]),
+        { label: tr ? 'Bütün araçlarda ara…' : 'Search all tools…', accelerator: 'Ctrl+K', visible: settings.get<boolean>('general.commandBar'), click: () => runAction('ui.command') },
+        sub('Bütün araçlar', 'All tools', all),
+        it("Zelvo'yu kilitle", 'Lock Zelvo', 'app.lock', 'Ctrl+Shift+L', { visible: lock.active() }),
+        line,
         { label: ((tr ? 'Profil: ' : 'Profile: ') + currentProfile().name).replace(/&/g, '&&'), submenu: [
           ...listProfiles().map(p => ({ label: p.name.replace(/&/g, '&&'), type: 'radio' as const, checked: p.id === currentProfile().id, click: () => { if (p.id !== currentProfile().id) openProfile(p.id); } })),
           line,

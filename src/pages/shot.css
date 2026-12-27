@@ -5,7 +5,7 @@ body { display: flex; flex-direction: column; background: var(--bg); }
 #bar .spacer { flex: 1; }
 .tool { width: 34px; height: 34px; border-radius: 8px; border: 0; background: none; color: var(--text); display: grid; place-items: center; cursor: pointer; }
 .tool:hover { background: var(--hover); }
-.tool.on { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.tool.on { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent-text); }
 .tool:disabled { opacity: .35; }
 .sw { width: 20px; height: 20px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; margin: 0 2px; padding: 0; }
 .sw.on { outline: 2px solid var(--accent); outline-offset: 2px; }

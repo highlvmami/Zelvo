@@ -183,7 +183,7 @@ const tests = {
     const asked = [];
     p.on('Fetch.requestPaused', e => {
       if (e.resourceType === 'Document') asked.push(e.request.url);
-      p.send('Fetch.fulfillRequest', { requestId: e.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/html; charset=utf-8' }], body: Buffer.from('<title>s</title><div id="search"><a href="https://baska.com/"><h3 id="iki">İki</h3></a><div id="rso"><div><a href="https://tr.ornek.com/x"><h3 id="bir">Bir</h3></a></div><div><div id="ic"><a href="/goto?url=X"><h3 id="uc">Üç</h3><cite>https://www.a.com<span> › yol</span></cite></a></div></div><div id="dis"><div><a href="/goto?url=Y"><h3>Dört</h3><cite>https://disarida.com › x</cite></a></div></div><div id="adli"><a href="/goto?url=Z"><h3>Beş</h3><span>Medium · Ali</span></a></div></div></div>').toString('base64') });
+      p.send('Fetch.fulfillRequest', { requestId: e.requestId, responseCode: 200, responseHeaders: [{ name: 'content-type', value: 'text/html; charset=utf-8' }], body: Buffer.from('<title>s</title><div id="search"><a href="https://baska.com/"><h3 id="iki">İki</h3></a><div id="rso"><div><a href="https://tr.ornek.com/x"><h3 id="bir">Bir</h3></a></div><div><div id="ic"><a href="/goto?url=X"><h3 id="uc">Üç</h3><cite>https://www.a.com<span> › yol</span></cite></a></div></div><div id="dis"><div><a href="/goto?url=Y"><h3>Dört</h3><cite>https://disarida.com › x</cite></a></div></div><div id="adli"><a href="/goto?url=Z"><h3>Beş</h3><span>Medium · Ali</span></a></div><div id="kutu"><b>Videolar</b><div id="v1" data-hveid="1"><img><a href="/goto?url=1"><span>Film</span><span>YouTube · Ali</span><i>8:21</i></a></div><div id="v2" data-hveid="2"><img><div data-curl="https://www.a.com/film">Film</div><span>TV · Ali</span></div></div><div id="kutu2"><b>Görseller</b><div data-hveid="3"><img><a href="/goto?url=3"><span>Resim</span><em>Bir Yer</em></a></div><div data-hveid="4"><img><a href="/goto?url=4"><span>Resim</span><em>Medium</em></a></div></div></div></div>').toString('base64') });
     });
     p.send('Fetch.enable', { patterns: [{ urlPattern: 'https://*google.com/*' }] });
     const q = async want => until('the search ' + want, () => { const u = asked.length && new URL(asked.at(-1)); return u && u.hostname + ' ' + u.searchParams.get('q') + ' ' + (u.searchParams.get('tbs') ?? '') === want; });
@@ -196,8 +196,8 @@ const tests = {
     await click('[data-mode="lesson"]');
     await q('www.google.com kedi (site:a.com OR site:b.com) ');
     // Google adds other sites to a long list of sites; those are taken off the page.
-    const seen = () => p.run(`['ic', 'dis', 'adli'].filter(i => document.getElementById(i)?.offsetHeight).join()`);
-    await until('other sites hidden', async () => (await seen()) === 'ic');
+    const seen = () => p.run(`['ic', 'dis', 'adli', 'v1', 'v2', 'kutu2'].filter(i => document.getElementById(i)?.offsetHeight).join()`);
+    await until('other sites hidden', async () => (await seen()) === 'ic,v2');
     await click('[data-mode="work"]');
     await q('www.google.com kedi (site:c.com OR site:d.com) ');
     await ui.call('settings.set', 'search.time', 'w');
@@ -215,7 +215,20 @@ const tests = {
     await until('the bar on Scholar', () => ui.run(`document.querySelector('#searchbar .on')?.dataset.mode === 'academic' && !document.getElementById('searchbar').hidden`));
     await click('[data-mode="none"]');
     await q('www.google.com kedi ');
-    await until('all results', async () => (await seen()) === 'ic,dis,adli');
+    await until('all results', async () => (await seen()) === 'ic,dis,adli,v1,v2,kutu2');
+    // The word boxes write into the search and are filled in from it.
+    await click('[data-words]');
+    await until('the word boxes', () => ui.run(`!document.getElementById('searchwords').hidden`));
+    await ui.run(`(() => { const f = document.getElementById('searchwords').elements; f.namedItem('exact').value = 'van kedisi'; f.namedItem('without').value = 'köpek'; f.namedItem('title').value = 'bakım'; document.querySelector('#searchwords .go').click(); })()`);
+    await q('www.google.com kedi "van kedisi" intitle:bakım -köpek ');
+    await click('[data-mode="lesson"]');
+    await q('www.google.com kedi "van kedisi" intitle:bakım -köpek (site:a.com OR site:b.com) ');
+    await click('[data-mode="none"]');
+    await q('www.google.com kedi "van kedisi" intitle:bakım -köpek ');
+    await until('the boxes filled in', async () => (await ui.run(`[...document.querySelectorAll('#searchwords input')].map(i => i.value).join()`)) === 'van kedisi,köpek,bakım');
+    await ui.run(`(() => { document.querySelectorAll('#searchwords input').forEach(i => (i.value = '')); document.querySelector('#searchwords .go').click(); })()`);
+    await q('www.google.com kedi ');
+    await click('[data-words]');
     const star = id => p.run(`getComputedStyle(document.getElementById('${id}'), '::before').content`);
     await until('the page', async () => (await star('bir')) === 'none');
     await ui.call('settings.set', 'search.favorites', 'ornek.com, a.com');
@@ -292,6 +305,66 @@ const tests = {
     await is('Çilek,Elma,Çay,Erik');
     await bar(false);
     await ui.call('action', 'tab.close');
+  },
+  'finds several words at once, each in its own colour': async () => {
+    const ui = await page(UI);
+    await ui.call('nav.goNewTab', site + 'tablo');
+    const p = await page(site + 'tablo');
+    await until('the table', () => p.run(`document.readyState === 'complete' && !!document.querySelector('table')`));
+    await ui.call('action', 'ui.find');
+    await until('the find bar', () => ui.run(`document.getElementById('findbar').offsetHeight > 0`));
+    // The bar has a place of its own; pages would cover anything laid over them.
+    assert.equal(await ui.run(`document.getElementById('findbar').getBoundingClientRect().bottom <= document.getElementById('content').getBoundingClientRect().top`), true);
+    await ui.run(`document.getElementById('find-multi').click()`);
+    const type = text => ui.run(`(() => { const i = document.getElementById('find-input'); i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event('input')); })()`);
+    const state = () => ui.run(`[...document.querySelectorAll('#find-words button')].map(b => b.textContent).join() + ' ' + document.getElementById('find-count').textContent`);
+    const is = want => until('found ' + want, async () => (await state()) === want);
+    await type('CILEK "1.250,50 tl" yok TL');
+    await is('CILEK 1,1.250,50 tl 1,yok 0,TL 3 1/5');
+    assert.equal(await p.run(`[...CSS.highlights].map(h => h[1].size).join()`), '1,1,3,1');
+    await ui.run(`document.getElementById('find-next').click()`);
+    await is('CILEK 1,1.250,50 tl 1,yok 0,TL 3 2/5');
+    await ui.run(`document.querySelector('#find-words [data-w="3"]').click()`);
+    await until('one word only', async () => (await state()).endsWith('/3'));
+    // "Elma" and "90" stand in cells next to each other and are no word together.
+    await type('elma90');
+    await until('no such word', async () => (await state()).startsWith('elma90 0 '));
+    await ui.run(`document.getElementById('find-close').click()`);
+    await until('no colours', async () => (await p.run(`CSS.highlights.size`)) === 0);
+    await ui.call('action', 'ui.find');
+    await ui.run(`document.getElementById('find-multi').click(); document.getElementById('find-close').click()`);
+    await ui.call('action', 'tab.close');
+  },
+  'tabs from the keyboard': async () => {
+    const ui = await page(UI);
+    await ui.call('nav.goNewTab', site + 'k1');
+    await ui.call('nav.goNewTab', site + 'k2');
+    const active = () => ui.run(`document.querySelector('.tab.active').title`);
+    const key = k => ui.run(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '${k}', bubbles: true, cancelable: true }))`);
+    const count = () => ui.run(`document.querySelectorAll('.tab').length`);
+    await until('both tabs', async () => (await ui.run(`document.querySelector('.tab.active')?.previousElementSibling?.className ?? ''`)).includes('tab'));
+    const n = await count();
+    const last = await ui.run(`document.querySelector('.tab.active').dataset.id`);
+    await ui.run(`document.querySelector('.tab.active').focus()`);
+    await key('ArrowLeft');
+    await key('Enter');
+    await until('the tab before', async () => (await ui.run(`document.querySelector('.tab.active').dataset.id`)) !== last);
+    await key('Delete');
+    await until('one less', async () => (await count()) === n - 1);
+    assert.ok(await active());
+    await ui.call('tabs.close', Number(last));
+    await until('two less', async () => (await count()) === n - 2);
+  },
+  'the command bar finds every tool': async () => {
+    const ui = await page(UI);
+    await ui.call('action', 'ui.command');
+    const find = async (text, want) => {
+      await ui.run(`(() => { const i = document.querySelector('#cmdbar input'); i.value = '${text}'; i.dispatchEvent(new Event('input')); })()`);
+      await until(want, () => ui.run(`[...document.querySelectorAll('#cmdbar .crow .t')].some(t => t.textContent === '${want}')`));
+    };
+    await find('sinema', 'Sinema modu');
+    await find('kapatılan pencere', 'Kapatılan pencereyi geri aç');
+    await ui.run(`document.querySelector('#cmdbar input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   },
   'a mail link opens the mail service': async () => {
     const ui = await page(UI);

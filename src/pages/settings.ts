@@ -245,6 +245,9 @@ function control(def: SettingDef): string {
   }
 }
 
+/** The control with the setting's name on it, for screen readers. */
+const named = (def: SettingDef): string => control(def).replace(/<(input|select|textarea) /, (_, tag) => `<${tag} aria-label="${esc(def[lang].label)}" `);
+
 function rowHtml(def: SettingDef, q: string): string {
   // These are edited through the gallery widgets instead.
   if (def.key === 'background.builtin' || def.key === 'background.custom') return '';
@@ -252,7 +255,7 @@ function rowHtml(def: SettingDef, q: string): string {
   const depOff = !q && ((def.dependsOn && settings[def.dependsOn] === false) || (def.key === 'background.color' && settings['background.source'] !== 'color' && settings['background.source'] !== 'gradient') || ((def.key === 'background.color2' || def.key === 'background.angle') && settings['background.source'] !== 'gradient'));
   return `<div class="row${depOff ? ' hidden-dep' : ''}" data-row="${esc(def.key)}">
     <div class="lbl"><div>${highlight(text.label, q)}</div>${text.desc ? `<div class="d">${highlight(text.desc, q)}</div>` : ''}${def.restart ? `<div class="r">${esc(L('restartNeeded'))}</div>` : ''}</div>
-    <div class="ctl">${control(def)}</div></div>`;
+    <div class="ctl">${named(def)}</div></div>`;
 }
 
 /** Settings that share one row; in a search every setting has its own row again. */
@@ -263,7 +266,7 @@ function groupHtml(g: (typeof SETTING_GROUPS)[number]): string {
   const name = (d: SettingDef) => d[lang].label.replace(/^[^:]+:\s*/, '');
   return `<div class="row col"><div class="lbl"><div>${esc(g[lang].label)}</div>${g[lang].desc ? `<div class="d">${esc(g[lang].desc)}</div>` : ''}</div><div class="grp">${defs.map(d => d.type === 'boolean'
     ? `<label class="ck" data-row="${esc(d.key)}"><input type="checkbox" data-k="${esc(d.key)}" ${settings[d.key] ? 'checked' : ''}/> ${esc(name(d))}</label>`
-    : `<label class="fl" data-row="${esc(d.key)}"><span>${esc(name(d))}</span>${control(d)}</label>`).join('')}</div></div>`;
+    : `<label class="fl" data-row="${esc(d.key)}"><span>${esc(name(d))}</span>${named(d)}</label>`).join('')}</div></div>`;
 }
 
 function backgroundWidgets(): string {

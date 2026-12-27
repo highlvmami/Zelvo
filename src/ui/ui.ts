@@ -3,6 +3,7 @@ import { t, type StringKey } from '../shared/i18n';
 import { applyBackground, applyTheme } from '../shared/background';
 import { safeCss } from '../shared/looks';
 import type { Lang, SettingsValues } from '../shared/settings';
+import { wordsOf } from '../shared/searchwords';
 import { SEARCH_CHOICES, isResults, parseCustomModes, siteOfSearch } from '../shared/search';
 import type { Bookmark, Suggestion, TabGroup, TabsSnapshot, TabState, UpdateStatus } from '../shared/types';
 import { setupOverlays } from './overlays';
@@ -279,6 +280,7 @@ function tabEl(tab: TabState, existing: Map<string, HTMLElement>): HTMLElement {
   el.classList.toggle('collapsed', !!group?.collapsed && tab.id !== snap.activeId);
   el.style.setProperty('--gc', group ? `var(--g-${group.color})` : 'transparent');
   el.setAttribute('aria-selected', String(tab.id === snap.activeId));
+  el.tabIndex = tab.id === snap.activeId ? 0 : -1; // one stop for Tab; the arrow keys go through the rest
   const title = tab.name || tab.title || tab.url || L('newTab');
   el.classList.toggle('locked', !!tab.locked);
   el.classList.toggle('colored', !!tab.color);
@@ -303,12 +305,15 @@ function chipEl(g: TabGroup, count: number, existing: Map<string, HTMLElement>):
   if (!el) {
     el = document.createElement('div');
     el.className = 'group-chip';
+    el.tabIndex = -1;
+    el.setAttribute('role', 'button');
     el.dataset.gid = g.id;
     el.dataset.key = 'g' + g.id;
   }
   existing.delete('g' + g.id);
   el.style.setProperty('--gc', `var(--g-${g.color})`);
   el.classList.toggle('collapsed', g.collapsed);
+  el.setAttribute('aria-expanded', String(!g.collapsed));
   const showName = settings['tabs.showGroupNames'] !== false;
   if (!el.querySelector('input')) {
     el.innerHTML = `<span class="dot"></span>${showName && g.name ? `<span class="gname">${esc(g.name)}</span>` : ''}${g.collapsed ? `<span class="gcount">${count}</span>` : ''}`;
@@ -372,7 +377,7 @@ function renderSearchBar(): void {
   const bar = $('searchbar');
   const show = settings['search.bar'] !== false && isResults(url);
   if (bar.hidden === show) bar.hidden = !show;
-  if (!show) return;
+  if (!show) return void ($('searchwords').hidden = true);
   const i = lang === 'tr' ? 1 : 2;
   const mode = String(settings['search.mode'] || 'none');
   const modes: [string, string, string][] = [['none', 'Genel', 'General'], ['lesson', 'Okul', 'School'], ['work', 'İş', 'Work'], ['code', 'Kod', 'Code'], ['shopping', 'Alışveriş', 'Shopping'], ['academic', 'Akademik', 'Academic'],
@@ -388,10 +393,40 @@ function renderSearchBar(): void {
   }).join('');
   const any = mode !== 'none' || range || keys.some(k => settings[k] && settings[k] !== 'any');
   const html = modes.map(m => `<button data-mode="${esc(m[0])}" class="${m[0] === mode ? 'on' : ''}">${esc(m[i])}</button>`).join('') + '<span class="sep"></span>' + picks
+    + `<button data-words class="${wordsOpen || Object.values(wordsOf(url)).some(Boolean) ? 'on' : ''}" aria-expanded="${wordsOpen}">${lang === 'tr' ? 'Kelimeler' : 'Words'} ▾</button>`
     + (site ? `<button data-site class="on" title="${lang === 'tr' ? 'Bütün sitelerde ara' : 'Search all sites'}">${esc(site)} ✕</button>` : '')
     + (any ? `<span class="sep"></span><button data-clear>${lang === 'tr' ? 'Temizle' : 'Clear'}</button>` : '');
   if (html !== searchBarHtml) bar.innerHTML = searchBarHtml = html;
+  renderSearchWords(url);
 }
+
+// B1: exact phrase, words to leave out, words for the title. They are read from the search on screen and written back into it.
+let wordsOpen = false;
+let wordsFor = '';
+const wordsForm = $<HTMLFormElement>('searchwords');
+const wordsInput = (name: string) => wordsForm.elements.namedItem(name) as HTMLInputElement;
+function renderSearchWords(url: string): void {
+  wordsForm.hidden = !wordsOpen;
+  if (!wordsOpen || wordsFor === url + lang) return;
+  wordsFor = url + lang;
+  const tr = lang === 'tr';
+  const texts = tr ? [['Tam bu cümle', 'yapay zeka nedir'], ['Şu kelimeler olmasın', 'reklam satılık'], ['Başlıkta şunlar geçsin', 'rehber']] : [['Exactly this phrase', 'how to learn python'], ['Without these words', 'ad sale'], ['These words in the title', 'guide']];
+  wordsForm.querySelectorAll('label').forEach((el, i) => {
+    el.querySelector('span')!.textContent = texts[i][0];
+    el.querySelector('input')!.placeholder = (tr ? 'örn. ' : 'e.g. ') + texts[i][1];
+  });
+  wordsForm.querySelector('.go')!.textContent = tr ? 'Ara' : 'Search';
+  for (const [k, v] of Object.entries(wordsOf(url))) wordsInput(k).value = v;
+}
+wordsForm.addEventListener('submit', e => {
+  e.preventDefault();
+  api.invoke('search.words', wordsInput('exact').value, wordsInput('without').value, wordsInput('title').value);
+});
+wordsForm.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  wordsOpen = false;
+  renderSearchBar();
+});
 $('searchbar').addEventListener('click', e => {
   const b = (e.target as HTMLElement).closest<HTMLElement>('button');
   if (!b) return;
@@ -399,6 +434,11 @@ $('searchbar').addEventListener('click', e => {
   else if (b.dataset.pick) {
     const r = rectOf(b);
     api.invoke('search.pick', b.dataset.pick, r.left, r.bottom + 2);
+  } else if ('words' in b.dataset) {
+    wordsOpen = !wordsOpen;
+    wordsFor = '';
+    renderSearchBar();
+    if (wordsOpen) wordsInput('exact').focus();
   } else if ('site' in b.dataset) api.invoke('search.site', '');
   else api.invoke('search.clear');
 });
@@ -563,6 +603,34 @@ tabsEl.addEventListener('click', e => {
   const id = Number(el.dataset.id);
   if (target.closest('.close')) api.invoke('tabs.close', id);
   else if (target.closest('.audio')) api.invoke('tabs.mute', id);
+});
+// A5: the tabs and groups from the keyboard. The menu key opens their menu by itself.
+tabsEl.addEventListener('keydown', e => {
+  const el = e.target as HTMLElement;
+  if (!el.matches('.tab, .group-chip')) return;
+  const all = [...tabsEl.querySelectorAll<HTMLElement>('.tab, .group-chip')].filter(x => x.offsetWidth > 0);
+  const i = all.indexOf(el);
+  const to = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[e.key];
+  if (to !== undefined) all[(to + all.length) % all.length]?.focus();
+  else if (e.key === 'Enter' || e.key === ' ') {
+    if (el.matches('.tab')) api.invoke('tabs.activate', Number(el.dataset.id));
+    else el.click();
+  } else if (e.key === 'Delete' && el.matches('.tab')) {
+    (all[i + 1] ?? all[i - 1])?.focus();
+    api.invoke('tabs.close', Number(el.dataset.id));
+  } else return;
+  e.preventDefault();
+});
+/** F6: to the next part of the window. */
+api.on('ui:pane', (dir: number, inUi: boolean) => {
+  const first = (id: string) => [...$(id).querySelectorAll<HTMLElement>('button, input, [tabindex="0"]')].find(x => x.offsetWidth > 0);
+  const parts = [address, tabsEl.querySelector<HTMLElement>('.tab.active'), first('bookmarksbar'), first('findbar'), first('searchbar'), first('rail'), first('sidepanel')].filter((x): x is HTMLElement => !!x && x.offsetWidth > 0);
+  const inside = parts.map(p => p === address ? $('toolbar') : p.closest('#tabs, #bookmarksbar, #findbar, #searchbar, #rail, #sidepanel'));
+  const now = inUi ? inside.findIndex(p => p?.contains(document.activeElement)) : -1;
+  const to = now < 0 ? (dir > 0 ? 0 : parts.length - 1) : now + dir;
+  if (to < 0 || to >= parts.length) return void api.invoke('action', 'ui.page');
+  parts[to].focus();
+  if (parts[to] === address) address.select();
 });
 tabsEl.addEventListener('dblclick', e => {
   if (!(e.target as HTMLElement).closest('.tab')) api.invoke('action', 'tab.new');
@@ -821,20 +889,70 @@ function openFind(): void {
   findBar.hidden = false;
   findInput.focus();
   findInput.select();
-  if (findInput.value) api.invoke('find', findInput.value, true, false);
+  drawFind();
+  look(0);
 }
+
+// B2: with "each word" on, the words are looked for one by one, each in its own colour.
+let multi = localStorage.getItem('find.multi') === '1';
+let onlyWord = -1;
+let findSeq = 0;
+function drawFind(): void {
+  const tr = lang === 'tr';
+  const b = $('find-multi');
+  b.textContent = tr ? 'Her kelime ayrı renk' : 'Colour each word';
+  b.title = tr ? 'Kelimeleri ayrı ayrı bul. Birlikte kalacakları tırnak içine yaz: "yapay zeka" ödev' : 'Find each word on its own. Keep words together with quotes: "machine learning" homework';
+  b.setAttribute('aria-pressed', String(multi));
+  $('find-prev').title = tr ? 'Önceki (Shift+Enter)' : 'Previous (Shift+Enter)';
+  $('find-next').title = tr ? 'Sonraki (Enter)' : 'Next (Enter)';
+  $('find-close').title = tr ? 'Kapat (Esc)' : 'Close (Esc)';
+  findInput.placeholder = multi ? (tr ? 'Birkaç kelime yaz' : 'Type a few words') : (tr ? 'Sayfada bul' : 'Find in page');
+  if (!multi) $('find-words').innerHTML = '';
+}
+/** 0 a new search, 1 the next hit, -1 the one before. */
+async function look(step: number): Promise<void> {
+  if (!multi) {
+    if (!findInput.value) $('find-count').textContent = '';
+    return void api.invoke('find', findInput.value, step >= 0, step !== 0);
+  }
+  if (!step) onlyWord = -1;
+  const my = ++findSeq;
+  const r = await api.invoke<{ words: { word: string; count: number; color: string }[]; at: number; total: number } | null>('find.words', findInput.value, step, onlyWord);
+  if (my !== findSeq || !r || findBar.hidden) return;
+  $('find-words').innerHTML = r.words.map((w, i) => `<button data-w="${i}" class="${i === onlyWord ? 'on' : ''}${w.count ? '' : ' none'}" style="--wc:${w.color}" aria-pressed="${i === onlyWord}" title="${lang === 'tr' ? 'Yalnızca bunun üzerinde gez' : 'Step through this one only'}">${esc(w.word)} ${w.count >= 2000 ? '2000+' : w.count}</button>`).join('');
+  $('find-count').textContent = !r.words.length ? '' : r.total ? `${r.at}/${r.total}` : L('noResults');
+}
+$('find-multi').addEventListener('click', () => {
+  api.invoke('find.stop');
+  multi = !multi;
+  localStorage.setItem('find.multi', multi ? '1' : '');
+  drawFind();
+  findInput.focus();
+  look(0);
+});
+$('find-words').addEventListener('click', e => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>('[data-w]');
+  if (!b) return;
+  onlyWord = onlyWord === Number(b.dataset.w) ? -1 : Number(b.dataset.w);
+  look(1);
+});
 function closeFind(): void {
   findBar.hidden = true;
   $('find-count').textContent = '';
+  $('find-words').innerHTML = '';
   api.invoke('find.stop');
+  api.invoke('action', 'ui.page');
 }
-findInput.addEventListener('input', () => api.invoke('find', findInput.value, true, false));
+findInput.addEventListener('input', () => look(0));
 findInput.addEventListener('keydown', e => {
-  if (e.key === 'Enter') api.invoke('find', findInput.value, !e.shiftKey, true);
-  if (e.key === 'Escape') closeFind();
+  if (e.key === 'Enter') look(e.shiftKey ? -1 : 1);
+  if (e.key === 'Escape') {
+    e.stopPropagation();
+    closeFind();
+  }
 });
-$('find-next').addEventListener('click', () => api.invoke('find', findInput.value, true, true));
-$('find-prev').addEventListener('click', () => api.invoke('find', findInput.value, false, true));
+$('find-next').addEventListener('click', () => look(1));
+$('find-prev').addEventListener('click', () => look(-1));
 $('find-close').addEventListener('click', closeFind);
 
 // ---------------------------------------------------------------- layout
@@ -873,6 +991,7 @@ api.on('ui:focus-address', () => {
 });
 api.on('ui:find', openFind);
 api.on('ui:find-result', (r: { active: number; total: number }) => {
+  if (multi) return;
   $('find-count').textContent = r.total ? `${r.active}/${r.total}` : L('noResults');
 });
 api.on('ui:fullscreen', (on: boolean) => document.body.classList.toggle('html-fullscreen', on));
@@ -913,6 +1032,11 @@ window.addEventListener('keydown', e => {
 // ---------------------------------------------------------------- command bar & lock screen
 const overlays = setupOverlays(api, () => lang, () => { freeze(); }, unfreeze);
 api.on('ui:command', (mode?: string) => overlays.openCommand(mode));
+$('site-icon').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  e.preventDefault();
+  $('site-icon').click();
+});
 $('site-icon').addEventListener('click', () => {
   const r = rectOf($('site-icon'));
   api.invoke('site.info', r.left, r.bottom);

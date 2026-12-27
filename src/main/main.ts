@@ -41,6 +41,7 @@ import { selectProfileFromArgs } from './profiles';
 import { lifecycle } from './lifecycle';
 import { initCrashLog, markCleanExit } from './crashlog';
 import { keymap } from './keymap';
+import { menuUse } from './menuuse';
 import { sitePrefs } from './siteprefs';
 import { elementHider } from './elementhider';
 import { watcher } from './watcher';
@@ -172,6 +173,7 @@ app.whenReady().then(async () => {
   notes.init();
   stats.init();
   keymap.init();
+  menuUse.init();
   sitePrefs.init();
   elementHider.init();
   watcher.init();
@@ -287,6 +289,7 @@ function flushAll(): void {
   notes.flush();
   stats.flush();
   keymap.flush();
+  menuUse.flush();
   sitePrefs.flush();
   elementHider.flush();
   watcher.flush();

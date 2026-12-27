@@ -7,7 +7,7 @@ body { display: flex; height: 100vh; overflow: hidden; }
 #cats { display: flex; flex-direction: column; gap: 2px; }
 .cat { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; cursor: pointer; border: 0; background: none; text-align: left; }
 .cat:hover { background: var(--hover); }
-.cat.active { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
+.cat.active { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text); font-weight: 600; }
 #main { flex: 1; overflow-y: auto; padding: 28px 40px 80px; scroll-behavior: smooth; }
 .section { max-width: 760px; margin: 0 auto 28px; }
 .section h2 { font-size: 18px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
@@ -67,16 +67,16 @@ input[type=color] { width: 44px; height: 30px; border: 1px solid var(--border); 
 .perm:not(.prof):has(.chk) { grid-template-columns: 1fr 110px 90px 80px; }
 .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 4px 0 10px; }
-.row .msg { color: var(--accent); font-size: 12.5px; margin-left: 8px; }
+.row .msg { color: var(--accent-text); font-size: 12.5px; margin-left: 8px; }
 
 .keys { display: flex; flex-direction: column; margin: 4px 0 10px; }
 .krow { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; }
 .krow:last-child { border-bottom: 0; }
-.krow .gest { font-size: 17px; letter-spacing: 2px; font-weight: 600; color: var(--accent); }
+.krow .gest { font-size: 17px; letter-spacing: 2px; font-weight: 600; color: var(--accent-text); }
 .keys .krow:has(.gest) { grid-template-columns: 120px 260px; }
 .kchips { display: flex; gap: 6px; justify-content: flex-end; }
 kbd { font: 12px Consolas, monospace; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); box-shadow: 0 1px 0 var(--border); }
-kbd.rec { color: var(--accent); border-color: var(--accent); }
+kbd.rec { color: var(--accent-text); border-color: var(--accent); }
 .kact { display: flex; gap: 2px; min-width: 100px; justify-content: flex-end; }
 
 .grp { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px 16px; }

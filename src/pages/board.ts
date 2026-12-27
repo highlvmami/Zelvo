@@ -16,6 +16,7 @@ function render(): void {
   document.title = T('Araştırma panosu', 'Research board');
   $('#boards').innerHTML = list.map(x => `<option value="${esc(x.id)}" ${x.id === b.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
   $<HTMLInputElement>('#name').value = b.name;
+  $('#name').title = lang === 'tr' ? 'Panonun adı' : 'Name of the board';
   $('#newboard').textContent = T('Yeni pano', 'New board');
   $('#delboard').innerHTML = icon('trash');
   $('#delboard').title = T('Panoyu sil', 'Delete board');

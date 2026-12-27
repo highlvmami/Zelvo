@@ -1,4 +1,5 @@
 // Command bar (C4) and lock screen (D5) overlays for the window UI.
+import { ACTION_LABELS } from '../shared/actions';
 import { icon } from '../shared/icons';
 import type { Lang } from '../shared/settings';
 import type { Suggestion } from '../shared/types';
@@ -64,6 +65,12 @@ const COMMANDS: { id: string; icon: string; tr: string; en: string; keys?: strin
   { id: 'app.lock', icon: 'lock', tr: 'Zelvo\'yu kilitle', en: 'Lock Zelvo', keys: 'Ctrl+Shift+L' },
   { id: 'app.quit', icon: 'close', tr: 'Çıkış', en: 'Exit', keys: 'Ctrl+Shift+Q' },
 ];
+
+/** Actions that make no sense out of a list. */
+const NOT_LISTED = new Set(['ui.command', 'ui.focusAddress', 'ui.nextPane', 'ui.prevPane', 'tab.next', 'tab.prev', 'nav.back', 'nav.forward', 'nav.reload', 'nav.home']);
+const listed = new Set(COMMANDS.map(c => c.id));
+/** With the ones above, everything the menu, a shortcut or a gesture can do. Shown only when searched for. */
+const ALL_COMMANDS = [...COMMANDS, ...Object.entries(ACTION_LABELS).filter(([id]) => !listed.has(id) && !NOT_LISTED.has(id)).map(([id, [tr, en]]) => ({ id, icon: 'menu', tr, en, keys: undefined }))];
 
 function esc(s: string): string {
   return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -146,8 +153,8 @@ export function setupOverlays(api: UIBridge, getLang: () => Lang, freeze: () => 
     for (const t of res.tabs) {
       out.push({ kind: 'tab', icon: t.private ? 'incognito' : 'tabs', title: t.title || t.url, sub: t.url, run: () => api.invoke('tabs.activate', t.id) });
     }
-    const cmds = onlyTabs || scope ? [] : COMMANDS.filter(c => !fq || fold(c[lang]).includes(fq) || c.id.includes(fq)).slice(0, q ? 6 : COMMANDS.length);
-    for (const c of cmds) out.push({ kind: 'action', icon: c.icon, title: c[lang], sub: c.keys ?? '', run: () => api.invoke('action', c.id) });
+    const cmds = onlyTabs || scope ? [] : q ? ALL_COMMANDS.filter(c => fq.split(/\s+/).every(w => fold(c[lang]).includes(w)) || c.id.includes(fq)).slice(0, 8) : COMMANDS;
+    for (const c of cmds) out.push({ kind: 'action', icon: c.icon, title: c[lang], sub: c.keys ?? '', run: () => api.invoke('action', c.id, true) });
     for (const it of res.items) {
       out.push({ kind: 'url', icon: it.type === 'bookmark' ? 'star' : 'clock', title: it.title, sub: it.url, run: nt => api.invoke('nav.open', it.url, nt) });
     }

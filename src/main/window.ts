@@ -550,6 +550,14 @@ export function createBrowserWindow(initialUrls: string[], restore?: { url: stri
       case 'nav.home': tabs.navigate(settings.get<string>('general.homepage') || NEWTAB_URL); break;
       case 'nav.stop': tabs.stop(); break;
       case 'ui.focusAddress': ui.focus(); send('ui:focus-address'); break;
+      // A5: page → address bar → tabs → side bar → … → page
+      case 'ui.nextPane': case 'ui.prevPane': {
+        const inUi = ui.isFocused();
+        if (!inUi) ui.focus();
+        send('ui:pane', action === 'ui.nextPane' ? 1 : -1, inUi);
+        break;
+      }
+      case 'ui.page': wc?.focus(); break;
       case 'ui.find': ui.focus(); send('ui:find'); break;
       case 'ui.toggleBookmarksBar': settings.set('appearance.showBookmarksBar', !settings.get<boolean>('appearance.showBookmarksBar')); break;
       case 'zoom.in': tabs.zoom(1); break;
