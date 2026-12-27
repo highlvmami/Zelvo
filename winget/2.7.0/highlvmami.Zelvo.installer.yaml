@@ -1,0 +1,17 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.10.0.schema.json
+
+PackageIdentifier: highlvmami.Zelvo
+PackageVersion: 2.7.0
+InstallerType: nullsoft
+Scope: user
+InstallModes:
+- interactive
+- silent
+UpgradeBehavior: install
+ReleaseDate: 2026-12-27
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/highlvmami/Zelvo/releases/download/v2.7.0/Zelvo-Setup-2.7.0.exe
+  InstallerSha256: 97316A8392211E929BD52366B8C379B088AEDF42102DE0A67040C18A6B32AF34
+ManifestType: installer
+ManifestVersion: 1.10.0
